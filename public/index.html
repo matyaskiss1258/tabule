@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odjezdová tabule · Správa železnic</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="kiosk">
+  <header class="k-head">
+    <div class="k-icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="52" height="52">
+        <rect x="11" y="7" width="42" height="36" rx="7" fill="none" stroke="currentColor" stroke-width="3.4"/>
+        <rect x="18" y="13" width="28" height="11" rx="2" fill="currentColor" opacity=".85"/>
+        <circle cx="23" cy="35" r="3.4" fill="currentColor"/>
+        <circle cx="41" cy="35" r="3.4" fill="currentColor"/>
+        <path d="M19 46 L13 56 M45 46 L51 56" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M5 56 H59" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="k-titles">
+      <h1 class="k-title" id="boardTitle">Odjezd <em>/ Departure</em></h1>
+      <div class="k-sub" id="boardSub"></div>
+    </div>
+    <div class="k-clock" id="clock" aria-label="Aktuální čas">--:--</div>
+  </header>
+
+  <div class="k-cols" id="cols" aria-hidden="true">
+    <div><b>Pravidelný</b><span>Time</span></div>
+    <div><b>Očekávaný</b><span>Estimated</span></div>
+    <div><b>Vlak</b><span>Train</span></div>
+    <div><b>Linka</b><span>Line</span></div>
+    <div><b>Cíl</b><span>Destination</span></div>
+    <div><b>přes</b><span>Via</span></div>
+    <div><b>Kolej</b><span>Platform</span></div>
+  </div>
+
+  <main class="k-rows" id="rows" role="table" aria-live="polite"></main>
+
+  <footer class="k-foot">
+    <span id="kStatus">Načítám data ze Správy železnic…</span>
+  </footer>
+</div>
+
+<div class="picker" id="stationPicker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" aria-hidden="true">
+  <div class="picker-card">
+    <div class="picker-head">
+      <div class="picker-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="36" height="36">
+          <rect x="11" y="7" width="42" height="36" rx="7" fill="none" stroke="currentColor" stroke-width="3.6"/>
+          <rect x="18" y="13" width="28" height="11" rx="2" fill="currentColor" opacity=".85"/>
+          <circle cx="23" cy="35" r="3.4" fill="currentColor"/>
+          <circle cx="41" cy="35" r="3.4" fill="currentColor"/>
+          <path d="M19 46 L13 56 M45 46 L51 56" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M5 56 H59" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h2 id="pickerTitle">Co chcete zobrazit?</h2>
+        <p id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
+      </div>
+    </div>
+
+    <div class="picker-modes" id="modeStep">
+      <button type="button" class="mode-btn" data-mode="dep">
+        <b>Odjezdová tabule</b>
+        <span>Vlaky, které ze stanice odjíždějí</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="arr">
+        <b>Příjezdová tabule</b>
+        <span>Vlaky, které do stanice přijíždějí</span>
+      </button>
+    </div>
+
+    <div id="stationStep" hidden>
+    <div class="picker-search">
+      <span aria-hidden="true">🔎</span>
+      <input id="stationSearch" type="text" placeholder="Např. Uherské Hradiště, Plzeň, Praha…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="stationSuggest" aria-autocomplete="list">
+    </div>
+    <ul class="picker-list" id="stationSuggest" role="listbox" aria-label="Nabídka stanic"></ul>
+    <div class="picker-foot">
+      <span class="hint" id="pickerHint">Šipkami vybíráte, Enter potvrdí.</span>
+      <button type="button" class="btn ghost" id="pickerSkip">Zavřít</button>
+      <button type="button" class="btn primary" id="pickerConfirm">Zobrazit tabuli</button>
+    </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,580 @@
+/* ============================================================
+   Odjezdová tabule – zobrazení živých odjezdů ze Správy železnic
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'cdTabule.kiosk.v1';
+  const POLL_MS = 1000;
+  /* na tabuli patří jen několik nejbližších spojů – ne celý seznam stanice */
+  const MAX_ROWS = 10;
+  /* velká stanice (Praha, Brno, Ostrava…) má spojů dost, proto jich ukáže víc */
+  const MAX_ROWS_BIG = 14;
+  /* když SŽ pro stanici posílá aspoň tolik spojů, bereme ji jako velkou */
+  const BIG_STATION_ROWS = 16;
+
+  const state = {
+    key: '',
+    name: '',
+    mode: 'dep', /* 'dep' = odjezdy, 'arr' = příjezdy */
+    rows: [],
+    signature: '',
+    pollTimer: null,
+    stationTimer: null,
+    stations: [],
+    large: false, /* velká stanice – ukazuje se až MAX_ROWS_BIG spojů */
+    active: 0,
+    results: [],
+    loading: false
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function fold(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  /* časy tabule jsou v českém pásmu, proto i hodiny zobrazujeme v Europe/Prague */
+  const TZ = { timeZone: 'Europe/Prague' };
+  function hhmm(d) {
+    return d.toLocaleTimeString('cs-CZ', { ...TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function hhmmss(d) {
+    return d.toLocaleTimeString('cs-CZ', { ...TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  }
+
+  /* ---------------- odjezdy / příjezdy ---------------- */
+  const COLUMNS = {
+    dep: [['Pravidelný', 'Time'], ['Očekávaný', 'Estimated'], ['Vlak', 'Train'], ['Linka', 'Line'],
+      ['Cíl', 'Destination'], ['přes', 'Via'], ['Kolej', 'Platform']],
+    arr: [['Ze směru', 'From'], ['Linka', 'Line'], ['Pravidelný', 'Time'],
+      ['Očekávaný', 'Estimated'], ['Vlak', 'Train'], ['Kolej', 'Platform']]
+  };
+
+  function renderCols() {
+    $('cols').innerHTML = COLUMNS[state.mode].map(([cz, en]) =>
+      '<div><b>' + cz + '</b><span>' + en + '</span></div>'
+    ).join('');
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'arr' ? 'arr' : 'dep';
+    const arrival = state.mode === 'arr';
+    document.body.classList.toggle('is-arrival', arrival);
+    $('boardTitle').innerHTML = arrival ? 'Příjezd <em>/ Arrival</em>' : 'Odjezd <em>/ Departure</em>';
+    $('boardSub').textContent = '';
+    renderCols();
+    document.title = (arrival ? 'Příjezdy' : 'Odjezdy') +
+      (state.name ? ' · ' + state.name : '') + ' · Správa železnic';
+    state.signature = '';
+  }
+
+  /* ---------------- hodiny ---------------- */
+  function tickClock() {
+    /* dvojtečka u hodin bliká ve stejné fázi jako časy na tabuli */
+    const t = hhmm(new Date());
+    const i = t.indexOf(':');
+    $('clock').innerHTML = i > 0
+      ? esc(t.slice(0, i)) + '<span class="k-colon">:</span>' + esc(t.slice(i + 1))
+      : esc(t);
+    updateBlink();
+  }
+
+  /* ---------------- blikání 3 minuty před odjezdem ---------------- */
+  function pragueNow() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      ...TZ, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(new Date());
+    const o = {};
+    parts.forEach((p) => { o[p.type] = p.value; });
+    return { h: Number(o.hour) % 24, mi: Number(o.minute), s: Number(o.second) };
+  }
+
+  /* kolik ms zbývá do zadaného času (HH:MM) – počítáno v českém pásmu */
+  function msToDeparture(hhmmValue) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmmValue || ''));
+    if (!m) return null;
+    const n = pragueNow();
+    let diff = (Number(m[1]) * 3600 + Number(m[2]) * 60) - (n.h * 3600 + n.mi * 60 + n.s);
+    if (diff < -6 * 3600) diff += 86400; /* odjezdy po půlnoci */
+    return diff * 1000;
+  }
+
+  function updateBlink() {
+    const now = Date.now();
+    const cells = document.querySelectorAll('#rows [data-blink]');
+    for (let i = 0; i < cells.length; i++) {
+      const diff = (Number(cells[i].dataset.blink) - now) / 1000;
+      /* bliká se od 3 minut před časem až do zmizení spoje z tabule;
+         když přijde zpoždění, cílem je očekávaný čas, takže blikání počká na něj */
+      cells[i].classList.toggle('blink', diff <= 180);
+    }
+  }
+
+  /* všechny blikající časy blikají společně – fáze je daná hodinami, ne okamžikem rozsvícení */
+  function tickBlinkPhase() {
+    document.documentElement.classList.toggle('blink-off', Date.now() % 1000 >= 500);
+  }
+
+  /* ---------------- výběr stanice ---------------- */
+  function loadStations() {
+    return fetch('/api/stations', { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then((map) => {
+        state.stations = Object.keys(map).map((key) => ({ key, name: map[key] }));
+        renderSuggestions();
+      })
+      .catch(() => {
+        $('pickerHint').textContent = 'Seznam stanic se nepodařilo načíst. Spusťte prosím aplikaci přes server (node server.mjs).';
+      });
+  }
+
+  function searchStations(query) {
+    const q = fold(query);
+    if (!q) {
+      const preferred = state.name ? [state.name] : [];
+      const rest = state.stations.filter((s) => !preferred.includes(s.name)).slice(0, 8);
+      return state.stations.filter((s) => preferred.includes(s.name)).concat(rest);
+    }
+    const starts = [];
+    const contains = [];
+    state.stations.forEach((s) => {
+      const f = fold(s.name);
+      if (f.indexOf(q) === 0) starts.push(s);
+      else if (f.indexOf(q) !== -1) contains.push(s);
+    });
+    return starts.concat(contains).slice(0, 9);
+  }
+
+  function renderSuggestions() {
+    const list = $('stationSuggest');
+    const hint = $('pickerHint');
+    state.results = searchStations($('stationSearch').value);
+    if (!state.results.length) {
+      list.innerHTML = '<li class="empty">Stanici jsme nenašli. Zkuste jiný začátek názvu.</li>';
+      state.active = -1;
+      hint.textContent = state.stations.length ? 'Seznam obsahuje ' + state.stations.length + ' stanic.' : 'Načítám seznam stanic…';
+      return;
+    }
+    if (state.active < 0 || state.active >= state.results.length) state.active = 0;
+    list.innerHTML = state.results.map((s, i) =>
+      '<li role="presentation"><button type="button" role="option" aria-selected="' + (i === state.active) + '"' +
+      ' class="' + (i === state.active ? 'active' : '') + '" data-key="' + esc(s.key) + '" data-name="' + esc(s.name) + '">' +
+      '<span>' + esc(s.name) + '</span>' +
+      (state.key === s.key ? '<span class="pill">aktuální</span>' : '') +
+      '</button></li>'
+    ).join('');
+    hint.textContent = state.stations.length
+      ? 'Nalezeno ' + state.results.length + ' z ' + state.stations.length + ' stanic. Šipkami vybíráte, Enter potvrdí.'
+      : 'Načítám seznam stanic…';
+  }
+
+  function showModeStep() {
+    $('modeStep').hidden = false;
+    $('stationStep').hidden = true;
+    $('pickerTitle').textContent = 'Co chcete zobrazit?';
+    $('pickerSubtitle').textContent = 'Vyberte odjezdovou nebo příjezdovou tabuli.';
+    const first = $('modeStep').querySelector('.mode-btn');
+    if (first) setTimeout(() => first.focus(), 70);
+  }
+
+  function showStationStep() {
+    $('modeStep').hidden = true;
+    $('stationStep').hidden = false;
+    $('pickerTitle').textContent = state.mode === 'arr' ? 'Příjezdová tabule' : 'Odjezdová tabule';
+    $('pickerSubtitle').textContent = 'Napište začátek názvu – našeptávač nabídne stanice ze seznamu Správy železnic.';
+    const input = $('stationSearch');
+    state.active = 0;
+    state.results = searchStations(input.value);
+    renderSuggestions();
+    setTimeout(() => input.focus(), 70);
+  }
+
+  function openPicker() {
+    const box = $('stationPicker');
+    box.classList.add('open');
+    box.setAttribute('aria-hidden', 'false');
+    $('stationSearch').value = '';
+    showModeStep();
+  }
+
+  function closePicker() {
+    $('stationPicker').classList.remove('open');
+    $('stationPicker').setAttribute('aria-hidden', 'true');
+  }
+
+  function chooseStation(key, name) {
+    if (!key) return;
+    state.key = key;
+    state.name = name;
+    state.rows = [];
+    state.signature = '';
+    state.large = false;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key, name, mode: state.mode })); } catch (e) { /* bez úložiště */ }
+    setMode(state.mode);
+    closePicker();
+    renderRows();
+    setStatus('', 'Načítám data ze Správy železnic…');
+    startPolling();
+    requestFullscreen();
+  }
+
+  function requestFullscreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return;
+    const res = el.requestFullscreen();
+    if (res && res.catch) res.catch(() => { /* prohlížeč fullscreen nepovolil */ });
+  }
+
+  /* ---------------- stavový řádek ---------------- */
+  function setStatus(kind, text) {
+    const el = $('kStatus');
+    el.textContent = text;
+    el.className = kind === 'err' ? 'err' : 'ok';
+  }
+
+  /* ---------------- načítání dat ---------------- */
+  function loadBoard() {
+    if (!state.key) return;
+    fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode, { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then((data) => {
+        if (data.station && data.station !== state.name) {
+          state.name = data.station;
+          document.title = (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') + ' · ' + data.station;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: data.station, mode: state.mode })); } catch (e) { /* ignore */ }
+        }
+        const rows = data.rows || [];
+        const sig = JSON.stringify(rows);
+        if (sig !== state.signature) {
+          state.signature = sig;
+          state.rows = rows;
+          renderRows({ animate: true });
+        }
+        /* běžně patička nic nehlásí – jen když data vypadnou */
+        setStatus(data.error ? 'err' : '', data.error
+          ? 'Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now()))
+          : '');
+      })
+      .catch(() => {
+        setStatus('err', 'Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
+      })
+      .finally(() => {
+        if (state.pollTimer) clearTimeout(state.pollTimer);
+        state.pollTimer = setTimeout(loadBoard, POLL_MS);
+      });
+  }
+
+  function startPolling() {
+    if (state.pollTimer) clearTimeout(state.pollTimer);
+    loadBoard();
+  }
+
+  /* ---------------- vykreslení ---------------- */
+  function trainCell(row) {
+    return esc(row.train) + (row.carrier ? '<span class="carrier">' + esc(row.carrier) + '</span>' : '');
+  }
+
+  /* klíč řádku – podle něj poznáme, který vlak na tabuli zůstal a který zmizel */
+  function buildRows(shown, arrival) {
+    const seen = new Map();
+    return shown.map((row) => {
+      const base = [row.time, row.expected, row.train, row.platform, row.origin, row.dest, row.note].join('\u0001');
+      const n = seen.get(base) || 0;
+      seen.set(base, n + 1);
+      const key = n ? base + '\u0002' + n : base;
+
+      /* samostatný řádek s výlukou (např. když přijde před prvním vlakem) */
+      if (!row.time) {
+        return {
+          key: key,
+          cls: 'k-row k-row-note',
+          inner: '<div class="k-note" role="cell" title="' + esc(row.note) + '">' + esc(row.note) + '</div>'
+        };
+      }
+      const late = !!row.expected && row.expected !== row.time;
+      /* bliká čas, který platí: při zpoždění očekávaný, jinak pravidelný */
+      const blinkMs = msToDeparture(late ? row.expected : row.time);
+      const blinkAttr = blinkMs == null ? '' : ' data-blink="' + (Date.now() + blinkMs) + '"';
+      const timeCell = '<div class="k-time" role="cell"' + (late ? '' : blinkAttr) + '>' + esc(row.time) + '</div>';
+      const expCell = '<div class="k-exp' + (late ? ' late' : '') + '" role="cell"' + (late ? blinkAttr : '') + '>' + (late ? esc(row.expected) : '') + '</div>';
+      const where = arrival ? row.origin : row.dest;
+      const cells = arrival
+        ? '<div class="k-dest" role="cell" title="' + esc(where) + '">' + esc(where) + '</div>' +
+          '<div class="k-line" role="cell">' + esc(row.line) + '</div>' +
+          timeCell + expCell +
+          '<div class="k-train" role="cell">' + trainCell(row) + '</div>' +
+          '<div class="k-plat" role="cell">' + esc(row.platform) + '</div>'
+        : timeCell + expCell +
+          '<div class="k-train" role="cell">' + trainCell(row) + '</div>' +
+          '<div class="k-line" role="cell">' + esc(row.line) + '</div>' +
+          '<div class="k-dest" role="cell" title="' + esc(where) + '">' + esc(where) + '</div>' +
+          '<div class="k-via" role="cell">' + esc(row.via) + '</div>' +
+          '<div class="k-plat" role="cell">' + esc(row.platform) + '</div>';
+      /* výluka / náhradní doprava se zobrazuje pod vlakem přes celou šířku */
+      const note = row.note
+        ? '<div class="k-note" role="cell" title="' + esc(row.note) + '">' + esc(row.note) + '</div>'
+        : '';
+      return {
+        key: key,
+        cls: 'k-row' + (late ? ' is-late' : '') + (note ? ' has-note' : ''),
+        inner: cells + note
+      };
+    });
+  }
+
+  /* ---------------- plynulý posun řádků ---------------- */
+  const FLIP_MS = 480;
+
+  /* případný nedoběhlý posun zmrazíme na místě, ať měříme skutečnou polohu */
+  function freezeRow(el) {
+    if (!el.style.transform) return;
+    el.style.transition = 'none';
+    el.style.transform = '';
+    void el.offsetHeight;
+  }
+
+  function captureTops(box) {
+    const tops = new Map();
+    Array.prototype.forEach.call(box.children, (el) => {
+      freezeRow(el);
+      if (el.dataset.key) tops.set(el.dataset.key, el.getBoundingClientRect().top);
+    });
+    return tops;
+  }
+
+  /* FLIP: řádek, který zůstal, se z původní polohy plynule přesune na novou */
+  function playFlip(box, tops) {
+    if (!tops.size) return;
+    const moved = [];
+    Array.prototype.forEach.call(box.children, (el) => {
+      const before = tops.get(el.dataset.key);
+      if (before == null) return;
+      const dy = before - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 0.5) return;
+      el.style.transition = 'none';
+      el.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
+      moved.push(el);
+    });
+    if (!moved.length) return;
+    void box.offsetHeight;
+    moved.forEach((el) => {
+      el.style.transition = 'transform ' + FLIP_MS + 'ms cubic-bezier(.22,.61,.36,1)';
+      el.style.transform = '';
+    });
+  }
+
+  function renderRows(opts) {
+    const box = $('rows');
+    const arrival = state.mode === 'arr';
+    const animate = !!(opts && opts.animate);
+    if (!state.rows.length) {
+      box.classList.remove('is-full');
+      box.innerHTML = '<div class="k-empty">' +
+        (state.key ? 'Načítám ' + (arrival ? 'příjezdy' : 'odjezdy') + '…' : 'Vyberte stanici pro zobrazení tabule.') + '</div>';
+      return;
+    }
+
+    /* velká stanice posílá desítky spojů – na tabuli jich pak může být víc */
+    const feedTrains = state.rows.reduce((n, row) => n + (row.time ? 1 : 0), 0);
+    if (feedTrains >= BIG_STATION_ROWS) state.large = true;
+    const maxRows = state.large ? MAX_ROWS_BIG : MAX_ROWS;
+
+    /* omezíme počet vlaků na maxRows; výlukové řádky patří k vlaku, takže je nepočítáme */
+    const shown = [];
+    let trains = 0;
+    let capped = false;
+    for (let r = 0; r < state.rows.length; r++) {
+      const row = state.rows[r];
+      if (row.time) {
+        if (trains >= maxRows) { capped = true; break; }
+        trains++;
+      }
+      shown.push(row);
+    }
+
+    const entries = buildRows(shown, arrival);
+
+    /* odkud řádky startují – díky tomu se po zmizení vlaku posunou plynule */
+    const tops = animate ? captureTops(box) : null;
+
+    /* překreslujeme po řádcích: co zůstalo, zůstane i v DOM, co zmizelo, odebereme */
+    const existing = new Map();
+    Array.prototype.slice.call(box.children).forEach((el) => {
+      const key = el.dataset.key;
+      if (!key || existing.has(key)) { el.remove(); return; }
+      existing.set(key, el);
+    });
+    const wanted = new Set();
+    entries.forEach((e) => wanted.add(e.key));
+    existing.forEach((el, key) => {
+      if (!wanted.has(key)) { el.remove(); existing.delete(key); }
+    });
+
+    const nodes = entries.map((e) => {
+      const el = existing.get(e.key);
+      if (!el) {
+        const fresh = document.createElement('div');
+        fresh.dataset.key = e.key;
+        fresh.dataset.html = e.inner;
+        fresh.className = e.cls + ' k-enter';
+        fresh.setAttribute('role', 'row');
+        fresh.innerHTML = e.inner;
+        fresh.addEventListener('animationend', () => fresh.classList.remove('k-enter'));
+        return fresh;
+      }
+      if (el.dataset.html !== e.inner) {
+        el.dataset.html = e.inner;
+        el.innerHTML = e.inner;
+      }
+      const cls = e.cls + (el.classList.contains('k-enter') ? ' k-enter' : '');
+      if (el.className !== cls) el.className = cls;
+      return el;
+    });
+    nodes.forEach((el, i) => {
+      const at = box.children[i];
+      if (at !== el) box.insertBefore(el, at || null);
+    });
+
+    box.classList.remove('is-full');
+    /* v měřicím režimu mají řádky svou přirozenou výšku – podle ní poznáme, kolik se jich vejde */
+    box.classList.add('k-measure');
+
+    /* na obrazovku se vejde tolik řádků, kolik se jich sem skutečně vejde
+       – žádné stránkování, žádné převracení na další stranu */
+    const kids = Array.prototype.slice.call(box.children);
+    const limit = box.clientHeight;
+    let used = 0;
+    let fit = 0;
+    for (let i = 0; i < kids.length; i++) {
+      const h = kids[i].getBoundingClientRect().height;
+      if (used + h > limit + 0.5) break;
+      used += h;
+      fit++;
+    }
+    if (fit < kids.length) {
+      kids.slice(Math.max(1, fit)).forEach((el) => el.remove());
+    }
+    box.classList.remove('k-measure');
+    /* pokud řádky vyplňují obrazovku, roztáhnou se přesně do její výšky */
+    if (fit >= kids.length && (capped || used >= limit * 0.82)) box.classList.add('is-full');
+
+    /* pojistka: po konečném roztažení se nic nesmí oříznout ani přetéct;
+       kdyby se poslední řádek nevešel, ubere se a roztažení zůstane zachované */
+    for (let guard = 0; guard < 12; guard++) {
+      const rows = Array.prototype.slice.call(box.children);
+      if (rows.length <= 1) break;
+      const clipped = rows.some((el) => el.scrollHeight > el.clientHeight + 2);
+      /* skutečné (nezaokrouhlené) výšky – animace posunu výšku nemění, zato zaokrouhlení
+         offsetHeight by u plné tabule dělalo falešné přetečení o pár pixelů */
+      const usedH = rows.reduce((n, el) => n + el.getBoundingClientRect().height, 0);
+      const spilled = usedH > box.clientHeight + 2;
+      if (!clipped && !spilled) break;
+      rows[rows.length - 1].remove();
+    }
+    playFlip(box, tops);
+    updateBlink();
+  }
+
+  /* ---------------- ovládání ---------------- */
+  function confirmPick() {
+    if (state.results[state.active]) {
+      chooseStation(state.results[state.active].key, state.results[state.active].name);
+    }
+  }
+
+  function bindUI() {
+    const input = $('stationSearch');
+    input.addEventListener('input', () => { state.active = 0; renderSuggestions(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!state.results.length) return;
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        state.active = (state.active + dir + state.results.length) % state.results.length;
+        renderSuggestions();
+        const act = $('stationSuggest').querySelector('button.active');
+        if (act) act.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (e.key === 'Enter') { e.preventDefault(); confirmPick(); return; }
+      if (e.key === 'Escape') closePicker();
+    });
+
+    $('stationSuggest').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (btn) chooseStation(btn.dataset.key, btn.dataset.name);
+    });
+    $('pickerConfirm').addEventListener('click', confirmPick);
+    $('pickerSkip').addEventListener('click', closePicker);
+
+    $('modeStep').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      setMode(btn.dataset.mode);
+      showStationStep();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
+      if (e.key === 's' || e.key === 'S') openPicker();
+      if (e.key === 'f' || e.key === 'F') {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else requestFullscreen();
+      }
+    });
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderRows, 150);
+    });
+  }
+
+  /* ---------------- start ---------------- */
+  function init() {
+    tickClock();
+    tickBlinkPhase();
+    setInterval(tickClock, 1000);
+    setInterval(tickBlinkPhase, 120);
+    bindUI();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && saved.key) { state.key = saved.key; state.name = saved.name || ''; }
+      if (saved && saved.mode) state.mode = saved.mode === 'arr' ? 'arr' : 'dep';
+    } catch (e) { /* bez úložiště */ }
+    setMode(state.mode);
+
+    if (state.key) {
+      setStatus('', 'Načítám data ze Správy železnic…');
+      startPolling();
+    }
+
+    loadStations();
+    openPicker();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
