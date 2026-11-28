@@ -130,6 +130,11 @@ html.blink-off .k-exp.blink{opacity:.12}
   flex:1;display:grid;place-items:center;color:var(--dim);
   font-size:clamp(14px,1.3vw,20px);padding:24px;text-align:center;line-height:1.5;
 }
+.k-empty b{font-weight:700;letter-spacing:.3px}
+.k-empty .k-empty-sub{
+  display:block;margin-top:7px;
+  font-size:.72em;font-weight:400;opacity:.72;letter-spacing:.3px;
+}
 
 /* ---------- patička ---------- */
 .k-foot{

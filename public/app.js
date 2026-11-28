@@ -12,8 +12,6 @@
   const MAX_ROWS_BIG = 14;
   /* když SŽ pro stanici posílá aspoň tolik spojů, bereme ji jako velkou */
   const BIG_STATION_ROWS = 16;
-  /* kiosk: když se deset minut nenačtou data, stránka se sama restartuje */
-  const RELOAD_AFTER_MS = 10 * 60 * 1000;
   /* výpadek se hlásí až po minutě bez dobrých dat – kratší výpadky jsou běžné */
   const QUIET_MS = 60 * 1000;
   /* kiosk: po chvíli nečinnosti zmizí kurzor myši */
@@ -33,6 +31,8 @@
     results: [],
     loading: false,
     kiosk: false,
+    loaded: false, /* už přišla aspoň jedna odpověď se seznamem spojů */
+    failAt: 0, /* kdy naposledy selhalo načtení */
     lastOkAt: 0,
     wakeLock: null,
     cursorTimer: null
@@ -240,6 +240,8 @@
     state.rows = [];
     state.signature = '';
     state.large = false;
+    state.loaded = false;
+    state.failAt = 0;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key, name, mode: state.mode })); } catch (e) { /* bez úložiště */ }
     setMode(state.mode);
     closePicker();
@@ -296,11 +298,15 @@
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: data.station, mode: state.mode })); } catch (e) { /* ignore */ }
         }
         const rows = data.rows || [];
+        if (!data.error) state.loaded = true;
         const sig = JSON.stringify(rows);
         if (sig !== state.signature) {
           state.signature = sig;
           state.rows = rows;
           renderRows({ animate: true });
+        } else if (!state.rows.length) {
+          /* stanice nemá spoje – hláška se musí překreslit podle stavu sítě */
+          renderEmpty();
         }
         /* za dobrá data se počítají jen čerstvá, ne ta vrácená z cache */
         if (!result.offline && !data.error) state.lastOkAt = Date.now();
@@ -315,11 +321,8 @@
       })
       .catch((err) => {
         console.error('[tabule] data ze SŽ se nenačetla:', err && err.message ? err.message : err);
-        /* kiosk: po deseti minutách bez dat se stránka restartuje sama */
-        if (state.lastOkAt && Date.now() - state.lastOkAt > RELOAD_AFTER_MS) {
-          location.reload();
-          return;
-        }
+        state.failAt = Date.now();
+        if (!state.rows.length) renderEmpty();
         setOutageStatus('Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
       })
       .finally(() => {
@@ -428,16 +431,43 @@
     });
   }
 
+  /* prázdná tabule: každý stav má vlastní hlášku, ať je poznat rozdíl
+     mezi „ještě načítám“, „stanice nemá spoje“ a „data nejdou“ */
+  let emptyHtml = '';
+
+  function renderEmpty() {
+    const box = $('rows');
+    const arrival = state.mode === 'arr';
+    const what = arrival ? 'příjezdy' : 'odjezdy';
+    const age = state.lastOkAt ? Date.now() - state.lastOkAt : Infinity;
+    let html;
+    if (!state.key) {
+      html = '<b>Vyberte stanici pro zobrazení tabule.</b>';
+    } else if (!state.loaded && age < QUIET_MS) {
+      html = '<b>Načítám ' + what + '…</b>';
+    } else if (!state.loaded) {
+      html = '<b>Data ze SŽ se nenačítají</b>' +
+        '<span class="k-empty-sub">Zkouším to dál · naposledy ' +
+        esc(hhmmss(new Date(state.failAt || Date.now()))) + '</span>';
+    } else {
+      html = '<b>V tuto chvíli nejsou žádné ' + what + '.</b>' +
+        '<span class="k-empty-sub">Tabule se aktualizuje každou vteřinu, spoj se objeví sám.</span>';
+    }
+    if (html === emptyHtml && box.children.length === 1) return;
+    emptyHtml = html;
+    box.classList.remove('is-full');
+    box.innerHTML = '<div class="k-empty">' + html + '</div>';
+  }
+
   function renderRows(opts) {
     const box = $('rows');
     const arrival = state.mode === 'arr';
     const animate = !!(opts && opts.animate);
     if (!state.rows.length) {
-      box.classList.remove('is-full');
-      box.innerHTML = '<div class="k-empty">' +
-        (state.key ? 'Načítám ' + (arrival ? 'příjezdy' : 'odjezdy') + '…' : 'Vyberte stanici pro zobrazení tabule.') + '</div>';
+      renderEmpty();
       return;
     }
+    emptyHtml = '';
 
     /* velká stanice posílá desítky spojů – na tabuli jich pak může být víc */
     const feedTrains = state.rows.reduce((n, row) => n + (row.time ? 1 : 0), 0);

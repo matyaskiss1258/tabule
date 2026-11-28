@@ -65,7 +65,7 @@ V kiosk režimu (`kiosk=1`) se navíc:
 
 - drží obrazovka probuzená (Screen Wake Lock, obnovuje se po přepnutí okna),
 - po třech vteřinách nečinnosti zmizí kurzor myši,
-- po deseti minutách bez dat se stránka sama restartuje,
+- výpadek dat přečká bez restartu a sám se vzpamatuje, jakmile data zase tečou,
 - tabule se hlásí serveru (tep), takže `/api/health` ukáže, že zařízení opravdu běží.
 
 Automatické spuštění prohlížeče po zapnutí zařízení je věc operačního systému, ne stránky (Android: aplikace pro kiosk, Windows: plánovač úloh nebo shell místo exploreru).
@@ -109,6 +109,8 @@ wrangler.toml        konfigurace pro Cloudflare Workers
 ## 🩺 Monitoring a výpadky
 
 Data ze SŽ občas vypadnou. Když se nepodaří je stáhnout, server vrátí poslední známý stav (`stale: true`, `error`) a tabule ho dál zobrazuje. První minutu po posledních dobrých datech se nic nehlásí – krátké výpadky jsou běžné – a teprve pak se v patičce objeví „Výpadek dat – zobrazen poslední stav“ s časem posledních dat. Když se data nenačtou vůbec, patička to řekne taky.
+
+Prázdná tabule má vlastní hlášky: dokud nepřijdou první data, stojí uprostřed „Načítám odjezdy…“, když stanice zrovna žádné spoje nemá, „V tuto chvíli nejsou žádné odjezdy.“, a když se data nedaří načíst a nic k dispozici není, „Data ze SŽ se nenačítají“ s časem posledního pokusu. Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteřinu, takže se spoj objeví sám.
 
 Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým kódům:
 
