@@ -138,17 +138,13 @@ html.blink-off .k-exp.blink{opacity:.12}
 
 /* ---------- patička ---------- */
 .k-foot{
-  display:flex;justify-content:space-between;gap:16px;align-items:center;
+  display:flex;justify-content:flex-end;gap:16px;align-items:center;
   padding:clamp(3px,.5vh,6px) clamp(18px,2vw,34px) clamp(4px,.7vh,8px);
   font-size:clamp(9px,.72vw,11.5px);color:#7f97ad;letter-spacing:.3px;
   background:var(--bg);
 }
 .k-foot .err{color:#ff8a8a}
 .k-foot .ok{color:#7f97ad}
-/* zdroj dat – kvůli licenčním podmínkám SŽ zůstává v patičce i v kiosku */
-.k-foot .k-credit{flex:none;white-space:nowrap;opacity:.9}
-.k-foot .k-credit a{color:inherit;text-decoration:none;border-bottom:1px solid currentColor}
-.k-foot .k-credit a:hover{opacity:1}
 
 /* ============================================================
    Příjezdová tabule – zelená staniční tabule podle předlohy
@@ -258,6 +254,25 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-author .author-ig svg{width:16px;height:16px;display:block}
 .picker-author .author-ig:hover,
 .picker-author .author-ig:focus-visible{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
+
+/* klávesy a zdroj dat – drobný řádek na konci hlavního menu */
+.picker-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
+  margin-top:2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);
+  font-size:11px;color:#7f97ab;letter-spacing:.2px;
+}
+.picker-keys{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.picker-keys span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.picker-keys kbd{
+  display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;
+  padding:0 4px;border-radius:4px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
+  border-bottom-width:2px;
+  font:inherit;font-size:10.5px;line-height:1;color:#dbe7f2;
+}
+.picker-source{white-space:nowrap;margin-left:auto}
+.picker-source a{color:#93a9bd;text-decoration:none;border-bottom:1px solid rgba(147,169,189,.5)}
+.picker-source a:hover{color:#fff;border-bottom-color:#fff}
 
 /* vstupní animace pickeru */
 .picker.open .picker-card{

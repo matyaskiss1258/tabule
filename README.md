@@ -25,7 +25,7 @@ Webová aplikace simulující informační tabule Správy železnic v reálném 
 3. Do vyhledávacího pole začněte psát název stanice (např. *Praha hlavní nádraží*, *Plzeň*, *České Velenice*...).
 4. Vyberte stanici ze seznamu (kliknutím nebo šipkami na klávesnici) a potvrďte tlačítkem **Zobrazit tabuli** (nebo klávesou `Enter`).
 
-Tabule nemá žádný ovládací pult, vše jde i z klávesnice:
+Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kláves je i v hlavním menu:
 
 | Klávesa | Akce |
 | --- | --- |
@@ -156,7 +156,7 @@ npx wrangler deploy
 
 ## 📡 Data a atribuce
 
-Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/), a v patičce tabule je proto stálý odkaz na zdroj. Projekt je neoficiální, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
+Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/), a odkaz na zdroj je proto v hlavním menu, hned vedle přehledu kláves. Projekt je neoficiální, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
 
 Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a health kontrola jednou za 30 vteřin. Zdroj dat nemá být zatěžován víc, než je nutné.
 

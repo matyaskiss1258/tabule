@@ -609,7 +609,25 @@
       showStationStep();
     });
 
+    /* v prvním kroku se mezi dvěma volbami přepíná i šipkami, ne jen Tabem */
+    $('modeStep').addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const btns = Array.prototype.slice.call($('modeStep').querySelectorAll('.mode-btn'));
+      if (!btns.length) return;
+      const at = btns.indexOf(document.activeElement);
+      btns[(at + step + btns.length) % btns.length].focus();
+    });
+
     document.addEventListener('keydown', (e) => {
+      /* Esc zavře hlavní menu v obou krocích, i když je fokus na tlačítku */
+      if (e.key === 'Escape' && $('stationPicker').classList.contains('open')) {
+        e.preventDefault();
+        closePicker();
+        return;
+      }
       if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
       if (e.key === 's' || e.key === 'S') openPicker();
       if (e.key === 'f' || e.key === 'F') {
