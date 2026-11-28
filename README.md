@@ -61,6 +61,8 @@ npm start                   # = node server.mjs → http://localhost:3000
 
 Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+**, žádné runtime závislosti. `npm install` je potřeba jen kvůli `wrangler`u, když chcete nasazovat na Cloudflare.
 
+**Hotová adresa:** https://tabule-two.vercel.app/ – rovnou otevřete a vyberte stanice. Stěží je tam nyní i zařízení, které vidí stejný živý obrazec. Pro konkrétní stanici lze stáhnout ZIP nebo spustit `node server.mjs`; pro jen prohlížení to nic nenahrazuje.
+
 Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha hlavní nádraží).
 
 ---
@@ -545,6 +547,10 @@ npx wrangler deploy
 `wrangler.toml` servíruje `public/` jako statické soubory (`ASSETS`) a `worker.js` jako API. Worker používá stejný parser i cache jako lokální server, takže se chování nemění.
 
 **Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
+
+**Hotová adresa:** tabule již běží nahraná na https://tabule-two.vercel.app/. Stačí jí otevřít už v prohlížeči mimochodem ke stažení ZIPů či nasazení.
+
+**Freebuff Sites / Cloudflare Workers:** `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
 
 **Vlastní server:** stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
 
