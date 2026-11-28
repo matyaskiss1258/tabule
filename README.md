@@ -61,11 +61,9 @@ npm start                   # = node server.mjs → http://localhost:3000
 
 Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+**, žádné runtime závislosti. `npm install` je potřeba jen kvůli `wrangler`u, když chcete nasazovat na Cloudflare.
 
-**Hotová adresa:** https://tabule-two.vercel.app/ – rovnou otevřete a vyberte stanice. Stěží je tam nyní i zařízení, které vidí stejný živý obrazec. Pro konkrétní stanici lze stáhnout ZIP nebo spustit `node server.mjs`; pro jen prohlížení to nic nenahrazuje.
+**Živá adresa:** https://tabule-two.vercel.app/ – tenhle projekt už běží jako hotová webová aplikace, nemusíte nic instalovat ani vytvářet účet; stačí přejít, vybrat stanici a vidět odjezdy/příjezdy. Ta adresa se vyvíjí přímo z tohoto repozitáře – pokud do něj přivedete změny, zobrazí se tam také.
 
 Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha hlavní nádraží).
-
-**Živá adresa:** https://tabule-two.vercel.app/ – tenhle projekt už běží jako hotová webová aplikace, nemusíte nic instalovat ani vytvářet účet; stačí přejít, vybrat stanici a vidět odjezdy/příjezdy. Ta adresa se vyvíjí přímo z tohoto repozitáře – pokud do něj přivedete změny, zobrazí se tam také.
 
 ---
 
@@ -540,20 +538,11 @@ Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli os
 
 ## 🚀 Nasazení
 
-**Cloudflare Workers** (doporučeno pro trvalý provoz, zdarma):
+Aplikaci lze nasadit, nikoliv jen zkusit. Ta na https://tabule-two.vercel.app/ už běží jako hotový projekt, ale pro vlastní zařízení (kiosk, celá obrazovka, vlastní styl) je potřeza nasadit svůj kód:
 
-```bash
-npx wrangler deploy
-```
-
-`wrangler.toml` servíruje `public/` jako statické soubory (`ASSETS`) a `worker.js` jako API. Worker používá stejný parser i cache jako lokální server, takže se chování nemění.
-
-**Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
-
-Aplikace se dá nasadit dokončeně:
-
-* **Cloudflare Workers** – doporučeno pro trvalý provoz (zdarma). `worker.js` obsahuje stejnou logiku jako `server.mjs`, takže se chování nemění.
-* **Vlastní server** – stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
+* **Cloudflare Workers** (doporučeno, zdarma, trvalý provoz): `worker.js` obsahuje stejnou logiku jako `server.mjs`; nasadí se jedním příkazem `npx wrangler deploy`.
+* **Vlastní server**: stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
+* **Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
 
 Aplikace nepotřebuje žádné klíče, tajemství ani databázi.
 
