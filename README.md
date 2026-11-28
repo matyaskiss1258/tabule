@@ -683,3 +683,9 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 ## 👤 Autor
 
 * **Matyáš Kiss** – [Instagram (@secrett.matyas)](https://www.instagram.com/secrett.matyas)
+
+---
+
+## 📄 Licence a komunita
+
+Kód je uvolněn pod licencí **MIT** – viz soubor [`LICENSE`](LICENSE). Příspěvky jsou vítány: viz [`CONTRIBUTING.md`](CONTRIBUTING.md). Problémy s chováním řeší [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), bezpečnostní zranitelnosti prosím hlaste podle [`SECURITY.md`](SECURITY.md) (ne veřejně).

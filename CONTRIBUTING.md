@@ -1,0 +1,65 @@
+# Contributing
+
+Thank you for your interest in improving **tabule-1**! Contributions of all
+kinds are welcome: bug reports, documentation fixes, new features and tests.
+
+## Getting started
+
+1. Fork the repository and clone your fork.
+2. Install the tooling (only needed for deployment/tests):
+
+   ```bash
+   npm install
+   ```
+
+3. Run the board locally:
+
+   ```bash
+   npm start          # node server.mjs → http://localhost:3000
+   ```
+
+   No runtime dependencies are required to run the board itself.
+
+4. Run the checks before opening a pull request:
+
+   ```bash
+   npm run check      # syntax + version consistency
+   npm test           # parser tests (12 cases)
+   ```
+
+## Project layout
+
+* `public/` – static frontend (`index.html`, `app.js`, `styles.css`, `sw.js`).
+* `server.mjs` – local development server (serves `public/` + `/api/board`).
+* `worker.js` – Cloudflare Worker (production, serves assets + API proxy).
+* `board-parser.js` – shared parser for Správa železnic data (tested).
+* `stations.json` / `stations-data.js` – station list (2 689 entries).
+* `scripts/` – helper scripts (e.g. `check-version.mjs`).
+* `.github/workflows/` – CI (runs on push/PR to `main`).
+
+## Versioning convention
+
+The frontend version is carried by the `?v=` query string in `index.html` and
+by `VERSION`/`SHELL` in `public/sw.js`. They **must match** – `npm run check`
+verifies this. When you change `public/app.js` or `public/styles.css`, bump
+both in the same commit.
+
+## Pull requests
+
+* Keep changes focused and small. One logical change per PR.
+* Write clear commit messages in imperative mood (Czech or English is fine).
+* Add or update tests when you change `board-parser.js`.
+* Update `README.md` when you change user-visible behaviour.
+* New screenshots belong in `docs/` (webp/png, reasonable size).
+* Do not commit secrets, `.env` files or build artefacts.
+
+## Code style
+
+* Plain JavaScript (ES modules where the file already uses them).
+* 2-space indentation, semicolons, single quotes where the file uses them.
+* No new runtime dependencies without discussion.
+
+## Reporting issues
+
+Please include: browser/OS, the station and mode you used, the URL you opened,
+and what you expected vs. what happened. Screenshots help a lot.
