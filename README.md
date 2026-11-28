@@ -4,6 +4,8 @@ Webová aplikace simulující informační tabule Správy železnic v reálném 
 
 Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stanici a necháte ji běžet. Data se obnovují každou vteřinu, tabule přežije krátké výpadky sítě i dat a sama se vzpamatuje.
 
+Dokumentace má dvě úrovně. Kapitola [💡 Jak to funguje jednoduše](#-jak-to-funguje-jednoduše) je pro každého, kdo nikdy neprogramoval – vysvětluje bez zkratek, co se na obrazovce děje. Odborná část (architektura, API, parser, nasazení) následuje níž a zůstává v plném rozsahu.
+
 ---
 
 ## 📑 Obsah
@@ -11,6 +13,7 @@ Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stan
 - 📑 [Obsah](#-obsah)
 - ⚡ [Rychlý start](#-rychlý-start)
 - ✨ [Hlavní funkce](#-hlavní-funkce)
+- 💡 [Jak to funguje jednoduše](#-jak-to-funguje-jednoduše)
 - 🏗️ [Jak to funguje](#️-jak-to-funguje)
 - 🖥️ [Ovládání](#️-ovládání)
 - ⚙️ [Nastavení a stav](#️-nastavení-a-stav)
@@ -27,6 +30,8 @@ Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stan
 - 🚀 [Nasazení](#-nasazení)
 - 🔄 [Údržba a aktualizace](#-údržba-a-aktualizace)
 - 🧯 [Řešení potíží](#-řešení-potíží)
+- ❓ [Časté otázky](#-časté-otázky)
+- 🧭 [Slovníček pojmů](#-slovníček-pojmů)
 - ⚠️ [Omezení](#️-omezení)
 - 📡 [Data a atribuce](#-data-a-atribuce)
 - 👤 [Autor](#-autor)
@@ -65,6 +70,67 @@ Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha
 * **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
 * **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring.
 * **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
+
+---
+
+## 💡 Jak to funguje jednoduše
+
+Tahle kapitola je pro toho, kdo nikdy nic neprogramoval. Nejsou v ní zkratky ani příkazy – jen lidsky, co se děje mezi otevřením adresy a rozsvícenou tabulí. Odborná verze následuje hned po ní a nic se v ní nemění.
+
+### Tři postavy, které spolu mluví
+
+Představte si tabuli jako výlohu, do které někdo pořád dopisuje nové spoje. Jsou na to potřeba tři:
+
+| Kdo | Lidsky | V projektu |
+| --- | --- | --- |
+| **Prohlížeč** | To, co vidíte na obrazovce – Chrome, Edge, Firefox, Safari. Umí kreslit, obnovovat a pamatovat si věci, ale nesmí si sám číst cizí weby. | složka `public/` (HTML, CSS, JS) |
+| **Náš server** | Prostředník neboli poslík. Malý program, který běží na internetu (nebo na vašem počítači) a smí stahovat cizí stránky. | `worker.js` na Cloudflare, nebo `server.mjs` lokálně |
+| **SŽ** | Oficiální zdroj dat. Má webovou stránku určenou lidem, ne data pro programy. | `provoz.spravazeleznic.cz` |
+
+Prohlížeč tedy nikdy neosloví SŽ přímo. Požádá náš server a ten mu pošle už hotový seznam spojů. Je to jako když nechcete stát frontu na nádraží: zavoláte kamarádovi, který tam je, a on vám řekne, co na tabuli svítí.
+
+### Co se stane, když otevřete adresu
+
+1. **Prohlížeč si stáhne tři soubory.** Jeden je kostra stránky (HTML), druhý barvy a písmo (CSS), třetí chování (JavaScript). Je to stejné jako stáhnout si z internetu obrázek – jen se z něj rovnou něco vykreslí.
+2. **Zeptá se na seznam stanic.** Náš server mu pošle jména 2 689 stanic a zastávek. Z nich se skládá našeptávač, který ignoruje diakritiku.
+3. **Vyberete stanici a režim.** Prohlížeč si to zapamatuje, takže po restartu se tabule otevře tam, kde skončila. Stejnou volbu jde napsat i do adresy.
+4. **Každou vteřinu se ptá: „co je nového?“** Ne načtením celé stránky, ale tichým dotazem na pozadí. Proto tabule nikdy neblikne ani nezmizí.
+5. **Server se ptá SŽ nejvýš jednou za vteřinu.** I když má tabuli otevřenou pět lidí, SŽ dostane zhruba jeden dotaz. Odpověď si navíc chvíli pamatuje, aby se zdroj zbytečně nezatěžoval.
+6. **Z odpovědi SŽ vytáhne řádky.** Oficiální stránka je určená lidem, takže je to tabulka v HTML. Náš kód z ní vyčte časy, vlak, cíl, kolej a výluky – a pošle je prohlížeči jako jednoduchá data.
+7. **Prohlížeč překreslí tabuli.** Dorovná řádky, rozbliká čas, který právě platí, a posune řádky, když vlak zmizí.
+8. **Když se nic nestane, jen se aktualizují hodiny.** Žádné načítání znovu, žádné vyskakovací okno.
+
+### Co znamená „cache“, lidsky
+
+Cache je papírek s posledním opsaným jízdním řádem. Když se data podaří stáhnout, opsaný papírek se obnoví. Když internet vypadne, tabule si papírek přečte a **řekne to nahlas** v patičce – nikdy nepředstírá, že jde o čerstvá data.
+
+Stejný princip má i „paměť“ serveru: poslední odpověď drží chvilku, aby se SŽ neptal stokrát za minutu.
+
+### Co je service worker, lidsky
+
+Service worker je malý pomocník, kterého si prohlížeč uloží k sobě. Umí dvě věci:
+
+- **podržet aplikaci**, aby se dala otevřít i bez internetu (a aby se nemusela pořád stahovat znovu),
+- **podržet poslední data**, když spojení vypadne.
+
+Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chovat se jako aplikace. Vyžaduje to adresu s **HTTPS** – na obyčejném `http://` ho prohlížeč nepovolí.
+
+### Proč se po úpravě někdy nic nezmění
+
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=7`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+
+### Co z toho plyne pro vás
+
+| Co chcete | Co udělat | Kapitola |
+| --- | --- | --- |
+| Jen se dívat na svoji stanici | Otevřít adresu tabule, vybrat stanici, nechat běžet | [🖥️ Ovládání](#️-ovládání) |
+| Tabule na zdi nebo na tabletu | Přidat na plochu a zapnout kiosk režim | [📺 Kiosk režim](#-kiosk-režim) |
+| Rovnou na jednu stanici | Napsat ji do adresy (`?key=3444`) | [🔗 Adresa tabule](#-adresa-tabule-parametry-v-url) |
+| Spustit si to na svém počítači | Nainstalovat Node.js a spustit `npm start` | [🛠️ Spuštění lokálně](#️-spuštění-lokálně) |
+| Změnit barvy nebo texty | Upravit tři soubory ve složce `public/` | [📁 Struktura projektu](#-struktura-projektu) |
+| Dát to na internet | Nasadit na Cloudflare nebo Freebuff Sites | [🚀 Nasazení](#-nasazení) |
+
+Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si nepamatuje nic o vás – jen v prohlížeči, jakou stanici jste měli naposledy otevřenou.
 
 ---
 
@@ -418,6 +484,30 @@ PORT=8080 npm start
 
 Statické soubory se servírují z `public/` s `Cache-Control: no-cache` (vývoj), API vždy s `no-store`. Server chrání i proti cestě mimo `public/`.
 
+### 🧰 Když jste to nikdy nedělali
+
+Následující postup nevyžaduje žádné programování – jen trpělivost a tři kliknutí navíc. Terminál je okno, do kterého se píšou příkazy místo klikání; nic v něm nemůže „rozbít“ počítač, jen se případně vypíše chyba, kterou jde opravit.
+
+1. **Nainstalujte Node.js.** Otevřete [nodejs.org](https://nodejs.org), stáhněte verzi označenou **LTS** a proklikejte se instalací (u Windows zaškrtněte „Add to PATH“, ostatní volby nechte být).
+2. **Otevřete terminál.** Windows: Start → napište `PowerShell` → Enter. macOS: Spotlight (`⌘+mezerník`) → `Terminál`. Linux: `Ctrl+Alt+T`.
+3. **Ověřte instalaci.** Napište `node -v` a Enter. Musí se objevit číslo `v18` nebo vyšší; pokud ne, restartujte počítač a zkuste to znovu.
+4. **Stáhněte projekt.** Na GitHubu zelené tlačítko **Code → Download ZIP**, pak archiv rozbalte (nechte si ho ve složce, kterou najdete – např. na ploše). Kdo má Git, může místo toho napsat `git clone https://github.com/matyaskiss1258/tabule.git`.
+5. **Přejděte do složky.** Napište `cd ` (s mezerou) a pak přetáhněte rozbalenou složku do okna terminálu – cesta se doplní sama. Enter.
+6. **(Nepovinné) doinstalujte nástroje.** `npm install` stáhne `wrangler` pro nasazení. Pro samotné spuštění ho nepotřebujete, takže tenhle krok můžete přeskočit.
+7. **Spusťte tabuli.** `npm start` a počkejte na řádek s adresou. Do prohlížeče napište `http://localhost:3000`.
+8. **Ukončete ji.** V terminálu `Ctrl+C`. Zavřením okna terminálu se server také zastaví – to je správně.
+
+Když se něco nepovede, nejčastější hlášky znamenají tohle:
+
+| Hláška | Co to je | Řešení |
+| --- | --- | --- |
+| `node: command not found` / `'node' is not recognized` | Node.js není nainstalovaný nebo se po instalaci neobnovil terminál | zavřít a otevřít terminál znovu, případně restartovat |
+| `EADDRINUSE` | port 3000 už někdo používá | `PORT=8080 npm start` a otevřít `http://localhost:8080` |
+| `Cannot find module` | příkaz se spustil v jiné složce | krok 5, `cd` do složky s projektem |
+| `npm ERR!` při `install` | chybí internet nebo se nepodařilo stáhnout `wrangler` | zkontrolovat připojení; pro běh tabule není `npm install` potřeba |
+
+Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli ostatní, musí se nasadit – viz [🚀 Nasazení](#-nasazení).
+
 ---
 
 ## 🚀 Nasazení
@@ -466,6 +556,83 @@ Když se změní web SŽ, postupujte podle části [Testy](#testy): aktualizovat
 | Kiosk se v `/api/health` nehlásí | V adrese chybí `kiosk=1`, nebo tabule neposílá požadavky (spadl server, zavřená stránka). |
 | Posun řádků je trhaný | Vypněte „Animace posunu řádků“ v „Stav a nastavení“ v hlavním menu. |
 | Časy nesedí s tabulí na nádraží | Data jsou z veřejné tabule SŽ a mohou být zpožděná; rozhodující je vždy tabule na nádraží. |
+
+---
+
+## ❓ Časté otázky
+
+Otázky, které napadnou každého, kdo se na tabuli poprvé podívá – bez ohledu na to, jestli programuje.
+
+**Musím něco instalovat, když se chci jen dívat?**
+Ne. Stačí otevřít adresu v prohlížeči. Instalace se týká jen toho, kdo chce tabuli provozovat na vlastním počítači nebo si upravit vzhled.
+
+**Funguje to na telefonu a tabletu?**
+Ano, tabule je stavěná na výšku i na šířku obrazovky. V prohlížeči ji lze přidat na plochu a spouštět jako aplikaci.
+
+**Proč se časy občas liší od tabule na nádraží?**
+Data jsou z veřejné tabule SŽ, která se sama obnovuje později než ta na nádraží. Rozhodující je vždy tabule přímo na nádraží; tahle aplikace je jen pohodlná kopie.
+
+**Kolik to stojí?**
+Nic. Provoz na Cloudflare Workers i na Freebuff Sites je v tomto rozsahu zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
+
+**Ukládá aplikace moje data?**
+Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje jen dvě věci: naposledy zvolenou stanici s režimem a vypínač animací posunu.
+
+**Proč tabule po chvíli ztmavne nebo se vypne?**
+To dělá operační systém nebo spořič, ne aplikace. V kiosk režimu na HTTPS se obrazovka drží probuzená, ale i to může prohlížeč odmítnout.
+
+**Můžu mít otevřených víc tabulí najednou?**
+Ano. Každé okno je samostatná tabule a server díky cache posílá SŽ pořád jen zhruba jeden dotaz za vteřinu na stanici.
+
+**Proč se po úpravě souborů nic neprojeví?**
+Prohlížeč si drží starou verzi. Zvedněte `?v=` v `index.html` a `VERSION` v `sw.js`, pak obnovte stránku tvrdě (`Ctrl+F5`).
+
+**Co když SŽ změní svůj web?**
+Přestane fungovat čtení dat, ale aplikace to pozná – testy nad uloženými stránkami ukážou, co se změnilo. Postup je v [🔄 Údržba a aktualizace](#-údržba-a-aktualizace).
+
+**Můžu přidat stanici, která v seznamu chybí?**
+Seznam je statický soubor ze SŽ. Stačí ho aktualizovat podle kapitoly [🔄 Údržba a aktualizace](#-údržba-a-aktualizace); zbytek aplikace se nemění.
+
+---
+
+## 🧭 Slovníček pojmů
+
+Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznáte. Prostřední sloupec je vysvětlení pro člověka, pravý sloupec říká, kde se to v projektu potká.
+
+| Pojem | Lidsky | V projektu |
+| --- | --- | --- |
+| **soubor / složka** | Jednotlivý dokument a šanon, do kterého se ukládají. | `public/app.js` je soubor ve složce `public` |
+| **repozitář (repo)** | Složka s projektem, která si pamatuje všechny změny. | GitHub `matyaskiss1258/tabule` |
+| **Git** | Nástroj, který změny zaznamenává a umí se k nim vrátit. | historie commitů |
+| **commit** | Uložená poznámka „takhle to vypadalo v tuto chvíli“. | např. `b74af38` |
+| **push** | Odeslání commitů z počítače na GitHub. | `git push` |
+| **GitHub** | Web, kde repozitář leží a kde je i tahle dokumentace. | stránka projektu |
+| **terminál** | Okno, do kterého se píšou příkazy místo klikání. | PowerShell, Terminál, bash |
+| **příkaz** | Řádek napsaný v terminálu, který něco udělá. | `npm start` |
+| **Node.js** | Program, který umí spustit JavaScript i mimo prohlížeč. | pohání `server.mjs` |
+| **npm** | „App store“ pro vývojáře – stahuje cizí knihovny. | `npm install`, `npm test` |
+| **závislost** | Cizí knihovna, kterou projekt používá. | jediná: `wrangler` (na nasazení) |
+| **klient / server** | Ten, kdo se ptá (prohlížeč) / ten, kdo odpovídá (náš program). | `app.js` ↔ `/api/board` |
+| **HTML** | Kostra stránky – co kde je. | `public/index.html` |
+| **CSS** | Vzhled – barvy, písmo, rozměry. | `public/styles.css` |
+| **JavaScript** | Chování – co se má stát po kliknutí nebo po vteřině. | `public/app.js` |
+| **JSON** | Data zapsaná jako text, čitelná pro lidi i programy. | odpověď `/api/board` |
+| **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
+| **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
+| **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v7` v prohlížeči |
+| **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
+| **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
+| **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
+| **CORS** | Pravidlo prohlížeče: stránka nesmí číst data z cizí adresy. Proto existuje náš server. | důvod `worker.js` |
+| **deploy / nasazení** | Nahrání projektu na internet, aby běžel pořád. | `wrangler deploy`, Freebuff Sites |
+| **lokálně** | Na vašem počítači, dostupné jen vám. | `http://localhost:3000` |
+| **cloud / Worker** | Cizí počítač, který běží nonstop a odpovídá komukoli. | Cloudflare Workers |
+| **parser** | Kód, který z HTML vytáhne užitečná data. | `board-parser.js` |
+| **polling** | Opakované dotazování v pravidelném intervalu. | každou vteřinu |
+| **FLIP animace** | Trik, kterým se řádky plynule posunou místo skokového přeskládání. | jde vypnout v menu |
+| **wake lock** | Zákaz vypnutí obrazovky, dokud je tabule otevřená. | kiosk režim |
+| **kiosk** | Režim „jen se dívat“ – bez menu, s probuzenou obrazovkou. | `?kiosk=1` |
 
 ---
 
