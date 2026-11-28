@@ -65,6 +65,8 @@ Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek
 
 Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha hlavní nádraží).
 
+**Živá adresa:** https://tabule-two.vercel.app/ – tenhle projekt už běží jako hotová webová aplikace, nemusíte nic instalovat ani vytvářet účet; stačí přejít, vybrat stanici a vidět odjezdy/příjezdy. Ta adresa se vyvíjí přímo z tohoto repozitáře – pokud do něj přivedete změny, zobrazí se tam také.
+
 ---
 
 ## ✨ Hlavní funkce
@@ -548,11 +550,10 @@ npx wrangler deploy
 
 **Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
 
-**Hotová adresa:** tabule již běží nahraná na https://tabule-two.vercel.app/. Stačí jí otevřít už v prohlížeči mimochodem ke stažení ZIPů či nasazení.
+Aplikace se dá nasadit dokončeně:
 
-**Freebuff Sites / Cloudflare Workers:** `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
-
-**Vlastní server:** stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
+* **Cloudflare Workers** – doporučeno pro trvalý provoz (zdarma). `worker.js` obsahuje stejnou logiku jako `server.mjs`, takže se chování nemění.
+* **Vlastní server** – stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
 
 Aplikace nepotřebuje žádné klíče, tajemství ani databázi.
 
