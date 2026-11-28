@@ -8,27 +8,28 @@ Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stan
 
 ## 📑 Obsah
 
-- ⚡ Rychlý start
-- ✨ Hlavní funkce
-- 🏗️ Jak to funguje
-- 🖥️ Ovládání
-- ⚙️ Nastavení a stav
-- 🔗 Adresa tabule (parametry v URL)
-- 📺 Kiosk režim
-- 📋 Co tabule ukazuje
-- 🩺 Chování při výpadku a prázdné tabuli
-- 💾 Offline režim a cache
-- 🔌 API
-- 📈 Monitoring
-- ✅ Testy
-- 📁 Struktura projektu
-- 🛠️ Spuštění lokálně
-- 🚀 Nasazení
-- 🔄 Údržba a aktualizace
-- 🧯 Řešení potíží
-- ⚠️ Omezení
-- 📡 Data a atribuce
-- 👤 Autor
+- 📑 [Obsah](#-obsah)
+- ⚡ [Rychlý start](#-rychlý-start)
+- ✨ [Hlavní funkce](#-hlavní-funkce)
+- 🏗️ [Jak to funguje](#️-jak-to-funguje)
+- 🖥️ [Ovládání](#️-ovládání)
+- ⚙️ [Nastavení a stav](#️-nastavení-a-stav)
+- 🔗 [Adresa tabule (parametry v URL)](#-adresa-tabule-parametry-v-url)
+- 📺 [Kiosk režim](#-kiosk-režim)
+- 📋 [Co tabule ukazuje](#-co-tabule-ukazuje)
+- 🩺 [Chování při výpadku a prázdné tabuli](#-chování-při-výpadku-a-prázdné-tabuli)
+- 💾 [Offline režim a cache](#-offline-režim-a-cache)
+- 🔌 [API](#-api)
+- 📈 [Monitoring](#-monitoring)
+- ✅ [Testy](#-testy)
+- 📁 [Struktura projektu](#-struktura-projektu)
+- 🛠️ [Spuštění lokálně](#️-spuštění-lokálně)
+- 🚀 [Nasazení](#-nasazení)
+- 🔄 [Údržba a aktualizace](#-údržba-a-aktualizace)
+- 🧯 [Řešení potíží](#-řešení-potíží)
+- ⚠️ [Omezení](#️-omezení)
+- 📡 [Data a atribuce](#-data-a-atribuce)
+- 👤 [Autor](#-autor)
 
 ---
 
