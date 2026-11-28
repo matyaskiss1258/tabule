@@ -133,13 +133,17 @@ html.blink-off .k-exp.blink{opacity:.12}
 
 /* ---------- patička ---------- */
 .k-foot{
-  display:flex;justify-content:flex-end;gap:16px;align-items:center;
+  display:flex;justify-content:space-between;gap:16px;align-items:center;
   padding:clamp(3px,.5vh,6px) clamp(18px,2vw,34px) clamp(4px,.7vh,8px);
   font-size:clamp(9px,.72vw,11.5px);color:#7f97ad;letter-spacing:.3px;
   background:var(--bg);
 }
 .k-foot .err{color:#ff8a8a}
 .k-foot .ok{color:#7f97ad}
+/* zdroj dat – kvůli licenčním podmínkám SŽ zůstává v patičce i v kiosku */
+.k-foot .k-credit{flex:none;white-space:nowrap;opacity:.9}
+.k-foot .k-credit a{color:inherit;text-decoration:none;border-bottom:1px solid currentColor}
+.k-foot .k-credit a:hover{opacity:1}
 
 /* ============================================================
    Příjezdová tabule – zelená staniční tabule podle předlohy
@@ -309,3 +313,7 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   .k-train{grid-area:train}.k-line{display:none}.k-via{grid-area:via}
   .k-via{-webkit-line-clamp:1}
 }
+
+/* ---------- kiosk: kurzor po chvíli nečinnosti zmizí ---------- */
+body.cursor-hidden,
+body.cursor-hidden *{cursor:none !important}

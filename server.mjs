@@ -9,6 +9,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseBoard } from './board-parser.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -22,7 +23,8 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
 };
 
 /* ---------------- stahování ze SŽ ---------------- */
@@ -63,73 +65,6 @@ async function fetchPage(url) {
   }
 }
 
-/* ---------------- parsování HTML tabule ---------------- */
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-function decodeEntities(s) {
-  return s.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e) => {
-    if (e[0] === '#') {
-      const n = e[1] && e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : m;
-    }
-    return ENTITIES[e.toLowerCase()] !== undefined ? ENTITIES[e.toLowerCase()] : ' ';
-  });
-}
-
-function textOf(html) {
-  return decodeEntities(String(html).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ').trim();
-}
-
-function parseBoard(html, mode) {
-  const arrival = mode === 'arr';
-  const title = /<title>\s*([\s\S]*?)\s*\((?:odjezdy|p[řr][íi]jezdy)\)/i.exec(html);
-  const station = title ? decodeEntities(title[1]).trim() : '';
-
-  const rows = [];
-  const rowRe = /<tr id="[^"]*DXDataRow\d+"[^>]*>([\s\S]*?)<\/tr>/g;
-  let m;
-  while ((m = rowRe.exec(html)) !== null) {
-    const cells = [...m[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map((c) => ({ attrs: c[1], html: c[2] }));
-    if (!cells.length) continue;
-
-    /* řádek s výlukou (nepravidelností) je přes celou tabuli a patří k vlaku nad sebou */
-    const firstSpan = /colspan="(\d+)"/.exec(cells[0].attrs || '');
-    const firstText = textOf(cells[0].html);
-    if (firstSpan && Number(firstSpan[1]) >= 10 && firstText) {
-      const prev = rows[rows.length - 1];
-      if (prev) prev.note = prev.note ? prev.note + ' ' + firstText : firstText;
-      continue;
-    }
-    if (cells.length < (arrival ? 8 : 10)) continue;
-
-    /* příjezdy mají jiné pořadí sloupců než odjezdy */
-    const time = textOf(cells[arrival ? 2 : 0].html);
-    if (!/^\d{1,2}[:.]\d{2}$/.test(time)) continue;
-
-    const trainCellHtml = cells[arrival ? 5 : 3].html;
-    const trainDivs = [...trainCellHtml.matchAll(/<div[^>]*>([\s\S]*?)<\/div>/g)].map((d) => textOf(d[1]));
-    const line = textOf(cells[arrival ? 1 : 4].html);
-    const platform = textOf(cells[arrival ? 7 : 9].html);
-    const row = {
-      time: time.replace('.', ':'),
-      expected: textOf(cells[arrival ? 3 : 1].html).replace('.', ':'),
-      train: trainDivs[0] || textOf(trainCellHtml),
-      carrier: trainDivs[1] || '',
-      line: line === '–' || line === '-' ? '' : line,
-      platform: platform === '–' || platform === '-' ? '' : platform
-    };
-    if (arrival) {
-      row.origin = textOf(cells[0].html);
-    } else {
-      row.dest = textOf(cells[6].html);
-      row.via = textOf(cells[7].html).replace(/\s*—\s*/g, ' – ');
-    }
-    rows.push(row);
-  }
-  return { station, rows };
-}
-
 /* ---------------- cache (max 1 dotaz za vteřinu na stanici) ---------------- */
 const cache = new Map();
 
@@ -159,6 +94,54 @@ async function boardFor(key, mode) {
     }
     throw err;
   }
+}
+
+/* ---------------- monitoring ---------------- */
+/* health kontroluje jednu stálou stanici, aby výsledek nezávisel na tom,
+   kdo se zrovna dívá; stačí jednou za 30 s, ať se SŽ nezatěžuje */
+const HEALTH_KEY = '3444';
+const HEALTH_CACHE_MS = 30000;
+let healthCache = null;
+/* poslední oznámení z kiosku (pozná se podle parametru kiosk=1) */
+let kioskPing = null;
+
+function noteKiosk(params, agent) {
+  if (!/^(1|true|yes)$/i.test((params.get('kiosk') || '').trim())) return;
+  kioskPing = {
+    at: Date.now(),
+    key: params.get('key') || '',
+    mode: params.get('mode') === 'arr' ? 'arr' : 'dep',
+    agent: String(agent || '').slice(0, 90)
+  };
+}
+
+function kioskState() {
+  if (!kioskPing) return null;
+  return { ...kioskPing, ageSec: Math.round((Date.now() - kioskPing.at) / 1000) };
+}
+
+async function healthCheck() {
+  if (healthCache && Date.now() - healthCache.at < HEALTH_CACHE_MS) {
+    return { ...healthCache.data, kiosk: kioskState() };
+  }
+  const started = Date.now();
+  let source;
+  try {
+    const data = await boardFor(HEALTH_KEY, 'dep');
+    source = {
+      ok: !data.stale,
+      ms: Date.now() - started,
+      station: data.station || '',
+      rows: (data.rows || []).length
+    };
+    if (data.error) source.error = data.error;
+  } catch (err) {
+    source = { ok: false, ms: Date.now() - started, error: String(err.message || err) };
+  }
+  const payload = { ok: source.ok, stations: Object.keys(STATIONS).length, source };
+  healthCache = { at: Date.now(), data: payload };
+  if (!source.ok) console.error('[health] data ze Správy železnic se nenačítají:', source.error);
+  return { ...payload, kiosk: kioskState() };
 }
 
 /* ---------------- HTTP ---------------- */
@@ -193,6 +176,7 @@ const server = http.createServer(async (req, res) => {
       const key = url.searchParams.get('key') || '';
       const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
       if (!/^\d+$/.test(key)) { sendJson(res, 400, { error: 'Neplatný klíč stanice' }); return; }
+      noteKiosk(url.searchParams, req.headers['user-agent']);
       sendJson(res, 200, await boardFor(key, mode));
       return;
     }
@@ -201,7 +185,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/health') {
-      sendJson(res, 200, { ok: true, stations: Object.keys(STATIONS).length });
+      const health = await healthCheck();
+      sendJson(res, health.ok ? 200 : 503, health);
       return;
     }
     serveStatic(res, decodeURIComponent(url.pathname));

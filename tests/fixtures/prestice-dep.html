@@ -1,0 +1,659 @@
+
+<!DOCTYPE html>
+
+<html tabindex="0" lang="cs">
+<head><link rel="stylesheet" href="/Tabule/DXR.axd?r=23_79,23_88-QB13r" /><title>
+	Přeštice (odjezdy) - TABULE
+</title><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" /><link rel="stylesheet" href="../Content/ogbootstrapszdc.min.css" /><link rel="stylesheet" href="../Content/font-awesome.min.css" /><link rel="stylesheet" href="../Content/OG/ogThemeDarkBlue.css" /><link rel="stylesheet" href="../Content/appcustom.css" /><link rel="shortcut icon" href="../favicon.ico" type="image/x-icon" />
+    <link href='../Content/appcustom.css?2' rel="stylesheet" />
+</head>
+<body class="OGSkin">
+    <script type="text/javascript" src="../Scripts/jquery-3.3.1.min.js"></script>
+    <script type="text/javascript" src="../Scripts/umd/popper.min.js"></script>
+    <script type="text/javascript" src="../Scripts/bootstrap.min.js"></script>
+    <script type="text/javascript" src="../Scripts/OG/OGScript.js"></script>
+    <script type="text/javascript" src="../Scripts/appcustom.js"></script>
+    
+    <script type="text/javascript" src="../Scripts/appcustom.js"></script>
+    <script type="text/javascript">
+        $(document).ready(function () {
+            DateTime();
+            setInterval(function () { GetTableData(); }, 60000);
+            setInterval(function () { Blink(".blinking1"); }, 1000);
+            setInterval(function () { Blink(".blinking2"); }, 2000);
+            setInterval(function () { Blink(".blinking5"); }, 5000);
+            setInterval(function () { DateTime(); }, 1000);
+            $('.Header a')
+                .focus(function () {
+                    $(this).parent().addClass('focused');
+                })
+                .blur(function () {
+                    $(this).parent().removeClass('focused');
+                });
+        });
+    </script>
+
+    <form method="post" action="./StationTable.aspx?Key=3541" id="mainForm" autocomplete="off">
+<div class="aspNetHidden">
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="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" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['mainForm'];
+if (!theForm) {
+    theForm = document.mainForm;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<script src="/Tabule/WebResource.axd?d=pynGkmcFUV13He1Qd6_TZE-v-ak-PMvfI6pA0H_ZCNLoy3vCRh41bazKvV4sPLVv0kV3YgDsoW7U0aosQrDx9g2&amp;t=639190905332169432" type="text/javascript"></script>
+
+<div class="aspNetHidden">
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="B38EDA93" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="0KQl3qvkDqsXo7Wuc+6StvnbL0/GtAGH7MlEUC0uKXy5TG0j8SQdIhFjoGH1j18qAaOY7hEO4gaiU25OAGKl7fMBPTH2EonRQK7+fGI8x6gtiOgrXuTQ4deTzpaVRRNOnvmglzZYqm5XW9oGgks1nAAoVXu+HrbLRDGRCxUXSsyJGH1EO4YAawugtDrwPOvOcG7OYAygrcnXSaDZ3csv2OLyyESY91ii6SnjEgyA9Gk=" />
+</div>
+        <script type="text/javascript">   
+            OGAppUri = '/tabule';
+            OGAppName = 'Vitamin';
+            $(document).ready(function () {
+                ActualizeQuickMessage();
+                setInterval(function () { ActualizeQuickMessage(); }, 60000);
+                $(window).resize(function () { OGFitWindow(); });
+                OGFitWindow();
+            });
+        </script>
+        <div class="Header" id="OGHeader">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-xs-6 col-sm-3 col-md-3 col-lg-3">
+                        <a href="../Default.aspx" class="HeaderLink">
+                            <img id="OGAppHeaderImage" class="HeaderImage" src="../Images/LogoTabule.svg" alt="TABULE - úvodní stránka" />
+                        </a>
+                    </div>
+                    <div class="hidden-xs col-sm-6 col-md-6 col-lg-6 text-center">
+                        <span id="OGAppHeaderName" class="HeaderName"></span>
+                    </div>
+                    <div class="col-xs-6 col-sm-3 col-md-3 col-lg-3">
+                        <a href="https://www.spravazeleznic.cz" target="_blank">
+                            <img id="OGImageSZDC" class="HeaderSZDC hidden-sm hidden-xs" src="../Images/OG/SZDCLogoHeader.svg" alt="Správa železnic - úvodní stránka" align="right" />
+                            <img id="OGImageSZDCMin" class="HeaderSZDCMin hidden-lg hidden-md" src="../Images/OG/SZDCLogoHeaderMin.svg" alt="Správa železnic - úvodní stránka" align="right" />
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="SubRow" id="OGSubrow">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-xs-12 col-sm-7 col-md-5 col-lg-4">
+                        <div class="info">
+                            <span id="OGSubRowVersion" title="4.11.2024">verze: 2.0.6</span>
+                            <div class="OGRightPipe">&nbsp;</div>
+                            <span id="OGSubRowSupport">podpora: help-tabule@oltis.cz</span>
+                        </div>
+                    </div>
+                    <div class="col-xs-12 col-sm-3 col-md-5 col-lg-6">
+                        <div class="Marquee hidden">
+                            <div id="OGQuickMessages"></div>
+                        </div>
+                    </div>
+                    <div class="col-xs-12 col-sm-2 col-md-2 col-lg-2">
+                        <div class="RightNoXS Padding5px">
+                            <a id="OGHLLanguage" class="HeaderLink" onmouseover="OGHLLanguage.style.color= &#39;#002b59&#39;;OGHLLanguage.style.fontWeight = &#39;bold&#39;" onmouseout="OGHLLanguage.style.color = &#39;#00a1e0&#39;; OGHLLanguage.style.fontWeight = &#39;normal&#39;" href="javascript:__doPostBack(&#39;ctl00$OGHLLanguage&#39;,&#39;&#39;)">English</a>
+                            
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="MainContent" id="mainContent">
+            <div class="ScroolContent">
+                <div class="MainAnonPageContent" id="OGMainAnonPageContent">
+                    <div>
+                        <script id="dxss_1594992262">
+<!--
+var ASPx,dx,DevExpress;!function n(t,o,e,r,i,a,c){var u=[],l=[],d=0,f=[],s=[],h=!1;function C(n,r,i){n[i]=function(){r(t,o,e)}}function v(){return r==d}function m(){return!0}function E(n){return function(){throw new Error(n)}}function x(n){n()}var S=-1;function b(n,t,o,e){var r=++S;return function(){i(function(){r==S&&o()&&(S--,function(n){for(var t=n.length,o=0,e=null;(e=n[o])&&o<t;o++)e&&e();n.length=0}(t),e())})}}var p=b(0,f,function(){return h&&v()},function(){t.attachToReady=x}),T=b(0,s,m,function(){t.attachToLoad=x,p()}),w=b(0,l,m,function(){t.SS=function(n){n(t,o,e)},T()}),A=b(0,u,v,function(){t.IS=E("Too late"),w()}),y=0;t.SS=function(n){var t=y++;i(function(){C(l,n,t)})};var P=0;t.IS=function(n,t){i(function(){for(C(u,n,t),d++;P<d&&u[P];)u[P]=u[P]()&&null,P++;A()})},t.attachToReady=f.push.bind(f),t.attachToLoad=s.push.bind(s),t.initResourceLoader=n,c.addEventListener("DOMContentLoaded",function(){r=c.querySelectorAll("script[id^=dxis_][defer]").length,A()}),a.addEventListener("load",function(){h=!0,p()});var L=["BeginCallback","BrowserWindowResized","CallbackError","ControlsInitialized","EndCallback","ValidationCompleted"],B=["ForEachControl","Get","GetByName","GetControlsByPredicate","GetControlsByType"],G=[];var g=L.reduce(function(n,t){return((n[t]={}).AddHandler=function(n){G.push({e:t,h:n})})&&n},{});g=B.reduce(function(n,t){return(n[t]=E("The environment has not been initialized. To access the "+t+" member, call the member from the ControlsInitialized event's handler."))&&n},g),t.loadControlCollectionPreloadHandlers=function(n){G.forEach(function(t){n[t.e].AddHandler(t.h)}),L.forEach(function(t){g[t]=n[t]}),B.forEach(function(t){g[t]=n[t].bind(n)}),t.loadControlCollectionPreloadHandlers=G=g=null},a.ASPxClientControl={GetControlCollection:function(){return g}}}(ASPx||(ASPx={}),dx||(dx={}),DevExpress||(DevExpress={}),-1,window.requestAnimationFrame||setTimeout,window,document);
+
+//-->
+</script><script id="dxis_1050921301" src="/Tabule/DXR.axd?r=1_9,1_62-mD13r"></script><script id="dxis_2096957929" src="/Tabule/DXR.axd?r=1_10,1_253,1_11,1_12,1_13,23_0,23_1,23_53,1_21,1_30,1_58,23_32,1_17,1_211,1_224,1_225,1_226,1_209,1_228,1_237,1_239,1_240,1_231,1_235,1_241,23_11,23_12,23_18,1_181,1_182,1_19,1_20,1_188,1_190,1_15,23_39,1_192,23_38,23_30,1_39,23_8-mD13r&amp;order=0" defer></script><div id="ctl10">
+	
+                                    <div id="ctl10_OGUserMessages"></div>
+                                
+</div>
+                        <div class="PlaceHolder">
+                            <div class="container-fluid">
+                                
+    <div class="MarginFullWidth">
+        <div class="PaddingTop10px-sm BCPTable" id="OGMainContent_BCPTable">
+	
+                    <input type="hidden" id="ctl00$OGMainContent$BCPTable$HFIndexOffsets" name="ctl00$OGMainContent$BCPTable$HFIndexOffsets" value="" /><script id="dxss_1760014094">
+<!--
+ASPx.SS(function(ASPx, dx) {
+ASPx.createControl(ASPxClientHiddenField,'OGMainContent_BCPTable_HFIndexOffsets','',{'callBack':function(arg) { WebForm_DoCallback('ctl00$OGMainContent$BCPTable$HFIndexOffsets',arg,ASPx.Callback,'OGMainContent_BCPTable_HFIndexOffsets',ASPx.CallbackError,true); },'uniqueID':'ctl00$OGMainContent$BCPTable$HFIndexOffsets'});
+
+});
+//-->
+</script>
+                    <div class="dxbs-fl form-horizontal" id="OGMainContent_BCPTable_ctl02">
+		<div class="row">
+			<div id="OGMainContent_BCPTable_ctl02_0" class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl dxbs-fl-ctrl-nc">
+						
+                                        <div id="OGMainContent_BCPTable_ctl02_GVTableWithAdaptivity" class="GVTableWithAdaptivity">
+                                            <div class="row">
+                                                <h1 id="OGMainContent_BCPTable_ctl02_CaptionRowD" class="CaptionRow col-xs-12 cold-sm-12 col-md-3 col-lg-3">
+                                                    <span class="Bold">Odjezdy</span>
+                                                </h1>
+                                                
+                                                <h1>
+                                                    <span id="OGMainContent_BCPTable_ctl02_LStationName" class="CaptionRow CaptionRowCenter Bold col-xs-9 col-sm-9 col-md-6 col-lg-6">Přeštice</span>
+                                                </h1>
+                                                <span class="CaptionRow CaptionRowRight col-xs-3 col-sm-3 col-lg-3 col-md-3" id="DTime"></span>
+                                            </div>
+                                            <script id="dxss_113954460">
+<!--
+ASPx.SS(function(ASPx, dx) {
+ASPx.AccessibilitySR.DefaultCallbackMessage = 'Zpětného volání procesu.';
+
+});
+//-->
+</script><div class="dxbs-gridview PaddingTop10px" id="OGMainContent_BCPTable_ctl02_BGVTable">
+							<div class="panel panel-default">
+								<table id="OGMainContent_BCPTable_ctl02_BGVTable_DXMainTable" class="dxbs-table table table-bordered table-condensed GVTableContent">
+									<thead>
+										<tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXHeadersRow0" class="GVTableHeader">
+											<th id="OGMainContent_BCPTable_ctl02_BGVTable_col0" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Pravidelný</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col1" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Aktuální</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col2" class="dxbs-noclick hidden-md hidden-lg hidden-xl" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Čas/Aktuální</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col3" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:160px;"><div class="dxbs-fixed-header-content">
+												<span>Vlak</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col4" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:85px;"><div class="dxbs-fixed-header-content">
+												<span>Linka</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col5" class="dxbs-noclick hidden-md hidden-lg hidden-xl" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Vlak/Linka</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col6" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:215px;"><div class="dxbs-fixed-header-content">
+												<span>Cíl</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col8" class="dxbs-noclick hidden-xs hidden-sm" scope="col" style="width:300px;"><div class="dxbs-fixed-header-content">
+												<span>Přes</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col9" class="dxbs-noclick hidden-md hidden-lg hidden-xl" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Cíl/Přes</span>
+											</div></th><th id="OGMainContent_BCPTable_ctl02_BGVTable_col10" class="dxbs-noclick dxbs-nrb" scope="col" style="width:120px;"><div class="dxbs-fixed-header-content">
+												<span>Kolej</span>
+											</div></th>
+										</tr>
+									</thead><tbody>
+										<tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow0" class="even" style="background-color:#CFD3E3;">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">11:52</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">11:52</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 763</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 763</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Praha hl.n.</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Praha hl.n.</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell0_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow1" class="odd">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">12:06</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">12:06</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 770</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 770</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Klatovy</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Klatovy</div><div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell1_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow2" class="even" style="background-color:#CFD3E3;">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">12:52</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">12:52</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 765</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 765</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Praha hl.n.</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Praha hl.n.</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell2_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow3" class="odd">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#002B59">13:06</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#002B59">13:06</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Sp 1708</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" >–</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Sp 1708</div><div style="color:gray">ČD</div><div class="Bold" >–</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Klatovy</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Klatovy</div><div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell3_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow4" class="even" style="background-color:#CFD3E3;">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#002B59">13:09</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#002B59">13:09</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Os 7817</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#002B59">P2</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Os 7817</div><div style="color:gray">ČD</div><div class="Bold" style="color:#002B59">P2</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Rokycany</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Ejpovice</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Rokycany</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Ejpovice</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell4_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow5" class="odd">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">13:52</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">13:52</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 767</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 767</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Praha hl.n.</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Praha hl.n.</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell5_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow6" class="even" style="background-color:#CFD3E3;">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">14:06</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">14:06</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 768</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 768</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Ž.Ruda-Alžbětín</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Švihov u Klatov — Klatovy — Janovice n.Úhlavou — Nýrsko — Zelená Lhota — Špičák</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Ž.Ruda-Alžbětín</div><div class="DirectionCell" >Švihov u Klatov — Klatovy — Janovice n.Úhlavou — Nýrsko — Zelená Lhota — Špičák</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell6_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow7" class="odd">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">14:52</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">14:52</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 769</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 769</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Praha hl.n.</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Praha hl.n.</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Rokycany — Zdice — Beroun</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell7_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow8" class="even" style="background-color:#CFD3E3;">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">15:06</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#E60000">15:06</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 766</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#E60000; float:left; padding-right:5px; font-weight:bold">R 766</div><div style="color:gray">ČD</div><div class="Bold" style="color:#E60000">R16</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Klatovy</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Klatovy</div><div class="DirectionCell" >Švihov u Klatov</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell8_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr><tr id="OGMainContent_BCPTable_ctl02_BGVTable_DXDataRow9" class="odd">
+											<td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_0" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#002B59">15:09</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_1" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_2" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" style="color:#002B59">15:09</div><div class="Bold Red" ></div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_3" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Os 7821</div><div style="color:gray">ČD</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_4" class="hidden-xs hidden-sm col-md-1 col-lg-1 col-xl-1">
+                                                            <div class="Bold" style="color:#002B59">P2</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_5" class="col-xs-2 col-sm-2 hidden-md hidden-lg hidden-xl">
+                                                            <div style ="color:#002B59; float:left; padding-right:5px; font-weight:bold">Os 7821</div><div style="color:gray">ČD</div><div class="Bold" style="color:#002B59">P2</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_6" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="Bold" >Rokycany</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_8" class="hidden-xs hidden-sm col-md-2 col-lg-2 col-xl-2">
+                                                            <div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Ejpovice</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_9" class="col-xs-4 col-sm-4 hidden-md hidden-lg hidden-xl">
+                                                            <div class="Bold" >Rokycany</div><div class="DirectionCell" >Chlumčany u Dobřan — Dobřany — Plzeň hl.n. — Ejpovice</div>
+                                                        </td><td id="OGMainContent_BCPTable_ctl02_BGVTable_tccell9_10" class="col-xs-1 col-sm-1 col-md-1 col-lg-1 col-xl-1 dxbs-nrb">
+                                                            <div class="Bold" >–</div>
+                                                        </td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</div>
+                                        </div>
+                                    
+					</div>
+				</div>
+			</div><div id="OGMainContent_BCPTable_ctl02_1" class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl dxbs-fl-ctrl-nc">
+						
+                                        
+                                    
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+                    <nav role="navigation">
+                        <div class="dxbs-fl form-horizontal PaddingTop10px BCPAction" id="OGMainContent_BCPTable_BCPActions">
+		<div class="row">
+			<div id="OGMainContent_BCPTable_BCPActions_0" class="col-md-3 col-lg-3">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl hidden-xs hidden-sm dxbs-fl-ctrl-nc">
+						&nbsp;
+					</div>
+				</div>
+			</div><div id="OGMainContent_BCPTable_BCPActions_1" class="col-xs-12 col-sm-12 col-md-2 col-lg-2 text-center">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl dxbs-fl-ctrl-nc">
+						
+                                            <a class="dxbs-hyperlink BHLButton" id="BHLBack" href="StationList.aspx"><span class="badge BHLButtonBadge"><span>V&#253;běr stanic</span></span></a>
+                                        
+					</div>
+				</div>
+			</div><div id="OGMainContent_BCPTable_BCPActions_2" class="col-xs-12 col-sm-12 col-md-2 col-lg-2 text-center">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl dxbs-fl-ctrl-nc">
+						
+                                            <a class="dxbs-hyperlink BHLButton text-muted" id="OGMainContent_BCPTable_BCPActions_BHLDeparture"><span class="badge BHLButtonBadge"><span>Odjezdy</span></span></a>
+                                        
+					</div>
+				</div>
+			</div><div id="OGMainContent_BCPTable_BCPActions_3" class="col-xs-12 col-sm-12 col-md-2 col-lg-2 text-center">
+				<div class="form-group">
+					<div class="dxbs-fl-ctrl dxbs-fl-ctrl-nc">
+						
+                                            <a class="dxbs-hyperlink BHLButton" id="BHLArrival" href="StationTable.aspx?Key=3541&amp;Arr=1"><span class="badge BHLButtonBadge"><span>Př&#237;jezdy</span></span></a>
+                                        
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+                    </nav>
+                
+</div>
+    </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="Footer" id="OGFooter">
+                    <div class="container-fluid">
+                        
+
+<div class="row">
+    <div id="OGFooterOPDSZDC_OGDivFooterLogo" class="OGFooterBorderRightMinMD  col-xs-12 col-sm-12 col-md-6 col-lg-6">
+        <div class="OGFooterContent">
+            
+            <img id="OGFooterOPDSZDC_OGOPDImg" class="FooterOPDLogo" src="../Images/OG/LogoOPDAndEU.jpg" alt="Obrázek v zápatí stránky" />
+        </div>
+    </div>
+    <div id="OGFooterOPDSZDC_OGDivOwnerOperator" class="OGFooterBorderRight col-xs-5 col-sm-6 col-md-3 col-lg-3">
+        <div class="OGFooterContent">
+            <div>
+                <span>Vlastník:</span>
+                <a id="OGFTROwner" class="FTRPopupTarget" href="https://www.spravazeleznic.cz" target="_blank">Správa železnic, státní organizace</a>
+                <div class="dxbs-popup FTRPopupControl dx-hc modal-dialog" id="OGFooterOPDSZDC_ctl01" style="width:350px;">
+	<div class="modal-content">
+		<div class="modal-body FTRPopupContent">
+			
+                            Obchodní firma: Správa železnic, státní organizace<br/>Sídlo: Praha 1, Nové Město, Dlážděná 1003/7, PSČ 110 00<br/>IČ: 709 94 234<br/>DIČ: CZ 709 94 234<br/>WWW: www.spravazeleznic.cz<br/>Zápis v obchodním rejstříku: Městský soud v Praze, oddíl A, vložka 48384
+                        
+		</div>
+	</div>
+</div>
+            </div>
+            <div>
+                <span>Provozovatel:</span>
+                <a id="OGFTROperator" class="FTRPopupTarget" href="https://www.oltis.cz" target="_blank">OLTIS Group a.s.</a>
+                <div class="dxbs-popup FTRPopupControl dx-hc modal-dialog" id="OGFooterOPDSZDC_ctl03" style="width:350px;">
+	<div class="modal-content">
+		<div class="modal-body FTRPopupContent">
+			
+                            Obchodní firma: OLTIS Group a.s.<br/>Sídlo: Olomouc, Dr. Milady Horákové 1200/27A, PSČ 772 00<br/>IČ: 268 47 281<br/>DIČ: CZ 268 47 281<br/>WWW: www.oltis.cz<br/>Zápis v obchodním rejstříku: Rejstříkový soud v Ostravě, oddíl B, vložka 2844
+                        
+		</div>
+	</div>
+</div>
+            </div>
+        </div>
+    </div>
+    <div id="OGFooterOPDSZDC_OGDivCR" class="col-xs-7 col-sm-6 col-md-3 col-lg-3">
+        <div class="OGFooterContent">
+            <span>© 2024 Správa železnic, jakékoliv užití dat bez souhlasu vlastníka je porušením zákona č. 121/2000 Sb., autorský zákon, v platném znění.</span>
+            <span id="OGFooterOPDSZDC_OGCookieLink" class="CPPCookieLink" onclick="OGCICookieLawPP.Show();" title="Zobrazit nastavení Cookies."> <img id="OGFooterOPDSZDC_OGCookieIcon" class="CookieFooterIcon" src="../Images/OG/cookieicon.svg" />Cookies.</span>
+        </div>
+    </div>
+</div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+
+<script type="text/javascript">
+    function BtnSelect() {
+        $('#OGBtnCookieAcceptSel').show();
+        $('#OGCookieChB').show();
+        $('#OGBtnCookieAcceptAll').hide();
+        $('#OGBtnCookieSelect').hide();
+        return false;
+    }
+
+    function BtnAcceptAll() {
+        BtnAccept();
+        return false;
+    }
+
+    function BtnAcceptSel() {
+        BtnAccept();
+        return false;
+    }
+
+    function BtnClose() {
+        OGCICookieLawPP.Hide();
+        return false;
+    }
+
+    function BtnAccept() {
+        SetCookie('Vitamin_TechCookie', '1', 365);
+        OGCICookieLawPP.Hide();
+    }
+</script>
+<div id="OGCookieLaw"></div>
+<div class="modal dxbs-modal">
+	<div class="dxbs-popup CPPControl dx-hc modal-dialog" id="CookieLawSZDC1_OGCookieLawPP">
+		<div class="modal-content">
+			<div class="modal-header">
+				
+        <div class="container-fluid">
+            <div class="row">
+                <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
+                    Nastavení Cookies<a id="OGBtnCookieClose" href="#" class="BtnClose" onclick="return BtnClose();">×</a>
+                </div>
+            </div>
+        </div>
+    
+			</div><div class="modal-body">
+				
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
+                        Na těchto webových stránkách používáme technické cookies pro jejich správné fungování. Kliknutím na <b>Povolit vše</b> vyjadřujete souhlas s použitím všech cookies. Tento souhlas můžete vzít kdykoliv zpět a nastavení upravit v patičce webové stránky pod odkazem <b>Cookies</b>. Podrobnější informace najdete v 
+                        <a href="https://www.spravazeleznic.cz/cookies#noCookies" class="link" target="_blank">Prohlášení o používání cookies</a>.
+                    </div>
+                </div>
+                <div class="row" id="OGCookieChB" style="display: none">
+                    <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
+                        <br />
+                        <div>
+                            <input type="checkbox" id="OGCookieTechnical" name="OGCookieTechnical" class="checkbox-custom" checked disabled />
+                            <label class="checkbox-custom-label" style="opacity: 0.6" for="OGCookieTechnical">
+                                Technické (nezbytné) cookies – jsou nezbytné pro správné fungování internetových stránek. Umožňují základní funkce internetových stránek.
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        
+			</div><div class="modal-footer">
+				
+        <div class="container-fluid">
+            <div class="row">
+                <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6">
+                    <button id="OGBtnCookieSelect" class="btn btnLeft" onclick="return BtnSelect();">Povolit vybrané</button>
+                </div>
+                <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 text-right">
+                    <button id="OGBtnCookieAcceptAll" class="btn btnRight" onclick="return BtnAcceptAll();">Povolit vše</button>
+                    <button id="OGBtnCookieAcceptSel" class="btn btnRight" style="display: none;" onclick="return BtnAcceptSel();">Povolit vybrané</button>
+                </div>
+            </div>
+        </div>
+    
+			</div>
+		</div>
+	</div>
+</div><script id="dxss_586623967">
+<!--
+ASPx.SS(function(ASPx, dx) {
+ASPx.createControl(dx.BootstrapClientCallbackPanel,'ctl10','OGMessageCP',{'callBack':function(arg) { WebForm_DoCallback('ctl00$ctl10',arg,ASPx.Callback,'ctl10',ASPx.CallbackError,true); },'uniqueID':'ctl00$ctl10','hideContentOnCallback':false,'loadingPanel':{'text':'Načítání&hellip;'}});
+
+ASPx.createControl(dx.BootstrapClientGridView,'OGMainContent_BCPTable_ctl02_BGVTable','',{'callBack':function(arg) { WebForm_DoCallback('ctl00$OGMainContent$BCPTable$ctl02$BGVTable',arg,ASPx.Callback,'OGMainContent_BCPTable_ctl02_BGVTable',ASPx.CallbackError,true); },'disableSwipeGestures':true,'uniqueID':'ctl00$OGMainContent$BCPTable$ctl02$BGVTable','stateObject':{'keys':[],'callbackState':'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','groupLevelState':{},'selection':''},'callBacksEnabled':true,'pageRowCount':10,'pageRowSize':10,'pageIndex':-1,'pageCount':1,'selectedWithoutPageRowCount':0,'visibleStartIndex':0,'focusedRowIndex':-1,'allowFocusedRow':false,'allowSelectByItemClick':false,'allowSelectSingleRowOnly':false,'callbackOnFocusedRowChanged':false,'callbackOnSelectionChanged':false,'editState':0,'editItemVisibleIndex':-1,'searchPanelFilter':'','allowDelete':false,'allowEdit':false,'allowInsert':false,'columnProp':[[0,,,'Time',0,3,,,0,,,,,,0],[1,,,'Predict',0,3,,,1,,,,,,0],[2,,,'TimePredict',0,,,,2,,,,,,0],[3,,,'Train',0,,,,3,,,,,,0],[4,,,'Line',0,,,,4,,,,,,0],[5,,,'TrainLine',0,,,,5,,,,,,0],[6,,,'Destination',0,,,,6,,,,,,0],[7,0,,'From',0,,,,,,,,,,0,,1],[8,,,'Direction',0,,,,7,,,,,,0],[9,,,'DestinationDirection',0,,,,8,,,,,,0],[10,,,'PlatformTrack',0,,,,9,,,,,,0]],'shouldScrollToNewRow':false,'editMode':2,'indentColumnCount':0,'allowChangeColumnHierarchy':false,'allowMultiColumnAutoFilter':false,'loadingPanel':{'text':'Načítání&hellip;'},'cssClasses':{'iei':'dxbs-icon dxbs-icon-error','idadad':'dxbs-icon dxbs-icon-arrow-down','idadau':'dxbs-icon dxbs-icon-arrow-up','idadal':'dxbs-icon dxbs-icon-arrow-down rotated','idadar':'dxbs-icon dxbs-icon-arrow-up rotated'}});
+dx.BootstrapClientGridView.postponeInit('OGMainContent_BCPTable_ctl02_BGVTable', ({'errorItemHtml':'<tr class="danger">\r\n\t<td data-colSpan="10"></td>\r\n</tr>'}));
+
+ASPx.createControl(dx.BootstrapClientFormLayout,'OGMainContent_BCPTable_ctl02','',{'uniqueID':'ctl00$OGMainContent$BCPTable$ctl02','alignItemCaptionsInAllGroups':true});
+
+ASPx.createControl(dx.BootstrapClientFormLayout,'OGMainContent_BCPTable_BCPActions','',{'uniqueID':'ctl00$OGMainContent$BCPTable$BCPActions','alignItemCaptionsInAllGroups':true});
+
+ASPx.createControl(dx.BootstrapClientCallbackPanel,'OGMainContent_BCPTable','BCPCITable',{'callBack':function(arg) { WebForm_DoCallback('ctl00$OGMainContent$BCPTable',arg,ASPx.Callback,'OGMainContent_BCPTable',ASPx.CallbackError,true); },'uniqueID':'ctl00$OGMainContent$BCPTable','hideContentOnCallback':false,'loadingPanel':{'text':'Načítání&hellip;'}},{'EndCallback':BCPCITableOnEndCallback});
+
+ASPx.createControl(dx.BootstrapClientPopupControl,'OGFooterOPDSZDC_ctl01','',{'uniqueID':'ctl00$OGFooterOPDSZDC$ctl01','popupAnimationType':'slide','popupAction':'MouseOver','closeAction':'MouseOut','popupVerticalAlign':'Above','isPopupPositionCorrectionOn':false,'width':350,'widthFromServer':true,'defaultWindowPopupElementIDList':'#OGFTROwner'});
+
+ASPx.createControl(dx.BootstrapClientPopupControl,'OGFooterOPDSZDC_ctl03','',{'uniqueID':'ctl00$OGFooterOPDSZDC$ctl03','popupAnimationType':'slide','popupAction':'MouseOver','closeAction':'MouseOut','popupVerticalAlign':'Above','isPopupPositionCorrectionOn':false,'width':350,'widthFromServer':true,'defaultWindowPopupElementIDList':'#OGFTROperator'});
+
+ASPx.createControl(dx.BootstrapClientPopupControl,'CookieLawSZDC1_OGCookieLawPP','OGCICookieLawPP',{'callBack':function(arg) { WebForm_DoCallback('ctl00$CookieLawSZDC1$OGCookieLawPP',arg,ASPx.Callback,'CookieLawSZDC1_OGCookieLawPP',ASPx.CallbackError,true); },'uniqueID':'ctl00$CookieLawSZDC1$OGCookieLawPP','popupAnimationType':'auto','closeAction':'None','popupHorizontalAlign':'WindowCenter','popupVerticalAlign':'WindowCenter','isPopupPositionCorrectionOn':false,'modal':true,'showOnPageLoad':true,'defaultWindowPopupElementIDList':'#OGCookieLaw','adaptivityEnabled':true,'switchAtWindowInnerWidth':90000,'loadingPanel':{'text':'Načítání&hellip;'},'overlay':{}});
+
+
+});
+//-->
+</script>
+
+    
+
+<script type="text/javascript">
+//<![CDATA[
+
+var callBackFrameUrl='/Tabule/WebResource.axd?d=beToSAE3vdsL1QUQUxjWdSGMYq9C77K1IVXrRwmtKwhmbVthuvV3HrYM0CHR0fAZKKIftDYsvV8mVcveUcRGoA2&t=639190905332169432';
+WebForm_InitCallback();//]]>
+</script>
+</form>
+</body>
+</html>

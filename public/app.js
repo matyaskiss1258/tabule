@@ -12,6 +12,10 @@
   const MAX_ROWS_BIG = 14;
   /* když SŽ pro stanici posílá aspoň tolik spojů, bereme ji jako velkou */
   const BIG_STATION_ROWS = 16;
+  /* kiosk: když se deset minut nenačtou data, stránka se sama restartuje */
+  const RELOAD_AFTER_MS = 10 * 60 * 1000;
+  /* kiosk: po chvíli nečinnosti zmizí kurzor myši */
+  const CURSOR_IDLE_MS = 3000;
 
   const state = {
     key: '',
@@ -25,7 +29,11 @@
     large: false, /* velká stanice – ukazuje se až MAX_ROWS_BIG spojů */
     active: 0,
     results: [],
-    loading: false
+    loading: false,
+    kiosk: false,
+    lastOkAt: 0,
+    wakeLock: null,
+    cursorTimer: null
   };
 
   const $ = (id) => document.getElementById(id);
@@ -256,12 +264,18 @@
   /* ---------------- načítání dat ---------------- */
   function loadBoard() {
     if (!state.key) return;
-    fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode, { cache: 'no-store' })
+    /* kiosk se hlásí serveru (kiosk=1), aby /api/health ukázalo, že tabule opravdu běží;
+       jede to po stejných požadavcích jako data, takže to nestojí žádný dotaz navíc */
+    fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode +
+      (state.kiosk ? '&kiosk=1' : ''), { cache: 'no-store' })
       .then((r) => {
+        /* offline odpověď ze service workeru poznáme podle hlavičky */
+        const offline = r.headers.get('X-Tabule-Offline') === '1';
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
+        return r.json().then((data) => ({ data: data, offline: offline }));
       })
-      .then((data) => {
+      .then((result) => {
+        const data = result.data;
         if (data.station && data.station !== state.name) {
           state.name = data.station;
           document.title = (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') + ' · ' + data.station;
@@ -274,12 +288,23 @@
           state.rows = rows;
           renderRows({ animate: true });
         }
-        /* běžně patička nic nehlásí – jen když data vypadnou */
-        setStatus(data.error ? 'err' : '', data.error
-          ? 'Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now()))
-          : '');
+        state.lastOkAt = Date.now();
+        /* běžně patička nic nehlásí – jen když data vypadnou nebo jsme offline */
+        if (result.offline) {
+          setStatus('err', 'Offline – poslední načtená data · ' + hhmmss(new Date()));
+        } else {
+          setStatus(data.error ? 'err' : '', data.error
+            ? 'Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now()))
+            : '');
+        }
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('[tabule] data ze SŽ se nenačetla:', err && err.message ? err.message : err);
+        /* kiosk: po deseti minutách bez dat se stránka restartuje sama */
+        if (state.lastOkAt && Date.now() - state.lastOkAt > RELOAD_AFTER_MS) {
+          location.reload();
+          return;
+        }
         setStatus('err', 'Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
       })
       .finally(() => {
@@ -290,6 +315,7 @@
 
   function startPolling() {
     if (state.pollTimer) clearTimeout(state.pollTimer);
+    state.lastOkAt = Date.now();
     loadBoard();
   }
 
@@ -552,6 +578,56 @@
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(renderRows, 150);
     });
+
+    /* kiosk: pohyb myši, dotyk nebo klávesa kurzor zase ukáže */
+    ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, hideCursorSoon, { passive: true });
+    });
+
+    /* po přepnutí okna zpátky na tabuli si znovu řekneme, ať obrazovka nesví */
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') keepAwake();
+    });
+  }
+
+  /* ---------------- kiosk: obrazovka nesmí spát, kurzor zmizí ---------------- */
+  async function keepAwake() {
+    if (!('wakeLock' in navigator)) return;
+    if (state.wakeLock && !state.wakeLock.released) return;
+    try {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+    } catch (e) { /* zařízení nebo prohlížeč probuzení nepovolil */ }
+  }
+
+  function hideCursorSoon() {
+    document.body.classList.remove('cursor-hidden');
+    if (state.cursorTimer) clearTimeout(state.cursorTimer);
+    state.cursorTimer = setTimeout(() => {
+      const picker = $('stationPicker');
+      /* ve výběru stanice kurzor zůstává – tam se kliká */
+      if (picker && picker.classList.contains('open')) { hideCursorSoon(); return; }
+      document.body.classList.add('cursor-hidden');
+    }, CURSOR_IDLE_MS);
+  }
+
+  /* ---------------- adresa tabule: ?key=3444&mode=arr&kiosk=1 ---------------- */
+  function readParams() {
+    const params = new URLSearchParams(location.search);
+    const key = (params.get('key') || '').trim();
+    const mode = (params.get('mode') || '').trim().toLowerCase();
+    if (/^\d+$/.test(key)) {
+      state.key = key;
+      state.name = '';
+    }
+    if (mode === 'arr' || mode === 'dep') state.mode = mode;
+    state.kiosk = /^(1|true|yes)$/i.test((params.get('kiosk') || '').trim());
+    if (state.kiosk) document.body.classList.add('is-kiosk');
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').catch(() => { /* offline režim není dostupný */ });
   }
 
   /* ---------------- start ---------------- */
@@ -567,15 +643,21 @@
       if (saved && saved.key) { state.key = saved.key; state.name = saved.name || ''; }
       if (saved && saved.mode) state.mode = saved.mode === 'arr' ? 'arr' : 'dep';
     } catch (e) { /* bez úložiště */ }
+    readParams();
     setMode(state.mode);
 
     if (state.key) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: state.name, mode: state.mode })); } catch (e) { /* ignore */ }
       setStatus('', 'Načítám data ze Správy železnic…');
       startPolling();
     }
 
     loadStations();
-    openPicker();
+    keepAwake();
+    hideCursorSoon();
+    registerServiceWorker();
+    /* v kiosku s přednastavenou stanicí se výběr při startu neotevírá */
+    if (!state.key || !state.kiosk) openPicker();
   }
 
   if (document.readyState === 'loading') {
