@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -121,19 +121,6 @@
     </div>
     </div>
 
-    <div class="picker-opt">
-      <label for="optFlip">
-        <input type="checkbox" id="optFlip" checked>
-        <span class="opt-switch" aria-hidden="true"></span>
-        <span class="opt-text">
-          <b>Animace posunu řádků</b>
-          <span>Vypněte na slabším počítači – tabule pak řádky jen přeskládá.</span>
-        </span>
-      </label>
-    </div>
-
-    <div class="picker-status" id="appStatus" aria-live="polite"></div>
-
     <div class="picker-meta">
       <div class="picker-keys" aria-label="Ovládání klávesnicí">
         <span><kbd>↑</kbd><kbd>↓</kbd> výběr</span>
@@ -145,10 +132,26 @@
       <div class="picker-source">
         Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a>
       </div>
+      <details class="picker-more" id="pickerMore">
+        <summary>Stav a nastavení</summary>
+        <div class="picker-more-body">
+          <div class="picker-opt">
+            <label for="optFlip">
+              <input type="checkbox" id="optFlip" checked>
+              <span class="opt-switch" aria-hidden="true"></span>
+              <span class="opt-text">
+                <b>Animace posunu řádků</b>
+                <span>Vypněte na slabším počítači – tabule pak řádky jen přeskládá.</span>
+              </span>
+            </label>
+          </div>
+          <div class="picker-status" id="appStatus" aria-live="polite"></div>
+        </div>
+      </details>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

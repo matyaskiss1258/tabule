@@ -318,10 +318,10 @@
     return Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
   }
 
-  /* verze, stáří posledních dat a online/offline – drobný řádek v hlavním menu */
+  /* verze, stáří posledních dat a online/offline – schované v „Stav a nastavení“ */
   function renderAppStatus() {
     const el = $('appStatus');
-    if (!el || !$('stationPicker').classList.contains('open')) return;
+    if (!el || !$('pickerMore').open || !$('stationPicker').classList.contains('open')) return;
     const online = navigator.onLine !== false && !state.dataFromCache;
     let data = 'zatím žádná';
     if (state.loaded && state.lastOkAt) {
@@ -667,6 +667,8 @@
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
     window.addEventListener('offline', renderAppStatus);
+    /* po rozbalení se stav ukáže hned, ne až za vteřinu */
+    $('pickerMore').addEventListener('toggle', renderAppStatus);
 
     $('modeStep').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mode]');

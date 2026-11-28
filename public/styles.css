@@ -255,6 +255,25 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-author .author-ig:hover,
 .picker-author .author-ig:focus-visible{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
 
+/* nastavení a stav jsou schované pod drobným odkazem na konci hlavního menu */
+.picker-more{flex:0 0 100%;width:100%;margin-top:2px}
+.picker-more summary{
+  display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  padding:3px 2px;cursor:pointer;
+  list-style:none;color:#7f97ab;border-radius:4px;
+  transition:color .15s ease;
+}
+.picker-more summary::-webkit-details-marker{display:none}
+.picker-more summary::before{
+  content:"";width:0;height:0;
+  border-left:4px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;
+  transition:transform .15s ease;
+}
+.picker-more[open] summary::before{transform:rotate(90deg)}
+.picker-more summary:hover{color:#fff}
+.picker-more summary:focus-visible{color:#fff;outline:2px solid #ffd21e;outline-offset:2px}
+.picker-more-body{width:100%;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+
 /* nastavení v hlavním menu – vypínač animace posunu */
 .picker-opt label{
   display:flex;align-items:center;gap:11px;width:100%;cursor:pointer;
@@ -284,7 +303,7 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 /* stav aplikace v hlavním menu – verze, poslední data, online/offline */
 .picker-status{
   display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;
-  padding:8px 2px 0;font-size:11px;color:#93a9bd;min-height:14px;
+  padding:0 2px 2px;font-size:11px;color:#93a9bd;
 }
 .picker-status .st-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .picker-status b{font-weight:600;color:#7f97ab}

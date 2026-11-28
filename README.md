@@ -36,9 +36,7 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 
 Volba stanice a režimu se pamatuje v prohlížeči.
 
-Pod nastavením je drobný **stav aplikace**: verze buildu, kdy naposledy přišla data (a jak jsou stará) a jestli je tabule online, nebo offline (u offline se ukáže i to, že data jdou z paměti).
-
-V hlavním menu je i nastavení **Animace posunu řádků** — na slabším počítači (nebo v prohlížeči, kde je posun trhaný) ji vypněte; tabule pak řádky jen přeskládá. Volba se pamatuje stejně jako stanice.
+Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Rozbalí **stav aplikace** — verzi buildu, kdy naposledy přišla data (a jak jsou stará) a jestli je tabule online, nebo offline (u offline se ukáže i to, že data jdou z paměti) — a vypínač **Animace posunu řádků**: na slabším počítači (nebo v prohlížeči, kde je posun trhaný) ji vypněte, tabule pak řádky jen přeskládá. Volba animace se pamatuje stejně jako stanice.
 
 ## 🛠 Spuštění
 
