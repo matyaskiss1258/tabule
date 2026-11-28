@@ -32,7 +32,7 @@ button{font-family:inherit}
   border:clamp(3px,.28vw,4px) solid #fff;border-radius:clamp(9px,1vw,15px);
   display:grid;place-items:center;flex:0 0 auto;
 }
-.k-icon svg{width:70%;height:70%}
+.k-icon svg{width:76%;height:76%}
 .k-titles{display:flex;flex-direction:column;gap:clamp(2px,.7vh,8px);min-width:0}
 .k-title{
   font-size:clamp(30px,4.1vw,62px);font-weight:700;letter-spacing:.5px;
@@ -228,6 +228,52 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-list .empty{color:#7f97ab;font-size:13px;padding:10px 11px;line-height:1.5}
 .picker-foot{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
 .picker-foot .hint{margin-right:auto;font-size:11.5px;color:#7f97ab}
+
+/* autor projektu na titulní straně */
+.picker-author{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px 12px;border-radius:9px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  font-size:12.5px;color:#93a9bd;
+}
+.picker-author span{color:#7f97ab}
+.picker-author b{color:#fff;font-weight:700}
+.picker-author a{color:#ffd21e;text-decoration:none;font-weight:600}
+.picker-author a:hover{text-decoration:underline}
+
+/* vstupní animace pickeru */
+.picker.open .picker-card{
+  animation:pickerIn .42s cubic-bezier(.22,.61,.36,1) both;
+}
+@keyframes pickerIn{
+  from{opacity:0;transform:translateY(18px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.picker.open .mode-btn{
+  animation:modeIn .46s cubic-bezier(.22,.61,.36,1) both;
+}
+.picker.open .mode-btn:nth-child(1){animation-delay:.08s}
+.picker.open .mode-btn:nth-child(2){animation-delay:.16s}
+@keyframes modeIn{
+  from{opacity:0;transform:translateX(-14px)}
+  to{opacity:1;transform:translateX(0)}
+}
+.picker.open .picker-author{
+  animation:fadeUp .5s cubic-bezier(.22,.61,.36,1) both .24s;
+}
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:translateY(0)}
+}
+/* přechod mezi kroky (výběr tabule → stanice) */
+#stationStep.step-in,
+#modeStep.step-in{
+  animation:stepIn .34s cubic-bezier(.22,.61,.36,1) both;
+}
+@keyframes stepIn{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
 .btn{
   border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;
   padding:9px 15px;border-radius:7px;font-size:13px;cursor:pointer;font-weight:600;

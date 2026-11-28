@@ -186,6 +186,9 @@
   function showModeStep() {
     $('modeStep').hidden = false;
     $('stationStep').hidden = true;
+    $('modeStep').classList.remove('step-in');
+    void $('modeStep').offsetWidth;
+    $('modeStep').classList.add('step-in');
     $('pickerTitle').textContent = 'Co chcete zobrazit?';
     $('pickerSubtitle').textContent = 'Vyberte odjezdovou nebo příjezdovou tabuli.';
     const first = $('modeStep').querySelector('.mode-btn');
@@ -195,6 +198,9 @@
   function showStationStep() {
     $('modeStep').hidden = true;
     $('stationStep').hidden = false;
+    $('stationStep').classList.remove('step-in');
+    void $('stationStep').offsetWidth;
+    $('stationStep').classList.add('step-in');
     $('pickerTitle').textContent = state.mode === 'arr' ? 'Příjezdová tabule' : 'Odjezdová tabule';
     $('pickerSubtitle').textContent = 'Napište začátek názvu – našeptávač nabídne stanice ze seznamu Správy železnic.';
     const input = $('stationSearch');

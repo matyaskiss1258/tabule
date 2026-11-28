@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Odjezdová tabule · Správa železnic</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="favicon-180.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,12 +15,19 @@
   <header class="k-head">
     <div class="k-icon" aria-hidden="true">
       <svg viewBox="0 0 64 64" width="52" height="52">
-        <rect x="11" y="7" width="42" height="36" rx="7" fill="none" stroke="currentColor" stroke-width="3.4"/>
-        <rect x="18" y="13" width="28" height="11" rx="2" fill="currentColor" opacity=".85"/>
-        <circle cx="23" cy="35" r="3.4" fill="currentColor"/>
-        <circle cx="41" cy="35" r="3.4" fill="currentColor"/>
-        <path d="M19 46 L13 56 M45 46 L51 56" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
-        <path d="M5 56 H59" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+        <mask id="trainMaskHead" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <rect width="64" height="64" fill="#000"/>
+          <path fill="#fff" d="M12 5h13a7 7 0 0 1 7 7v6l18 8a8 8 0 0 1 5 7.4V40a5 5 0 0 1-5 5H12a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
+          <path fill="#fff" d="M3 47h54a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>
+          <rect fill="#000" x="10" y="10" width="17" height="12" rx="3"/>
+          <circle fill="#000" cx="14" cy="34" r="2.8"/>
+          <circle fill="#000" cx="25" cy="34" r="2.8"/>
+          <path fill="#000" d="M35 21l2.6 1.2v16L35 36.8z"/>
+          <path fill="#000" d="M40 22.8l2.6 1.2v14.5L40 37.1z"/>
+          <path fill="#000" d="M45 24.6l2.6 1.2v13L45 37.4z"/>
+          <path fill="#000" d="M50 26.4l2.4 1.1v11L50 37.2z"/>
+        </mask>
+        <rect width="64" height="64" fill="currentColor" mask="url(#trainMaskHead)"/>
       </svg>
     </div>
     <div class="k-titles">
@@ -49,12 +59,19 @@
     <div class="picker-head">
       <div class="picker-logo" aria-hidden="true">
         <svg viewBox="0 0 64 64" width="36" height="36">
-          <rect x="11" y="7" width="42" height="36" rx="7" fill="none" stroke="currentColor" stroke-width="3.6"/>
-          <rect x="18" y="13" width="28" height="11" rx="2" fill="currentColor" opacity=".85"/>
-          <circle cx="23" cy="35" r="3.4" fill="currentColor"/>
-          <circle cx="41" cy="35" r="3.4" fill="currentColor"/>
-          <path d="M19 46 L13 56 M45 46 L51 56" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
-          <path d="M5 56 H59" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+          <mask id="trainMaskPicker" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+            <rect width="64" height="64" fill="#000"/>
+            <path fill="#fff" d="M12 5h13a7 7 0 0 1 7 7v6l18 8a8 8 0 0 1 5 7.4V40a5 5 0 0 1-5 5H12a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
+            <path fill="#fff" d="M3 47h54a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>
+            <rect fill="#000" x="10" y="10" width="17" height="12" rx="3"/>
+            <circle fill="#000" cx="14" cy="34" r="2.8"/>
+            <circle fill="#000" cx="25" cy="34" r="2.8"/>
+            <path fill="#000" d="M35 21l2.6 1.2v16L35 36.8z"/>
+            <path fill="#000" d="M40 22.8l2.6 1.2v14.5L40 37.1z"/>
+            <path fill="#000" d="M45 24.6l2.6 1.2v13L45 37.4z"/>
+            <path fill="#000" d="M50 26.4l2.4 1.1v11L50 37.2z"/>
+          </mask>
+          <rect width="64" height="64" fill="currentColor" mask="url(#trainMaskPicker)"/>
         </svg>
       </div>
       <div>
@@ -72,6 +89,12 @@
         <b>Příjezdová tabule</b>
         <span>Vlaky, které do stanice přijíždějí</span>
       </button>
+    </div>
+
+    <div class="picker-author" aria-label="Autor projektu">
+      <span>Autor:</span>
+      <b>Matyáš Kiss</b>
+      <a href="https://instagram.com/secrett_matyas" target="_blank" rel="noopener noreferrer">instagram.com/@secrett_matyas</a>
     </div>
 
     <div id="stationStep" hidden>
