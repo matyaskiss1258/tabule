@@ -14,6 +14,8 @@
   const BIG_STATION_ROWS = 16;
   /* kiosk: když se deset minut nenačtou data, stránka se sama restartuje */
   const RELOAD_AFTER_MS = 10 * 60 * 1000;
+  /* výpadek se hlásí až po minutě bez dobrých dat – kratší výpadky jsou běžné */
+  const QUIET_MS = 60 * 1000;
   /* kiosk: po chvíli nečinnosti zmizí kurzor myši */
   const CURSOR_IDLE_MS = 3000;
 
@@ -261,6 +263,18 @@
     el.className = kind === 'err' ? 'err' : 'ok';
   }
 
+  /* výpadek se v patičce objeví až po minutě bez čerstvých dat;
+     dokud tabule nemá co zobrazit, zůstane u ní „Načítám…“ */
+  function setOutageStatus(text) {
+    const age = state.lastOkAt ? Date.now() - state.lastOkAt : Infinity;
+    if (age < QUIET_MS) {
+      if (!state.rows.length) setStatus('', 'Načítám data ze Správy železnic…');
+      else setStatus('', '');
+      return;
+    }
+    setStatus('err', text);
+  }
+
   /* ---------------- načítání dat ---------------- */
   function loadBoard() {
     if (!state.key) return;
@@ -288,14 +302,15 @@
           state.rows = rows;
           renderRows({ animate: true });
         }
-        state.lastOkAt = Date.now();
+        /* za dobrá data se počítají jen čerstvá, ne ta vrácená z cache */
+        if (!result.offline && !data.error) state.lastOkAt = Date.now();
         /* běžně patička nic nehlásí – jen když data vypadnou nebo jsme offline */
         if (result.offline) {
-          setStatus('err', 'Offline – poslední načtená data · ' + hhmmss(new Date()));
+          setOutageStatus('Offline – poslední načtená data · ' + hhmmss(new Date()));
+        } else if (data.error) {
+          setOutageStatus('Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now())));
         } else {
-          setStatus(data.error ? 'err' : '', data.error
-            ? 'Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now()))
-            : '');
+          setStatus('', '');
         }
       })
       .catch((err) => {
@@ -305,7 +320,7 @@
           location.reload();
           return;
         }
-        setStatus('err', 'Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
+        setOutageStatus('Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
       })
       .finally(() => {
         if (state.pollTimer) clearTimeout(state.pollTimer);

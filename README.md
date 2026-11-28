@@ -108,7 +108,7 @@ wrangler.toml        konfigurace pro Cloudflare Workers
 
 ## 🩺 Monitoring a výpadky
 
-Data ze SŽ občas vypadnou. Když se nepodaří je stáhnout, server vrátí poslední známý stav (`stale: true`, `error`), tabule ho dál zobrazuje a v patičce přibude „Výpadek dat – zobrazen poslední stav“ s časem. Když se data nenačtou vůbec, patička to řekne taky.
+Data ze SŽ občas vypadnou. Když se nepodaří je stáhnout, server vrátí poslední známý stav (`stale: true`, `error`) a tabule ho dál zobrazuje. První minutu po posledních dobrých datech se nic nehlásí – krátké výpadky jsou běžné – a teprve pak se v patičce objeví „Výpadek dat – zobrazen poslední stav“ s časem posledních dat. Když se data nenačtou vůbec, patička to řekne taky.
 
 Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým kódům:
 
