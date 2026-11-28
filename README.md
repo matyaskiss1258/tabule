@@ -538,7 +538,7 @@ Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli os
 
 ## 🚀 Nasazení
 
-Aplikaci lze nasadit, nikoliv jen zkusit. Ta na https://tabule-two.vercel.app/ už běží jako hotový projekt, ale pro vlastní zařízení (kiosk, celá obrazovka, vlastní styl) je potřeza nasadit svůj kód:
+Aplikaci lze nasadit, nikoliv jen zkusit. Ta na https://tabule-two.vercel.app/ už běží jako hotový projekt, ale pro vlastní zařízení (kiosk, celá obrazovka, vlastní styl) je potřeba nasadit svůj kód:
 
 * **Cloudflare Workers** (doporučeno, zdarma, trvalý provoz): `worker.js` obsahuje stejnou logiku jako `server.mjs`; nasadí se jedním příkazem `npx wrangler deploy`.
 * **Vlastní server**: stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
