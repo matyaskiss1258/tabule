@@ -16,7 +16,8 @@
   const QUIET_MS = 60 * 1000;
   /* kiosk: po chvíli nečinnosti zmizí kurzor myši */
   const CURSOR_IDLE_MS = 3000;
-  /* volba z hlavního menu: plynulý posun řádků (FLIP) jde vypnout na slabším počítači */
+  /* volba z hlavního menu: plynulý posun řádků (FLIP) jde vypnout na slabším počítači;
+     dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* verze buildu – bere se z odkazu na app.js (?v=6), takže se nemůže rozejít s nasazením */
   const APP_VERSION = (function () {
@@ -49,6 +50,9 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  /* systémové nastavení „omezit pohyb“ (Windows, macOS, Android, iOS) */
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
@@ -154,14 +158,29 @@
     if ($('optFlip')) $('optFlip').checked = state.flip;
   }
 
-  function readFlip() {
-    let on = true;
+  /* uložená volba z menu; null znamená, že uživatel se ještě nerozhodl */
+  function savedFlip() {
     try {
       const saved = localStorage.getItem(ANIM_KEY);
-      if (saved === '0') on = false;
-      else if (saved === '1') on = true;
+      if (saved === '0') return false;
+      if (saved === '1') return true;
     } catch (e) { /* bez úložiště */ }
-    applyFlip(on);
+    return null;
+  }
+
+  function systemStill() {
+    return !!(motionQuery && motionQuery.matches);
+  }
+
+  function readFlip() {
+    const saved = savedFlip();
+    applyFlip(saved === null ? !systemStill() : saved);
+    /* změna systémového nastavení za běhu – jen dokud si to uživatel nepřepnul v menu */
+    if (motionQuery && motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', () => {
+        if (savedFlip() === null) applyFlip(!systemStill());
+      });
+    }
   }
 
   function setFlip(on) {

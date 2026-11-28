@@ -8,9 +8,22 @@ Dokumentace má dvě úrovně. Kapitola [💡 Jak to funguje jednoduše](#-jak-t
 
 ---
 
+## 📸 Ukázka
+
+Odjezdová tabule v režimu kiosku: modrá varianta pro odjezdy, hodiny vpravo nahoře, žlutě jen očekávané časy a výluka pod vlakem, ke kterému patří.
+
+![Odjezdová tabule Praha hlavní nádraží](docs/tabule.png)
+
+Hlavní menu: výběr odjezdové nebo příjezdové tabule, hledání stanice, přehled kláves a dole schované „Stav a nastavení“.
+
+![Hlavní menu tabule](docs/menu.png)
+
+---
+
 ## 📑 Obsah
 
 - 📑 [Obsah](#-obsah)
+- 📸 [Ukázka](#-ukázka)
 - ⚡ [Rychlý start](#-rychlý-start)
 - ✨ [Hlavní funkce](#-hlavní-funkce)
 - 💡 [Jak to funguje jednoduše](#-jak-to-funguje-jednoduše)
@@ -117,7 +130,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=7`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=8`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -196,6 +209,8 @@ Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Nic nepřekáží, 
 Stav se obnovuje každou vteřinu, dokud je panel otevřený, a hned při přepnutí sítě.
 
 Pod stavem je vypínač **Animace posunu řádků**. Zapnutý (výchozí) znamená plynulý FLIP posun, když vlak z tabule zmizí nebo přibude. Na slabším počítači nebo v prohlížeči, kde je posun trhaný, ho vypněte — tabule pak řádky jen přeskládá. Volba se pamatuje v prohlížeči (`cdTabule.anim.v1`), stejně jako stanice a režim (`cdTabule.kiosk.v1`).
+
+Dokud si v menu nic nevyberete, řídí se posun **systémovým nastavením „omezit pohyb“** (`prefers-reduced-motion`). Kdo ho má v počítači nebo telefonu zapnuté, dostane tabuli bez animací rovnou a nemusí nic hledat.
 
 ---
 
@@ -306,12 +321,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v7` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v7` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v8` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v8` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=7`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=8`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -414,6 +429,8 @@ npm test
 
 Testy běží nad uloženými stránkami z reálného webu SŽ (`tests/fixtures/praha-dep.html`, `praha-arr.html`, `prestice-dep.html`) a nad několika ručně sestavenými případy, které v živých datech nejsou vždy – výluka pod vlakem, výluka před prvním vlakem, neplatný čas, málo buněk, entity, dlouhá pomlčka. Ověřují se názvy stanic, pořadí sloupců u odjezdů a příjezdů, zpoždění i to, že v datech nezůstane kus HTML.
 
+Každý push na `main` (a každý pull request) navíc projde **GitHub Actions** (`.github/workflows/ci.yml`): syntaxe frontendu, kontrola verzí a testy. Když se rozbije parser nebo se rozejde `?v=` s `VERSION`, pozná to CI, ne až prázdná tabule na zdi. Lokálně totéž spustí `npm run check && npm test`.
+
 Když se změní web SŽ, nejdřív se aktualizují vzorky a pak se podle nich opraví parser:
 
 ```bash
@@ -432,13 +449,17 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 ```
 .
 ├── README.md               tato dokumentace
+├── .github/workflows/      CI na GitHub Actions
+│   └── ci.yml              syntaxe frontendu, kontrola verzí, testy parseru
 ├── board-parser.js         parser HTML tabule SŽ – používá ho Worker i lokální server
 ├── stations-data.js        seznam stanic pro Worker (ES modul)
 ├── stations.json           stejný seznam pro lokální server (JSON)
 ├── worker.js               Cloudflare Worker: /api/* + statické soubory
 ├── server.mjs              lokální server (Node, bez závislostí)
 ├── monitor.mjs             hlídač /api/health
-├── package.json            skripty start/test/monitor + wrangler
+├── scripts/                pomocné skripty pro vývoj
+│   └── check-version.mjs   hlídá souhlas ?v= v index.html a VERSION v sw.js
+├── package.json            skripty start/check/test/monitor + wrangler
 ├── package-lock.json       uzamčené verze závislostí (jen wrangler)
 ├── deploy.json             manifest pro nasazení (Freebuff Sites)
 ├── wrangler.toml           konfigurace pro Cloudflare Workers
@@ -458,6 +479,9 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 │       ├── praha-dep.html  Praha hl.n., odjezdy
 │       ├── praha-arr.html  Praha hl.n., příjezdy
 │       └── prestice-dep.html Přeštice, odjezdy
+├── docs/                   snímky obrazovky pro tuto dokumentaci
+│   ├── tabule.png          náhled odjezdové tabule
+│   └── menu.png            náhled hlavního menu
 └── artifacts/              náhledy obrazovek a ikon z vývoje (do aplikace nevstupují)
 ```
 
@@ -534,7 +558,7 @@ Když se mění frontend (`app.js`, `styles.css`, `index.html`, ikony), je potř
 
 1. v `public/index.html` změnit `styles.css?v=N` a `app.js?v=N`,
 2. v `public/sw.js` změnit `const VERSION = 'vN'` a stejné odkazy v `SHELL`,
-3. zkontrolovat `node --check public/app.js && node --check public/sw.js`, spustit `npm test`,
+3. spustit `npm run check` (syntaxe + soulad verzí), pak `npm test`,
 4. nasadit (wrangler / Freebuff Sites) a ověřit, že stránka servíruje nové `?v=`.
 
 Číslo verze se v menu zobrazuje samo (čte se z odkazu na `app.js`), takže je hned vidět, co na zařízení běží.
@@ -620,7 +644,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v7` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v8` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
