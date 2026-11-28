@@ -1,14 +1,42 @@
-# Tabule
+# 🚆 Nádražní odjezdová a příjezdová tabule (`tabule-1`)
 
-Nádražní tabule odjezdů a příjezdů v podobě skutečných tabulí Správy železnic, ale s živými daty. Vhodná jako celoobrazovková tabule na TV, monitor nebo malý počítač v hale.
+Webová aplikace simulující informační tabule Správy železnic v reálném čase. Umožňuje zobrazit aktuální odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice v autentickém modro-zeleném vizuálu.
 
-- Odjezdy tmavě modré, příjezdy zelené, hodiny vpravo nahoře.
-- Data se obnovují každou vteřinu, řádky se při změnách plynule posouvají.
-- Bliká čas, který platí (u zpoždění ten očekávaný), a to od tří minut před odjezdem; dvojtečka v hodinách bliká ve stejné fázi.
-- Na obrazovku se vejde jen tolik spojů, kolik se jich tam skutečně vejde (10, u velkých stanic až 14).
-- Výluky a náhradní doprava se zobrazují jako žlutá poznámka pod vlakem.
+## ✨ Hlavní funkce
 
-## Spuštění
+* **Výběr z kompletního seznamu stanic:** Rychlý vyhledávač s našeptávačem obsahujícím **2 689 stanic a zastávek** ze seznamu Správy železnic (s podporou ovládání šipkami a klávesou Enter).
+* **Dva režimy zobrazení:**
+  * 🔵 **Odjezdová tabule (*Odjezd / Departure*):** Klasické modré provedení s přehledem vlaků odjíždějících ze stanice.
+  * 🟢 **Příjezdová tabule (*Příjezd / Arrival*):** Zelené provedení s přehledem vlaků přijíždějících do stanice.
+* **Detailní provozní údaje v reálném čase:**
+  * Pravidelný a očekávaný čas (*Time / Estimated*) včetně zvýraznění zpoždění.
+  * Číslo a kategorie vlaku i dopravce (např. *EC, IC, SC, R, Os, RJ, ARR*) a označení linky (*Line*).
+  * Cílová nebo výchozí stanice (*Destination / From*) a nácestné stanice (*Via*).
+  * Číslo koleje / nástupiště (*Platform*) a aktuální čas v pravém horním rohu.
+* **Zobrazení mimořádností:** Běžící informační lišta upozorňující na výluky a náhradní dopravu (v češtině i angličtině).
+* **Dvojjazyčné popisky:** Autentické česko-anglické záhlaví sloupců podle standardů českých nádraží.
+* **Živý provoz:** Data se obnovují každou vteřinu, řádky se při změnách plynule posouvají. Bliká čas, který platí (u zpoždění ten očekávaný), a to od tří minut před odjezdem; dvojtečka v hodinách bliká ve stejné fázi.
+* **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování.
+
+## 🖥️ Ovládání
+
+1. Otevřete aplikaci v prohlížeči.
+2. V úvodním okně zvolte, zda chcete zobrazit **Odjezdovou tabuli** nebo **Příjezdovou tabuli**.
+3. Do vyhledávacího pole začněte psát název stanice (např. *Praha hlavní nádraží*, *Plzeň*, *České Velenice*...).
+4. Vyberte stanici ze seznamu (kliknutím nebo šipkami na klávesnici) a potvrďte tlačítkem **Zobrazit tabuli** (nebo klávesou `Enter`).
+
+Tabule nemá žádný ovládací pult, vše jde i z klávesnice:
+
+| Klávesa | Akce |
+| --- | --- |
+| `S` | výběr stanice (nejdřív odjezdy/příjezdy, pak název stanice) |
+| `↑` `↓` | pohyb v nabídce stanic, `Enter` potvrdí |
+| `Esc` | zavře výběr bez změny |
+| `F` | celá obrazovka zapnout/vypnout |
+
+Volba stanice a režimu se pamatuje v prohlížeči.
+
+## 🛠 Spuštění
 
 Potřebujete Node.js 18 nebo novější.
 
@@ -19,20 +47,7 @@ npm start            # = node server.mjs, běží na http://localhost:3000
 
 Server stahuje stránku tabule ze SŽ, parsuje ji a posílá prohlížeči jen hotový JSON. Prohlížeč tedy nikdy nevolá cizí web přímo a stránka funguje i tam, kde by ji jinak zablokovalo CORS.
 
-## Ovládání
-
-Tabule nemá žádný ovládací pult, vše je na klávesnici:
-
-| Klávesa | Akce |
-| --- | --- |
-| `S` | výběr stanice (nejdřív odjezdy/příjezdy, pak název stanice) |
-| `↑` `↓` | pohyb v nabídce stanic, `Enter` potvrdí |
-| `Esc` | zavře výběr bez změny |
-| `F` | celá obrazovka zapnout/vypnout |
-
-Výběr stanice jde celý i myší nebo dotykem. Volba se pamatuje v prohlížeči.
-
-## Adresa tabule
+## 🔗 Adresa tabule
 
 Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše nebo pro kiosk.
 
@@ -44,7 +59,7 @@ Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše neb
 
 Příklady klíčů: Praha hl.n. `3444`, Brno hl.n. `455`, Ostrava hl.n. `3145`, Plzeň hl.n. `3341`, Pardubice hl.n. `3223`, České Budějovice `626`, Přeštice `3541`. Celý seznam vrací `/api/stations`.
 
-## Kiosk režim
+## 🖥️ Kiosk režim
 
 V kiosk režimu (`kiosk=1`) se navíc:
 
@@ -55,7 +70,7 @@ V kiosk režimu (`kiosk=1`) se navíc:
 
 Automatické spuštění prohlížeče po zapnutí zařízení je věc operačního systému, ne stránky (Android: aplikace pro kiosk, Windows: plánovač úloh nebo shell místo exploreru).
 
-## Soubory
+## 📁 Soubory
 
 ```
 board-parser.js      parser HTML tabule SŽ – používá ho Worker i lokální server
@@ -70,7 +85,7 @@ deploy.json          manifest pro nasazení (Freebuff Sites)
 wrangler.toml        konfigurace pro Cloudflare Workers
 ```
 
-## API
+## 🔌 API
 
 | Cesta | Odpověď |
 | --- | --- |
@@ -91,7 +106,7 @@ wrangler.toml        konfigurace pro Cloudflare Workers
 
 `kiosk` je `null`, dokud se žádná tabule v kiosk režimu neozvala. Tep se ukládá do paměti instance, takže se po restartu nebo nasazení ztratí a u víc instancí ukazuje jen tu, která odpověděla – pro osobní tabuli to stačí.
 
-## Monitoring a výpadky
+## 🩺 Monitoring a výpadky
 
 Data ze SŽ občas vypadnou. Když se nepodaří je stáhnout, server vrátí poslední známý stav (`stale: true`, `error`), tabule ho dál zobrazuje a v patičce přibude „Výpadek dat – zobrazen poslední stav“ s časem. Když se data nenačtou vůbec, patička to řekne taky.
 
@@ -108,7 +123,7 @@ Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým k
 
   Při výpadku vypíše `CHYBA …`, pípne a po pěti minutách bez tebu upozorní, že se kiosk neozval. S `--once` vrátí nenulový kód, takže se dá dát do plánovače úloh (Windows Task Scheduler, cron).
 
-## Testy
+## ✅ Testy
 
 ```bash
 npm test
@@ -120,12 +135,12 @@ Když se změní web SŽ, nejdřív se aktualizují vzorky a pak se podle nich o
 
 ```bash
 UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
-curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3444'      -o tests/fixtures/praha-dep.html
+curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3444'       -o tests/fixtures/praha-dep.html
 curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3444&Arr=1' -o tests/fixtures/praha-arr.html
-curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3541'      -o tests/fixtures/prestice-dep.html
+curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3541'       -o tests/fixtures/prestice-dep.html
 ```
 
-## Nasazení
+## 🚀 Nasazení
 
 **Cloudflare Workers** (doporučeno pro trvalý provoz, zdarma):
 
@@ -137,17 +152,19 @@ npx wrangler deploy
 
 **Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání.
 
-## Data a atribuce
+## 📡 Data a atribuce
 
-Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/). Tabule je neoficiální projekt pro osobní potřebu, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
+Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/), a v patičce tabule je proto stálý odkaz na zdroj. Projekt je neoficiální, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
 
-Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a health kontrola jednou za 30 vteřin. Zdrojem dat se nemá zatěžovat víc, než je nutné.
+Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a health kontrola jednou za 30 vteřin. Zdroj dat nemá být zatěžován víc, než je nutné.
 
-Autor: **Matyáš Kiss** – [instagram.com/@secrett_matyas](https://instagram.com/secrett_matyas)
-
-## Omezení
+## ⚠️ Omezení
 
 - Parser závisí na struktuře HTML tabule SŽ; při změně webu ho zachytí testy.
 - Kiosk režim (probuzení obrazovky, skrytí kurzoru, tep) funguje podle možností prohlížeče – wake lock některé prohlížeče nepovolí, hlavně mimo HTTPS.
 - Tep kiosku je v paměti instance, takže není trvalý.
 - Offline zobrazení používá poslední načtená data ze service workeru a je tak označené i v patičce.
+
+## 👤 Autor
+
+* **Matyáš Kiss** – [Instagram (@secrett_matyas)](https://www.instagram.com/secrett_matyas)
