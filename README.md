@@ -167,4 +167,4 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 👤 Autor
 
-* **Matyáš Kiss** – [Instagram (@secrett_matyas)](https://www.instagram.com/secrett_matyas)
+* **Matyáš Kiss** – [Instagram (@secrett.matyas)](https://www.instagram.com/secrett.matyas)

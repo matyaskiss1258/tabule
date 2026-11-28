@@ -241,9 +241,18 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   font-size:12.5px;color:#93a9bd;
 }
 .picker-author span{color:#7f97ab}
-.picker-author b{color:#fff;font-weight:700}
-.picker-author a{color:#ffd21e;text-decoration:none;font-weight:600}
-.picker-author a:hover{text-decoration:underline}
+.picker-author b{color:#fff;font-weight:700;margin-right:auto}
+/* logo Instagramu místo odkazu – stejná žlutá jako zbytek aplikace */
+.picker-author .author-ig{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;margin-left:2px;border-radius:8px;
+  color:#ffd21e;background:rgba(255,210,30,.1);
+  border:1px solid rgba(255,210,30,.38);
+  transition:background .18s ease,color .18s ease,border-color .18s ease;
+}
+.picker-author .author-ig svg{width:16px;height:16px;display:block}
+.picker-author .author-ig:hover,
+.picker-author .author-ig:focus-visible{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
 
 /* vstupní animace pickeru */
 .picker.open .picker-card{
