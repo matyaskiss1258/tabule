@@ -1,10 +1,54 @@
 # 🚆 Nádražní odjezdová a příjezdová tabule (`tabule-1`)
 
-Webová aplikace simulující informační tabule Správy železnic v reálném čase. Umožňuje zobrazit aktuální odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice v autentickém modro-zeleném vizuálu.
+Webová aplikace simulující informační tabule Správy železnic v reálném čase. Umožňuje zobrazit aktuální odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice v autentickém modro-zeleném vizuálu — bez ovládacího pultu, bez přihlašování a bez databáze.
 
-## ✨ Hlavní funkce
+Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stanici a necháte ji běžet. Data se obnovují každou vteřinu, tabule přežije krátké výpadky sítě i dat a sama se vzpamatuje.
 
-* **Výběr z kompletního seznamu stanic:** Rychlý vyhledávač s našeptávačem obsahujícím **2 689 stanic a zastávek** ze seznamu Správy železnic (s podporou ovládání šipkami a klávesou Enter).
+---
+
+## Obsah
+
+- [Rychlý start](#rychlý-start)
+- [Hlavní funkce](#hlavní-funkce)
+- [Jak to funguje](#jak-to-funguje)
+- [Ovládání](#ovládání)
+- [Nastavení a stav](#nastavení-a-stav)
+- [Adresa tabule (parametry v URL)](#adresa-tabule-parametry-v-url)
+- [Kiosk režim](#kiosk-režim)
+- [Co tabule ukazuje](#co-tabule-ukazuje)
+- [Chování při výpadku a prázdné tabuli](#chování-při-výpadku-a-prázdné-tabuli)
+- [Offline režim a cache](#offline-režim-a-cache)
+- [API](#api)
+- [Monitoring](#monitoring)
+- [Testy](#testy)
+- [Struktura projektu](#struktura-projektu)
+- [Spuštění lokálně](#spuštění-lokálně)
+- [Nasazení](#nasazení)
+- [Údržba a aktualizace](#údržba-a-aktualizace)
+- [Řešení potíží](#řešení-potíží)
+- [Omezení](#omezení)
+- [Data a atribuce](#data-a-atribuce)
+- [Autor](#autor)
+
+---
+
+## Rychlý start
+
+```bash
+git clone <repo>            # nebo stačí složka s projektem
+cd tabule
+npm start                   # = node server.mjs → http://localhost:3000
+```
+
+Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+**, žádné runtime závislosti. `npm install` je potřeba jen kvůli `wrangler`u, když chcete nasazovat na Cloudflare.
+
+Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha hlavní nádraží).
+
+---
+
+## Hlavní funkce
+
+* **Výběr z kompletního seznamu stanic:** Rychlý vyhledávač s našeptávačem obsahujícím **2 689 stanic a zastávek** ze seznamu Správy železnic (s podporou ovládání šipkami a klávesou Enter). Hledání ignoruje diakritiku i velikost písmen, napřed nabízí stanice začínající hledaným textem.
 * **Dva režimy zobrazení:**
   * 🔵 **Odjezdová tabule (*Odjezd / Departure*):** Klasické modré provedení s přehledem vlaků odjíždějících ze stanice.
   * 🟢 **Příjezdová tabule (*Příjezd / Arrival*):** Zelené provedení s přehledem vlaků přijíždějících do stanice.
@@ -16,9 +60,39 @@ Webová aplikace simulující informační tabule Správy železnic v reálném 
 * **Zobrazení mimořádností:** Běžící informační lišta upozorňující na výluky a náhradní dopravu (v češtině i angličtině).
 * **Dvojjazyčné popisky:** Autentické česko-anglické záhlaví sloupců podle standardů českých nádraží.
 * **Živý provoz:** Data se obnovují každou vteřinu, řádky se při změnách plynule posouvají. Bliká čas, který platí (u zpoždění ten očekávaný), a to od tří minut před odjezdem; dvojtečka v hodinách bliká ve stejné fázi.
-* **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování.
+* **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování, žádné převracení na další stranu.
+* **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
+* **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring.
+* **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
 
-## 🖥️ Ovládání
+---
+
+## Jak to funguje
+
+Prohlížeč nikdy nevolá web Správy železnic přímo. Stahuje a parsuje ho server, který prohlížeči posílá jen hotový JSON. Díky tomu funguje tabule i tam, kde by přímé volání zablokovalo CORS, a zdroj dat se zbytečně nezatěžuje.
+
+```
+┌──────────────────┐   1× za vteřinu     ┌───────────────────┐   max 1× za 950 ms   ┌──────────────────────────┐
+│  prohlížeč       │ ──────────────────► │  server / Worker  │ ───────────────────► │  provoz.spravazeleznic.cz │
+│  public/app.js   │ ◄────────────────── │  /api/board       │ ◄─────────────────── │  tabule stanice (HTML)   │
+└──────────────────┘   hotový JSON        └───────────────────┘      HTML stránky    └──────────────────────────┘
+        │                                          │
+        │ service worker: poslední data v cache    │ board-parser.js: HTML → řádky tabule
+        ▼                                          ▼
+   offline zobrazení                          cache v paměti instance
+```
+
+Tři vrstvy:
+
+1. **`public/` – frontend.** Statické HTML, CSS a JS bez frameworku. `app.js` se ptá na `/api/board`, vykresluje řádky, řeší blikání, fullscreen, wake lock a service worker.
+2. **`board-parser.js` – parser.** Z HTML tabule SŽ vytáhne název stanice a řádky spojů. Je to samostatný modul, takže ho používá Worker i lokální server a testy ověřují přesně ten kód, který běží v provozu.
+3. **`worker.js` / `server.mjs` – API.** Stahují stránku stanice, cachují ji (max jeden dotaz na stanici a režim za ~vteřinu) a vracejí JSON. Když stahování selže, vrátí poslední známý stav označený `stale: true`.
+
+Doba odezvy: server drží odpověď 950 ms, takže i když se tabule ptá každou vteřinu, SŽ dostane maximálně zhruba jeden dotaz za vteřinu na stanici a režim — i když je otevřených tabulí víc.
+
+---
+
+## Ovládání
 
 1. Otevřete aplikaci v prohlížeči.
 2. V úvodním okně zvolte, zda chcete zobrazit **Odjezdovou tabuli** nebo **Příjezdovou tabuli**.
@@ -31,71 +105,198 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | --- | --- |
 | `S` | výběr stanice (nejdřív odjezdy/příjezdy, pak název stanice) |
 | `↑` `↓` | pohyb v nabídce stanic, `Enter` potvrdí |
-| `Esc` | zavře výběr bez změny |
+| `←` `→` | v prvním kroku menu přepíná mezi odjezdy a příjezdy |
+| `Esc` | zavře výběr bez změny (z kteréhokoli kroku) |
 | `F` | celá obrazovka zapnout/vypnout |
+| `Tab` | pohyb po prvcích menu, `mezerník` přepíná vypínač v „Stav a nastavení“ |
 
-Volba stanice a režimu se pamatuje v prohlížeči.
+Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volba stanice a režimu se pamatuje v prohlížeči, takže po restartu se tabule otevře tam, kde skončila.
 
-Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Rozbalí **stav aplikace** — verzi buildu, kdy naposledy přišla data (a jak jsou stará) a jestli je tabule online, nebo offline (u offline se ukáže i to, že data jdou z paměti) — a vypínač **Animace posunu řádků**: na slabším počítači (nebo v prohlížeči, kde je posun trhaný) ji vypněte, tabule pak řádky jen přeskládá. Volba animace se pamatuje stejně jako stanice.
+Menu se při startu neotevírá, pokud jde o kiosk s přednastavenou stanicí (`?key=…&kiosk=1`).
 
-## 🛠 Spuštění
+---
 
-Potřebujete Node.js 18 nebo novější.
+## Nastavení a stav
 
-```bash
-npm install          # jen kvůli wrangleru pro nasazení, pro běh stačí Node
-npm start            # = node server.mjs, běží na http://localhost:3000
-```
+Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Nic nepřekáží, dokud ho nerozbalíte — pak ukáže:
 
-Server stahuje stránku tabule ze SŽ, parsuje ji a posílá prohlížeči jen hotový JSON. Prohlížeč tedy nikdy nevolá cizí web přímo a stránka funguje i tam, kde by ji jinak zablokovalo CORS.
+| Údaj | Význam |
+| --- | --- |
+| **Verze** | verze buildu, čte se přímo z odkazu na `app.js?v=…`, takže se nemůže rozejít s nasazením |
+| **Poslední data** | čas, kdy naposledy přišla čerstvá data ze SŽ, a jak jsou stará („právě teď“, „před 45 s“, „před 3 min“); dokud nic nedorazí, „zatím žádná“ |
+| **Online / Offline** | zelená tečka = online, oranžová = offline; když data vrátí service worker z paměti, ukáže se „Offline · data z paměti“ |
 
-## 🔗 Adresa tabule
+Stav se obnovuje každou vteřinu, dokud je panel otevřený, a hned při přepnutí sítě.
 
-Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše nebo pro kiosk.
+Pod stavem je vypínač **Animace posunu řádků**. Zapnutý (výchozí) znamená plynulý FLIP posun, když vlak z tabule zmizí nebo přibude. Na slabším počítači nebo v prohlížeči, kde je posun trhaný, ho vypněte — tabule pak řádky jen přeskládá. Volba se pamatuje v prohlížeči (`cdTabule.anim.v1`), stejně jako stanice a režim (`cdTabule.kiosk.v1`).
+
+---
+
+## Adresa tabule (parametry v URL)
+
+Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše, do kiosku nebo do plánovače úloh.
 
 | Parametr | Význam | Příklad |
 | --- | --- | --- |
-| `key` | klíč stanice | `?key=3444` (Praha hl.n.) |
+| `key` | klíč stanice (jen číslice) | `?key=3444` (Praha hl.n.) |
 | `mode` | `dep` odjezdy, `arr` příjezdy | `?key=3444&mode=arr` |
 | `kiosk` | `1` = kiosk režim (nezobrazovat výběr při startu, hlásit se serveru) | `?key=3444&mode=dep&kiosk=1` |
 
+Příklady:
+
+```
+https://<vaše tabule>/?key=3444                # Praha hl.n., odjezdy
+https://<vaše tabule>/?key=3444&mode=arr       # Praha hl.n., příjezdy
+https://<vaše tabule>/?key=3541&kiosk=1        # Přeštice, kiosk
+```
+
+Parametry v adrese mají přednost před uloženou volbou v prohlížeči; neplatný klíč (nečíselný) se ignoruje a použije se poslední uložená stanice.
+
 Příklady klíčů: Praha hl.n. `3444`, Brno hl.n. `455`, Ostrava hl.n. `3145`, Plzeň hl.n. `3341`, Pardubice hl.n. `3223`, České Budějovice `626`, Přeštice `3541`. Celý seznam vrací `/api/stations`.
 
-## 🖥️ Kiosk režim
+---
+
+## Kiosk režim
 
 V kiosk režimu (`kiosk=1`) se navíc:
 
-- drží obrazovka probuzená (Screen Wake Lock, obnovuje se po přepnutí okna),
-- po třech vteřinách nečinnosti zmizí kurzor myši,
+- drží obrazovka probuzená (Screen Wake Lock, obnovuje se po přepnutí okna zpátky na tabuli),
+- po třech vteřinách nečinnosti zmizí kurzor myši (pohyb myši, dotyk nebo klávesa ho vrátí; ve výběru stanice zůstává),
 - výpadek dat přečká bez restartu a sám se vzpamatuje, jakmile data zase tečou,
 - tabule se hlásí serveru (tep), takže `/api/health` ukáže, že zařízení opravdu běží.
 
-Automatické spuštění prohlížeče po zapnutí zařízení je věc operačního systému, ne stránky (Android: aplikace pro kiosk, Windows: plánovač úloh nebo shell místo exploreru).
+Automatické spuštění prohlížeče po zapnutí zařízení je věc operačního systému, ne stránky:
 
-## 📁 Soubory
+- **Android / tablet:** aplikace pro kiosk (např. režim pevného zařízení) s adresou tabule.
+- **Windows:** plánovač úloh při přihlášení, nebo shell místo `explorer.exe` s prohlížečem v kiosk režimu (`--kiosk`).
+- **Raspberry Pi / Linux:** prohlížeč v kiosk režimu přes `systemd` nebo autostart v session.
 
-```
-board-parser.js      parser HTML tabule SŽ – používá ho Worker i lokální server
-stations-data.js     seznam stanic pro Worker
-stations.json        stejný seznam pro lokální server
-worker.js            Cloudflare Worker: /api/* + statické soubory
-server.mjs           lokální server (Node, bez závislostí)
-monitor.mjs          hlídač /api/health
-public/              samotná tabule (index.html, app.js, styles.css, sw.js, ikony)
-tests/               testy parseru + uložené stránky ze SŽ
-deploy.json          manifest pro nasazení (Freebuff Sites)
-wrangler.toml        konfigurace pro Cloudflare Workers
-```
+Probuzení obrazovky i service worker vyžadují **HTTPS** (nebo `localhost`); na obyčejném `http://` je prohlížeč nepovolí a tabule poběží bez nich.
 
-## 🔌 API
+---
+
+## Co tabule ukazuje
+
+### Odjezdy
+
+| # | Sloupec | Anglicky | Obsah |
+| --- | --- | --- | --- |
+| 1 | Pravidelný | Time | plánovaný čas odjezdu |
+| 2 | Očekávaný | Estimated | očekávaný čas, žlutě při zpoždění |
+| 3 | Vlak | Train | číslo a kategorie, pod ním dopravce |
+| 4 | Linka | Line | označení linky, je-li |
+| 5 | Cíl | Destination | cílová stanice |
+| 6 | přes | Via | nácestné stanice |
+| 7 | Kolej | Platform | kolej / nástupiště |
+
+### Příjezdy
+
+| # | Sloupec | Anglicky | Obsah |
+| --- | --- | --- | --- |
+| 1 | Ze směru | From | odkud vlak přijíždí |
+| 2 | Linka | Line | označení linky, je-li |
+| 3 | Pravidelný | Time | plánovaný čas příjezdu |
+| 4 | Očekávaný | Estimated | očekávaný čas, žlutě při zpoždění |
+| 5 | Vlak | Train | číslo a kategorie, pod ním dopravce |
+| 6 | Kolej | Platform | kolej / nástupiště |
+
+### Pravidla zobrazení
+
+* **Počet řádků:** 10 spojů na běžné stanici, 14 na velké (když SŽ pro stanici posílá aspoň 16 spojů). Vejde-li se na obrazovku méně, ukáže se méně; pokud řádky obrazovku vyplňují, roztáhnou se do její výšky.
+* **Zpoždění:** očekávaný čas se objeví jen když se liší od pravidelného, a to žlutě.
+* **Blikání:** bliká čas, který právě platí — při zpoždění ten očekávaný — a to od **3 minut** před ním až do zmizení spoje. Všechny časy blikají ve stejné fázi, kterou určují hodiny.
+* **Výluky:** řádek přes celou šířku pod vlakem, ke kterému patří.
+* **Posun řádků:** když vlak zmizí, zbývající se plynule posunou nahoru (FLIP). Vypnout to jde v menu.
+* **Hodiny:** vpravo nahoře, v českém pásmu `Europe/Prague`, se blikající dvojtečkou ve stejné fázi jako tabule.
+
+---
+
+## Chování při výpadku a prázdné tabuli
+
+Data ze SŽ občas vypadnou. Aplikace to neřeší panikou ani prázdnou obrazovkou:
+
+* **Krátký výpadok do minuty** se nehlásí vůbec — takové mezery jsou běžné.
+* **Delší výpadek** ukáže v patičce `Výpadek dat – zobrazen poslední stav · HH:MM:SS`; poslední data zůstávají na tabuli.
+* **Data ze SŽ nejdou vůbec:** `Data ze SŽ se nenačítají · HH:MM:SS`.
+* **Prohlížeč je offline:** `Offline – poslední načtená data · HH:MM:SS`, data dodá service worker z cache.
+
+Prázdná tabule má vlastní hlášky, aby se daly rozlišit:
+
+| Stav | Co tabule napíše |
+| --- | --- |
+| ještě nic nedorazilo | „Načítám odjezdy…“ (nebo „příjezdy“) |
+| stanice zrovna žádné spoje nemá | „V tuto chvíli nejsou žádné odjezdy.“ + „Tabule se aktualizuje každou vteřinu, spoj se objeví sám.“ |
+| data se nedaří načíst a nic není k dispozici | „Data ze SŽ se nenačítají“ + „Zkouším to dál · naposledy HH:MM:SS“ |
+| není vybraná stanice | „Vyberte stanici pro zobrazení tabule.“ |
+
+Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteřinu. Žádné automatické obnovování stránky — to by jen zbytečně zatěžovalo SŽ i prohlížeč.
+
+---
+
+## Offline režim a cache
+
+`public/sw.js` je service worker se dvěma cache:
+
+| Cache | Co drží | Strategie |
+| --- | --- | --- |
+| `tabule-shell-v7` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v7` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+
+Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
+
+**Proč jsou soubory verzované (`styles.css?v=7`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+
+---
+
+## API
+
+Všechno vrací JSON s `Cache-Control: no-store`. Worker navíc posílá `Access-Control-Allow-Origin: *`.
 
 | Cesta | Odpověď |
 | --- | --- |
-| `/api/board?key=3444&mode=dep` | `{ key, station, rows: [...], fetchedAt, stale }` |
-| `/api/stations` | mapa klíč → název stanice |
-| `/api/health` | stav tabule, `200` když data tečou, `503` když ne |
+| `GET /api/board?key=3444&mode=dep` | `{ key, station, rows: [...], fetchedAt, stale }` |
+| `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
+| `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
 
-`/api/health` nedělá jen „žiju“ – jednou za 30 vteřin opravdu zkusí stáhnout tabuli Prahy hlavního nádraží a podle výsledku vrátí:
+### `/api/board`
+
+| Parametr | Povinný | Význam |
+| --- | --- | --- |
+| `key` | ano | klíč stanice, jen číslice; jinak `400` |
+| `mode` | ne | `dep` (výchozí) nebo `arr` |
+| `kiosk` | ne | `1`/`true`/`yes` = zaznamenat tep kiosku pro `/api/health` |
+
+Příklad odpovědi:
+
+```json
+{
+  "key": "3444",
+  "station": "Praha hlavní nádraží",
+  "rows": [
+    {
+      "time": "13:06",
+      "expected": "13:12",
+      "train": "R 1234",
+      "carrier": "České dráhy",
+      "line": "",
+      "dest": "Plzeň hl.n.",
+      "via": "Beroun – Rokycany",
+      "platform": "4",
+      "note": ""
+    }
+  ],
+  "fetchedAt": 1732700000000,
+  "stale": false
+}
+```
+
+Pole řádku: `time`, `expected`, `train`, `carrier`, `line`, `platform`, `note` a podle režimu `dest` + `via` (odjezdy) nebo `origin` (příjezdy). Prázdný řádek s výlukou má jen `note`.
+
+Když se stahování nepodaří a existuje předchozí odpověď, vrátí se stejná data s `stale: true` a `error`; když není co vrátit, přijde `502` s chybou.
+
+### `/api/health`
+
+Nedělá jen „žiju“ – jednou za 30 vteřin opravdu zkusí stáhnout tabuli Prahy hlavního nádraží a podle výsledku vrátí stav:
 
 ```json
 {
@@ -106,15 +307,22 @@ wrangler.toml        konfigurace pro Cloudflare Workers
 }
 ```
 
+| Pole | Význam |
+| --- | --- |
+| `ok` | `true` = data ze SŽ opravdu tečou (jinak `503`) |
+| `stations` | počet stanic v seznamu |
+| `source.ok`, `source.ms` | výsledek a doba poslední kontroly |
+| `source.station`, `source.rows` | co se podařilo stáhnout |
+| `source.error` | chyba, když kontrola selhala |
+| `kiosk` | poslední tep kiosku, nebo `null` |
+
 `kiosk` je `null`, dokud se žádná tabule v kiosk režimu neozvala. Tep se ukládá do paměti instance, takže se po restartu nebo nasazení ztratí a u víc instancí ukazuje jen tu, která odpověděla – pro osobní tabuli to stačí.
 
-## 🩺 Monitoring a výpadky
+---
 
-Data ze SŽ občas vypadnou. Když se nepodaří je stáhnout, server vrátí poslední známý stav (`stale: true`, `error`) a tabule ho dál zobrazuje. První minutu po posledních dobrých datech se nic nehlásí – krátké výpadky jsou běžné – a teprve pak se v patičce objeví „Výpadek dat – zobrazen poslední stav“ s časem posledních dat. Když se data nenačtou vůbec, patička to řekne taky.
+## Monitoring
 
-Prázdná tabule má vlastní hlášky: dokud nepřijdou první data, stojí uprostřed „Načítám odjezdy…“, když stanice zrovna žádné spoje nemá, „V tuto chvíli nejsou žádné odjezdy.“, a když se data nedaří načíst a nic k dispozici není, „Data ze SŽ se nenačítají“ s časem posledního pokusu. Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteřinu, takže se spoj objeví sám.
-
-Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým kódům:
+Data ze SŽ občas vypadnou, proto je snadné hlídat, jestli tabule opravdu žije. Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým kódům.
 
 - **UptimeRobot / healthchecks.io** – adresa `https://<vaše tabule>/api/health`, kontrola každých 5 minut; `503` berme jako výpadek. Upozornění pak chodí e-mailem nebo na telefon.
 - **`monitor.mjs`** – lokální hlídač bez závislostí:
@@ -127,7 +335,11 @@ Na hlídání stačí cokoli, co umí GET na `/api/health` a rozumí stavovým k
 
   Při výpadku vypíše `CHYBA …`, pípne a po pěti minutách bez tebu upozorní, že se kiosk neozval. S `--once` vrátí nenulový kód, takže se dá dát do plánovače úloh (Windows Task Scheduler, cron).
 
-## ✅ Testy
+Ve „Stav a nastavení“ v menu je navíc vidět totéž z pohledu tabule: kdy naposledy přišla data a jestli je zařízení online.
+
+---
+
+## Testy
 
 ```bash
 npm test
@@ -144,7 +356,56 @@ curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?K
 curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=3541'       -o tests/fixtures/prestice-dep.html
 ```
 
-## 🚀 Nasazení
+Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lokální server má stejný fallback (jednou zkusí ověření TLS vypnout).
+
+---
+
+## Struktura projektu
+
+```
+board-parser.js      parser HTML tabule SŽ – používá ho Worker i lokální server
+stations-data.js     seznam stanic pro Worker (ES modul)
+stations.json        stejný seznam pro lokální server
+worker.js            Cloudflare Worker: /api/* + statické soubory
+server.mjs           lokální server (Node, bez závislostí)
+monitor.mjs          hlídač /api/health
+public/              samotná tabule
+  index.html           kostra tabule + hlavní menu
+  app.js               logika: polling, vykreslení, blikání, klávesy, nastavení
+  styles.css           vzhled odjezdů (modrá) a příjezdů (zelená)
+  sw.js                service worker (offline cache)
+  manifest.webmanifest PWA manifest (ikona na plochu, celoobrazovkový režim)
+  favicon.svg / -32.png / -180.png
+tests/               testy parseru + uložené stránky ze SŽ
+deploy.json          manifest pro nasazení (Freebuff Sites)
+wrangler.toml        konfigurace pro Cloudflare Workers
+package.json         skripty start/test/monitor
+```
+
+---
+
+## Spuštění lokálně
+
+Potřebujete Node.js 18 nebo novější.
+
+```bash
+npm install          # jen kvůli wrangleru pro nasazení, pro běh stačí Node
+npm start            # = node server.mjs, běží na http://localhost:3000
+```
+
+Server stahuje stránku tabule ze SŽ, parsuje ji a posílá prohlížeči jen hotový JSON. Prohlížeč tedy nikdy nevolá cizí web přímo a stránka funguje i tam, kde by ji jinak zablokovalo CORS.
+
+Port jde změnit proměnnou `PORT`:
+
+```bash
+PORT=8080 npm start
+```
+
+Statické soubory se servírují z `public/` s `Cache-Control: no-cache` (vývoj), API vždy s `no-store`. Server chrání i proti cestě mimo `public/`.
+
+---
+
+## Nasazení
 
 **Cloudflare Workers** (doporučeno pro trvalý provoz, zdarma):
 
@@ -152,23 +413,67 @@ curl -A "$UA" 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?K
 npx wrangler deploy
 ```
 
-`wrangler.toml` servíruje `public/` jako statické soubory a `worker.js` jako API.
+`wrangler.toml` servíruje `public/` jako statické soubory (`ASSETS`) a `worker.js` jako API. Worker používá stejný parser i cache jako lokální server, takže se chování nemění.
 
-**Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání.
+**Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
 
-## 📡 Data a atribuce
+**Vlastní server:** stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
+
+Aplikace nepotřebuje žádné klíče, tajemství ani databázi.
+
+---
+
+## Údržba a aktualizace
+
+Když se mění frontend (`app.js`, `styles.css`, `index.html`, ikony), je potřeba zvednout verzi, jinak si prohlížeč může držet starý soubor:
+
+1. v `public/index.html` změnit `styles.css?v=N` a `app.js?v=N`,
+2. v `public/sw.js` změnit `const VERSION = 'vN'` a stejné odkazy v `SHELL`,
+3. zkontrolovat `node --check public/app.js && node --check public/sw.js`, spustit `npm test`,
+4. nasadit (wrangler / Freebuff Sites) a ověřit, že stránka servíruje nové `?v=`.
+
+Číslo verze se v menu zobrazuje samo (čte se z odkazu na `app.js`), takže je hned vidět, co na zařízení běží.
+
+Když se změní web SŽ, postupujte podle části [Testy](#testy): aktualizovat vzorky, opravit `board-parser.js`, projít testy.
+
+---
+
+## Řešení potíží
+
+| Problém | Příčina a řešení |
+| --- | --- |
+| Po nasazení se neprojevují změny | Stará cache service workeru. Zkontrolujte, že jste zvedli `?v=` v `index.html` i `VERSION` v `sw.js`, a obnovte stránku tvrdě (`Ctrl+F5`). |
+| „Seznam stanic se nepodařilo načíst“ | Stránka běží bez serveru (otevřená jako soubor) nebo spadl `server.mjs`. Spusťte `npm start` a otevřete `http://localhost:3000`. |
+| `/api/health` vrací `503` | Data ze SŽ se právě nedaří stáhnout; tabule dál zobrazuje poslední stav. Zkontrolujte `source.error`. |
+| Tabule je prázdná s hláškou „V tuto chvíli nejsou žádné odjezdy.“ | Stanice v tuto chvíli žádné spoje nemá (nebo je SŽ neposílá). Tabule se ptá dál, spoj se objeví sám. |
+| Nejde zapnout celá obrazovka | Prohlížeč fullscreen povolí jen po kliknutí nebo stisku klávesy; zkuste `F` nebo tlačítko v menu. |
+| Obrazovka se vypíná | Wake lock vyžaduje HTTPS a podporu prohlížeče; mimo HTTPS ho prohlížeč nepovolí. |
+| Kiosk se v `/api/health` nehlásí | V adrese chybí `kiosk=1`, nebo tabule neposílá požadavky (spadl server, zavřená stránka). |
+| Posun řádků je trhaný | Vypněte „Animace posunu řádků“ v „Stav a nastavení“ v hlavním menu. |
+| Časy nesedí s tabulí na nádraží | Data jsou z veřejné tabule SŽ a mohou být zpožděná; rozhodující je vždy tabule na nádraží. |
+
+---
+
+## Omezení
+
+- Parser závisí na struktuře HTML tabule SŽ; při změně webu ho zachytí testy.
+- Kiosk režim (probuzení obrazovky, skrytí kurzoru, tep) funguje podle možností prohlížeče – wake lock některé prohlížeče nepovolí, hlavně mimo HTTPS.
+- Tep kiosku je v paměti instance, takže není trvalý a u víc instancí ukazuje jen tu, která odpověděla.
+- Offline zobrazení používá poslední načtená data ze service workeru a je tak označené i v patičce.
+- Cache v paměti instance (Worker i server) se po restartu vyprázdní; první dotaz po restartu tedy jde vždy na SŽ.
+- Aplikace je jednostránková a bez přihlašování – kdokoli s adresou vidí stejnou tabuli.
+- Seznam stanic je statický soubor; nová zastávka se objeví až po aktualizaci `stations.json` a `stations-data.js`.
+
+---
+
+## Data a atribuce
 
 Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/), a odkaz na zdroj je proto v hlavním menu, hned vedle přehledu kláves. Projekt je neoficiální, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
 
 Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a health kontrola jednou za 30 vteřin. Zdroj dat nemá být zatěžován víc, než je nutné.
 
-## ⚠️ Omezení
+---
 
-- Parser závisí na struktuře HTML tabule SŽ; při změně webu ho zachytí testy.
-- Kiosk režim (probuzení obrazovky, skrytí kurzoru, tep) funguje podle možností prohlížeče – wake lock některé prohlížeče nepovolí, hlavně mimo HTTPS.
-- Tep kiosku je v paměti instance, takže není trvalý.
-- Offline zobrazení používá poslední načtená data ze service workeru a je tak označené i v patičce.
-
-## 👤 Autor
+## Autor
 
 * **Matyáš Kiss** – [Instagram (@secrett.matyas)](https://www.instagram.com/secrett.matyas)
