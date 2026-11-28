@@ -18,6 +18,12 @@
   const CURSOR_IDLE_MS = 3000;
   /* volba z hlavního menu: plynulý posun řádků (FLIP) jde vypnout na slabším počítači */
   const ANIM_KEY = 'cdTabule.anim.v1';
+  /* verze buildu – bere se z odkazu na app.js (?v=6), takže se nemůže rozejít s nasazením */
+  const APP_VERSION = (function () {
+    const src = document.currentScript && document.currentScript.src;
+    const m = src ? /[?&]v=([^&]+)/.exec(src) : null;
+    return m ? m[1] : '';
+  })();
 
   const state = {
     key: '',
@@ -38,7 +44,8 @@
     lastOkAt: 0,
     wakeLock: null,
     cursorTimer: null,
-    flip: true /* plynulý posun řádků – volba v hlavním menu */
+    flip: true, /* plynulý posun řádků – volba v hlavním menu */
+    dataFromCache: false /* poslední odpověď přišla ze service workeru, ne ze sítě */
   };
 
   const $ = (id) => document.getElementById(id);
@@ -251,6 +258,7 @@
     box.setAttribute('aria-hidden', 'false');
     $('stationSearch').value = '';
     showModeStep();
+    renderAppStatus();
   }
 
   function closePicker() {
@@ -302,6 +310,31 @@
     setStatus('err', text);
   }
 
+  /* ---------------- stav aplikace v hlavním menu ---------------- */
+  function ageText(sec) {
+    if (sec < 60) return sec + ' s';
+    const min = Math.floor(sec / 60);
+    if (min < 60) return min + ' min';
+    return Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
+  }
+
+  /* verze, stáří posledních dat a online/offline – drobný řádek v hlavním menu */
+  function renderAppStatus() {
+    const el = $('appStatus');
+    if (!el || !$('stationPicker').classList.contains('open')) return;
+    const online = navigator.onLine !== false && !state.dataFromCache;
+    let data = 'zatím žádná';
+    if (state.loaded && state.lastOkAt) {
+      const sec = Math.max(0, Math.round((Date.now() - state.lastOkAt) / 1000));
+      data = hhmmss(new Date(state.lastOkAt)) + ' · ' + (sec < 3 ? 'právě teď' : 'před ' + ageText(sec));
+    }
+    el.innerHTML =
+      '<span class="st-item"><b>Verze</b> ' + (APP_VERSION ? 'v' + esc(APP_VERSION) : '—') + '</span>' +
+      '<span class="st-item"><b>Poslední data</b> ' + esc(data) + '</span>' +
+      '<span class="st-item' + (online ? '' : ' st-off') + '"><i class="st-dot"></i>' +
+      (online ? 'Online' : (state.dataFromCache ? 'Offline · data z paměti' : 'Offline')) + '</span>';
+  }
+
   /* ---------------- načítání dat ---------------- */
   function loadBoard() {
     if (!state.key) return;
@@ -317,6 +350,7 @@
       })
       .then((result) => {
         const data = result.data;
+        state.dataFromCache = result.offline;
         if (data.station && data.station !== state.name) {
           state.name = data.station;
           document.title = (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') + ' · ' + data.station;
@@ -630,6 +664,10 @@
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
 
+    /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
+    window.addEventListener('online', renderAppStatus);
+    window.addEventListener('offline', renderAppStatus);
+
     $('modeStep').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mode]');
       if (!btn) return;
@@ -727,6 +765,7 @@
     tickBlinkPhase();
     setInterval(tickClock, 1000);
     setInterval(tickBlinkPhase, 120);
+    setInterval(renderAppStatus, 1000);
     bindUI();
     readFlip();
 

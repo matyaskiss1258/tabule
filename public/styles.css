@@ -281,6 +281,20 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-opt b{display:block;font-size:12.5px;font-weight:600;color:#dbe7f2}
 .picker-opt .opt-text span{display:block;margin-top:1px;font-size:11px;color:#7f97ab;line-height:1.35}
 
+/* stav aplikace v hlavním menu – verze, poslední data, online/offline */
+.picker-status{
+  display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;
+  padding:8px 2px 0;font-size:11px;color:#93a9bd;min-height:14px;
+}
+.picker-status .st-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.picker-status b{font-weight:600;color:#7f97ab}
+.picker-status .st-dot{
+  width:7px;height:7px;border-radius:50%;background:#5ad07a;
+  box-shadow:0 0 6px rgba(90,208,122,.65);
+}
+.picker-status .st-off{color:#ffb35c}
+.picker-status .st-off .st-dot{background:#ffb35c;box-shadow:0 0 6px rgba(255,179,92,.65)}
+
 /* klávesy a zdroj dat – drobný řádek na konci hlavního menu */
 .picker-meta{
   display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
