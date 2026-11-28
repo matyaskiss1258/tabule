@@ -36,6 +36,8 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 
 Volba stanice a režimu se pamatuje v prohlížeči.
 
+V hlavním menu je i nastavení **Animace posunu řádků** — na slabším počítači (nebo v prohlížeči, kde je posun trhaný) ji vypněte; tabule pak řádky jen přeskládá. Volba se pamatuje stejně jako stanice.
+
 ## 🛠 Spuštění
 
 Potřebujete Node.js 18 nebo novější.

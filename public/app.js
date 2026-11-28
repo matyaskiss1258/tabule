@@ -16,6 +16,8 @@
   const QUIET_MS = 60 * 1000;
   /* kiosk: po chvíli nečinnosti zmizí kurzor myši */
   const CURSOR_IDLE_MS = 3000;
+  /* volba z hlavního menu: plynulý posun řádků (FLIP) jde vypnout na slabším počítači */
+  const ANIM_KEY = 'cdTabule.anim.v1';
 
   const state = {
     key: '',
@@ -35,7 +37,8 @@
     failAt: 0, /* kdy naposledy selhalo načtení */
     lastOkAt: 0,
     wakeLock: null,
-    cursorTimer: null
+    cursorTimer: null,
+    flip: true /* plynulý posun řádků – volba v hlavním menu */
   };
 
   const $ = (id) => document.getElementById(id);
@@ -135,6 +138,28 @@
   /* všechny blikající časy blikají společně – fáze je daná hodinami, ne okamžikem rozsvícení */
   function tickBlinkPhase() {
     document.documentElement.classList.toggle('blink-off', Date.now() % 1000 >= 500);
+  }
+
+  /* ---------------- nastavení: animace posunu řádků ---------------- */
+  function applyFlip(on) {
+    state.flip = !!on;
+    document.body.classList.toggle('no-flip', !state.flip);
+    if ($('optFlip')) $('optFlip').checked = state.flip;
+  }
+
+  function readFlip() {
+    let on = true;
+    try {
+      const saved = localStorage.getItem(ANIM_KEY);
+      if (saved === '0') on = false;
+      else if (saved === '1') on = true;
+    } catch (e) { /* bez úložiště */ }
+    applyFlip(on);
+  }
+
+  function setFlip(on) {
+    applyFlip(on);
+    try { localStorage.setItem(ANIM_KEY, state.flip ? '1' : '0'); } catch (e) { /* ignore */ }
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -489,8 +514,9 @@
 
     const entries = buildRows(shown, arrival);
 
-    /* odkud řádky startují – díky tomu se po zmizení vlaku posunou plynule */
-    const tops = animate ? captureTops(box) : null;
+    /* odkud řádky startují – díky tomu se po zmizení vlaku posunou plynule;
+       když je posun v menu vypnutý, řádky se jen přeskládají */
+    const tops = animate && state.flip ? captureTops(box) : null;
 
     /* překreslujeme po řádcích: co zůstalo, zůstane i v DOM, co zmizelo, odebereme */
     const existing = new Map();
@@ -601,6 +627,8 @@
     });
     $('pickerConfirm').addEventListener('click', confirmPick);
     $('pickerSkip').addEventListener('click', closePicker);
+    /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
+    $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
 
     $('modeStep').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mode]');
@@ -700,6 +728,7 @@
     setInterval(tickClock, 1000);
     setInterval(tickBlinkPhase, 120);
     bindUI();
+    readFlip();
 
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');

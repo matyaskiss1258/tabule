@@ -255,6 +255,32 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-author .author-ig:hover,
 .picker-author .author-ig:focus-visible{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
 
+/* nastavení v hlavním menu – vypínač animace posunu */
+.picker-opt label{
+  display:flex;align-items:center;gap:11px;width:100%;cursor:pointer;
+  padding:9px 12px;border-radius:9px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  transition:background .15s ease,border-color .15s ease;
+}
+.picker-opt label:hover{border-color:rgba(255,210,30,.45);background:rgba(255,210,30,.06)}
+/* samotný checkbox je schovaný, vidět je jen přepínač – Tab a mezerník fungují dál */
+.picker-opt input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.picker-opt .opt-switch{
+  position:relative;flex:0 0 auto;width:34px;height:19px;border-radius:999px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);
+  transition:background .16s ease,border-color .16s ease;
+}
+.picker-opt .opt-switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+  background:#93a9bd;transition:transform .16s ease,background .16s ease;
+}
+.picker-opt input:checked + .opt-switch{background:#ffd21e;border-color:#ffd21e}
+.picker-opt input:checked + .opt-switch::after{transform:translateX(15px);background:#0a1c2e}
+.picker-opt input:focus-visible + .opt-switch{outline:2px solid #ffd21e;outline-offset:2px}
+.picker-opt .opt-text{display:block;min-width:0}
+.picker-opt b{display:block;font-size:12.5px;font-weight:600;color:#dbe7f2}
+.picker-opt .opt-text span{display:block;margin-top:1px;font-size:11px;color:#7f97ab;line-height:1.35}
+
 /* klávesy a zdroj dat – drobný řádek na konci hlavního menu */
 .picker-meta{
   display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
