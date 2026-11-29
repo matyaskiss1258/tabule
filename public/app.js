@@ -26,6 +26,15 @@
     return m ? m[1] : '';
   })();
 
+  /* živé vysílání ke stanici – jen zvuk streamu z YouTube.
+     Klíč je klíč stanice, hodnota odkaz na stream (nebo samotné ID videa).
+     Příklad: '3444': { stream: 'https://www.youtube.com/watch?v=XXXXXXXXXXX', label: 'Praha hlavní nádraží' }
+     Dokud tu stanice odkaz nemá, tlačítko se v patičce vůbec neobjeví. */
+  const STATION_AUDIO = {
+    /* Praha hlavní nádraží – 24/7 pohled na nádraží (SlowTV), přehrává se jen zvuk */
+    '3444': { stream: 'https://www.youtube.com/watch?v=tmlE1ct0cYk', label: 'Praha hlavní nádraží' }
+  };
+
   const state = {
     key: '',
     name: '',
@@ -46,6 +55,7 @@
     wakeLock: null,
     cursorTimer: null,
     flip: true, /* plynulý posun řádků – volba v hlavním menu */
+    audio: false, /* živé vysílání stanice právě hraje */
     dataFromCache: false /* poslední odpověď přišla ze service workeru, ne ze sítě */
   };
 
@@ -188,6 +198,68 @@
     try { localStorage.setItem(ANIM_KEY, state.flip ? '1' : '0'); } catch (e) { /* ignore */ }
   }
 
+  /* ---------------- živé audio stanice ---------------- */
+  function youtubeId(value) {
+    const v = String(value || '').trim();
+    if (!v) return '';
+    if (/^[\w-]{11}$/.test(v)) return v;
+    const m = /(?:youtu\.be\/|v=|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/.exec(v);
+    return m ? m[1] : '';
+  }
+
+  function audioFor(key) {
+    const cfg = STATION_AUDIO[key];
+    return cfg && youtubeId(cfg.stream) ? cfg : null;
+  }
+
+  function renderAudio() {
+    const btn = $('audioBtn');
+    if (!btn) return;
+    const cfg = audioFor(state.key);
+    btn.hidden = !cfg;
+    if (!cfg) return;
+    btn.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
+    btn.title = state.audio ? 'Vypnout zvuk vysílání' : 'Zapnout zvuk živého vysílání';
+    $('audioLabel').textContent = state.audio ? 'Zvuk běží' : 'Živé vysílání';
+  }
+
+  /* ke stanici bez streamu se zvuk sám vypne, aby hrál jen tam, kam patří */
+  function syncAudio() {
+    if (!audioFor(state.key) && state.audio) stopAudio();
+    renderAudio();
+  }
+
+  function stopAudio() {
+    state.audio = false;
+    const frame = $('audioFrame');
+    if (frame) frame.innerHTML = '';
+    renderAudio();
+  }
+
+  /* YouTube neumí pustit jen zvuk, proto se oficiální přehrávač vkládá mimo obraz –
+     slyšet je stream, tabule zůstane čistá */
+  function startAudio() {
+    const cfg = audioFor(state.key);
+    if (!cfg) return;
+    const frame = $('audioFrame');
+    if (!frame) return;
+    frame.innerHTML = '';
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://www.youtube.com/embed/' + encodeURIComponent(youtubeId(cfg.stream)) +
+      '?autoplay=1&mute=0&playsinline=1&rel=0&modestbranding=1';
+    iframe.title = (cfg.label || 'Živé vysílání') + ' – zvuk';
+    iframe.allow = 'autoplay; encrypted-media';
+    iframe.setAttribute('frameborder', '0');
+    frame.appendChild(iframe);
+    state.audio = true;
+    renderAudio();
+  }
+
+  function toggleAudio() {
+    if (state.audio) stopAudio();
+    else startAudio();
+  }
+
   /* ---------------- výběr stanice ---------------- */
   function loadStations() {
     return fetch('/api/stations', { cache: 'no-store' })
@@ -296,6 +368,7 @@
     state.failAt = 0;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key, name, mode: state.mode })); } catch (e) { /* bez úložiště */ }
     setMode(state.mode);
+    syncAudio();
     closePicker();
     renderRows();
     setStatus('', 'Načítám data ze Správy železnic…');
@@ -682,6 +755,8 @@
     $('pickerSkip').addEventListener('click', closePicker);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
+    /* živé vysílání stanice: klik (gesto) pustí zvuk, další klik ho vypne */
+    $('audioBtn').addEventListener('click', toggleAudio);
 
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
@@ -797,6 +872,7 @@
     } catch (e) { /* bez úložiště */ }
     readParams();
     setMode(state.mode);
+    syncAudio();
 
     if (state.key) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: state.name, mode: state.mode })); } catch (e) { /* ignore */ }
