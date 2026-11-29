@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 
@@ -147,13 +147,13 @@
               </span>
             </label>
           </div>
-          <div class="picker-set" id="audioSetup" hidden>
+          <div class="picker-set" id="audioSetup">
             <div class="set-head">
               <label for="optVolume">Hlasitost živého vysílání</label>
               <output id="volValue" for="optVolume">100 %</output>
             </div>
             <input type="range" id="optVolume" min="0" max="100" step="5" value="100">
-            <span class="set-hint">Zvuk se spouští sám při otevření tabule stanice. Hlasitost si tabule pamatuje, nula znamená ticho.</span>
+            <span class="set-hint">Zvuk se spouští sám u stanice s vysíláním. Hlasitost jde nastavit i tady pro příště, tabule si ji pamatuje; nula znamená ticho.</span>
             <span class="set-state" id="audioState" aria-live="polite"></span>
           </div>
           <div class="picker-status" id="appStatus" aria-live="polite"></div>
@@ -163,6 +163,6 @@
   </div>
 </div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

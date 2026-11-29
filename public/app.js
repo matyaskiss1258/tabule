@@ -257,16 +257,20 @@
 
   function renderAudio() {
     const cfg = audioFor(state.key);
-    /* ovládání zvuku je jen v „Stav a nastavení“, tabule zůstává čistá */
+    /* hlasitost jde nastavit vždy, i u stanice bez vysílání – platí pro každou,
+       která stream má; ovládání je jen v „Stav a nastavení“, tabule zůstává čistá */
     const box = $('audioSetup');
     if (!box) return;
-    box.hidden = !cfg;
-    if (!cfg) return;
     const slider = $('optVolume');
     if (slider && slider.value !== String(state.volume)) slider.value = String(state.volume);
     $('volValue').textContent = state.volume + ' %';
     const st = $('audioState');
     st.className = 'set-state';
+    if (!cfg) {
+      st.textContent = (state.key ? 'Tato stanice živé vysílání nemá' : 'Hlasitost pro stanice s živým vysíláním') +
+        ' · ' + state.volume + ' %';
+      return;
+    }
     if (state.audioError) {
       st.classList.add('err');
       st.textContent = state.audioError;
