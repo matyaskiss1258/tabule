@@ -607,13 +607,34 @@
   let panelNote = '';
   let menuGoneTimer = null; /* chvíle strpení, než panel zčerná po zavření menu */
   const MENU_STALE_MS = 90 * 1000; /* rezerva pro prohlížeč, který tlumí časovače na pozadí */
+  /* sdílená značka „panel právě běží“ – menu podle ní pozná režim dřív, než se panel stihne ozvat,
+     takže omylem nezačne hrát zvuk ani stahovat data */
+  const PANEL_MARK_KEY = 'cdTabule.panel.v1';
+
+  function markPanelAlive() {
+    try { localStorage.setItem(PANEL_MARK_KEY, String(Date.now())); } catch (e) { /* bez úložiště */ }
+  }
+
+  function clearPanelMark() {
+    try { localStorage.removeItem(PANEL_MARK_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function panelMarkFresh() {
+    try {
+      const at = Number(localStorage.getItem(PANEL_MARK_KEY));
+      return Number.isFinite(at) && at > 0 && Date.now() - at < MENU_STALE_MS;
+    } catch (e) { return false; }
+  }
 
   function initChannel() {
     if (!('BroadcastChannel' in window)) return;
     try { channel = new BroadcastChannel(CHANNEL_NAME); } catch (e) { channel = null; return; }
     channel.addEventListener('message', onChannelMessage);
     window.addEventListener('pagehide', () => {
-      if (state.panel) sendToPanel({ type: 'panel-bye' });
+      if (state.panel) {
+        clearPanelMark();
+        sendToPanel({ type: 'panel-bye' });
+      }
     });
   }
 
@@ -831,8 +852,12 @@
   function initPanel() {
     initChannel();
     state.menuAliveAt = Date.now();
+    markPanelAlive();
     sendToPanel({ type: 'panel-hello', key: state.key, mode: state.mode });
-    setInterval(() => sendToPanel({ type: 'panel-alive', key: state.key, mode: state.mode }), PANEL_PING_MS);
+    setInterval(() => {
+      markPanelAlive();
+      sendToPanel({ type: 'panel-alive', key: state.key, mode: state.mode });
+    }, PANEL_PING_MS);
     setInterval(checkMenuAlive, 5000);
   }
 
@@ -1524,6 +1549,8 @@
     } else {
       /* okno, které jednou otevřelo panel, zůstává menu i po obnovení stránky */
       try { state.menu = sessionStorage.getItem(MENU_KEY) === '1'; } catch (e) { state.menu = false; }
+      /* panel právě běží (i v jiném okně) – tohle okno je menu od první vteřiny */
+      if (!state.menu && panelMarkFresh()) state.menu = true;
       if (state.menu) document.body.classList.add('is-menu');
     }
   }

@@ -4,15 +4,15 @@
    - /api/board a /api/stations: nejdřív síť, při chybě poslední data z cache
    - offline odpověď nese hlavičku X-Tabule-Offline, aby to tabule přiznala
    ============================================================ */
-const VERSION = 'v20';
+const VERSION = 'v21';
 const SHELL_CACHE = 'tabule-shell-' + VERSION;
 const DATA_CACHE = 'tabule-data-' + VERSION;
 
 const SHELL = [
   './',
   'index.html',
-  'styles.css?v=20',
-  'app.js?v=20',
+  'styles.css?v=21',
+  'app.js?v=21',
   'favicon.svg',
   'favicon-32.png',
   'favicon-180.png',
