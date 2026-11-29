@@ -31,7 +31,9 @@
      Dokud tu stanice odkaz nemá, tlačítko se v patičce vůbec neobjeví. */
   const STATION_AUDIO = {
     /* Praha hlavní nádraží – 24/7 pohled na nádraží (SlowTV), přehrává se jen zvuk */
-    '3444': { stream: 'https://www.youtube.com/watch?v=tmlE1ct0cYk', label: 'Praha hlavní nádraží' }
+    '3444': { stream: 'https://www.youtube.com/watch?v=tmlE1ct0cYk', label: 'Praha hlavní nádraží' },
+    /* Ústí nad Orlicí – živé vysílání ze stanice (SlowTV) */
+    '4485': { stream: 'https://www.youtube.com/watch?v=gRdT0HnAd4I', label: 'Ústí nad Orlicí' }
   };
 
   const state = {
@@ -55,6 +57,7 @@
     cursorTimer: null,
     flip: true, /* plynulý posun řádků – volba v hlavním menu */
     audio: false, /* živé vysílání stanice právě hraje */
+    audioStream: '', /* které vysílání zrovna hraje – podle otevřené tabule */
     audioPlaying: false, /* přehrávač opravdu hraje (ne jen ticho po kliknutí) */
     audioError: '', /* proč se stream nepodařilo přehrát */
     volume: 100, /* hlasitost živého vysílání – načte se z úložiště níž */
@@ -113,6 +116,8 @@
     document.title = (arrival ? 'Příjezdy' : 'Odjezdy') +
       (state.name ? ' · ' + state.name : '') + ' · Správa železnic';
     state.signature = '';
+    /* odjezdová a příjezdová tabule mohou mít každá jiné vysílání */
+    if (state.key) syncAudio();
   }
 
   /* ---------------- hodiny ---------------- */
@@ -223,7 +228,10 @@
 
   function audioFor(key) {
     const cfg = STATION_AUDIO[key];
-    return cfg && youtubeId(cfg.stream) ? cfg : null;
+    if (!cfg) return null;
+    /* stanice může mít jiné vysílání pro odjezdy a příjezdy: { dep: '…', arr: '…' } */
+    const stream = cfg[state.mode] || cfg.stream;
+    return youtubeId(stream) ? { stream: stream, label: cfg.label } : null;
   }
 
   /* hlasitost se pamatuje v prohlížeči, aby kiosk po restartu hrál stejně */
@@ -271,16 +279,23 @@
     }
   }
 
-  /* zvuk patří jen ke stanicím se streamem a spouští se sám při vstupu na jejich tabuli */
+  /* zvuk patří jen ke stanicím se streamem a spouští se sám při vstupu na jejich tabuli.
+     Když se otevře jiná tabule (jiná stanice nebo jiné vysílání pro odjezdy/příjezdy),
+     hraje se to její – staré vysílání se nesmí táhnout dál. */
   function syncAudio() {
     const cfg = audioFor(state.key);
-    if (!cfg) {
+    const id = cfg ? youtubeId(cfg.stream) : '';
+    if (!id) {
       if (state.audio) stopAudio();
       else renderAudio();
       return;
     }
-    if (!state.audio) startAudio();
-    else renderAudio();
+    if (!state.audio || state.audioStream !== id) {
+      if (state.audio) stopAudio();
+      startAudio();
+      return;
+    }
+    renderAudio();
   }
 
   function destroyPlayer() {
@@ -297,6 +312,7 @@
 
   function stopAudio() {
     state.audio = false;
+    state.audioStream = '';
     state.audioPlaying = false;
     state.audioError = '';
     destroyPlayer();
@@ -387,6 +403,7 @@
     const hostId = 'ytAudioHost' + (++audioHostSeq);
     frame.innerHTML = '<div id="' + hostId + '"></div>';
     state.audio = true;
+    state.audioStream = youtubeId(cfg.stream);
     state.audioPlaying = false;
     state.audioError = '';
     renderAudio();
