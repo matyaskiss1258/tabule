@@ -318,15 +318,6 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-set input[type=range]{width:100%;height:18px;margin:1px 0;accent-color:#ffd21e;cursor:pointer}
 .picker-set input[type=range]:focus-visible{outline:2px solid #ffd21e;outline-offset:3px}
 .picker-set .set-hint{font-size:11px;color:#7f97ab;line-height:1.35}
-.picker-set .set-audio-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.picker-set .set-btn{
-  display:inline-flex;align-items:center;padding:6px 13px;border-radius:999px;
-  border:1px solid rgba(255,210,30,.5);background:rgba(255,210,30,.1);
-  color:#ffd21e;font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.2px;
-  cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease;
-}
-.picker-set .set-btn:hover,.picker-set .set-btn:focus-visible,
-.picker-set .set-btn[aria-pressed="true"]{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
 .picker-set .set-state{font-size:11px;color:#93a9bd;line-height:1.35}
 .picker-set .set-state.err{color:#ffb35c}
 

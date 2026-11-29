@@ -248,11 +248,6 @@
     if (!box) return;
     box.hidden = !cfg;
     if (!cfg) return;
-    const toggle = $('audioToggle');
-    if (toggle) {
-      toggle.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
-      toggle.textContent = state.audio ? (state.audioError ? 'Zkusit znovu' : 'Vypnout zvuk') : 'Zapnout zvuk';
-    }
     const slider = $('optVolume');
     if (slider && slider.value !== String(state.volume)) slider.value = String(state.volume);
     $('volValue').textContent = state.volume + ' %';
@@ -270,10 +265,16 @@
     }
   }
 
-  /* ke stanici bez streamu se zvuk sám vypne, aby hrál jen tam, kam patří */
+  /* zvuk patří jen ke stanicím se streamem a spouští se sám při vstupu na jejich tabuli */
   function syncAudio() {
-    if (!audioFor(state.key) && state.audio) stopAudio();
-    renderAudio();
+    const cfg = audioFor(state.key);
+    if (!cfg) {
+      if (state.audio) stopAudio();
+      else renderAudio();
+      return;
+    }
+    if (!state.audio) startAudio();
+    else renderAudio();
   }
 
   function destroyPlayer() {
@@ -298,6 +299,7 @@
   /* hláška pro menu – ticho na kiosku tak nevypadá jako záhada */
   function audioFailed(code) {
     state.audioPlaying = false;
+    if (code === 'iframe_api' || code === 'start') armAudioRetry();
     if (code === 'iframe_api') {
       state.audioError = 'Přehrávač YouTube se nenačetl – zkontrolujte připojení k internetu.';
     } else if (code === 'start') {
@@ -312,6 +314,23 @@
       state.audioError = 'Stream se nepodařilo přehrát (kód ' + code + ').';
     }
     renderAudio();
+  }
+
+  let audioRetryArmed = false;
+
+  /* prohlížeče pustí zvuk bez gesta jen někdy – po prvním kliknutí nebo klávese
+     to zkusíme znovu samo, ať kiosk nemusí nikdo obsluhovat */
+  function armAudioRetry() {
+    if (audioRetryArmed) return;
+    audioRetryArmed = true;
+    const retry = () => {
+      document.removeEventListener('pointerdown', retry, true);
+      document.removeEventListener('keydown', retry, true);
+      audioRetryArmed = false;
+      if (state.audio && state.audioError && audioFor(state.key)) startAudio();
+    };
+    document.addEventListener('pointerdown', retry, true);
+    document.addEventListener('keydown', retry, true);
   }
 
   function loadYouTubeApi() {
@@ -374,13 +393,6 @@
         }
       });
     }).catch(() => audioFailed('iframe_api'));
-  }
-
-  function toggleAudio() {
-    if (!state.audio) { startAudio(); return; }
-    /* po chybě zkusí další klik přehrávání znovu, ne ho vypnout */
-    if (state.audioError) { stopAudio(); startAudio(); return; }
-    stopAudio();
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -880,8 +892,6 @@
     $('pickerSkip').addEventListener('click', closePicker);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
-    /* zvuk stanice se ovládá jen v menu: klik (gesto) ho pustí, další klik vypne */
-    $('audioToggle').addEventListener('click', toggleAudio);
     /* hlasitost jde jen z „Stav a nastavení“ a hned se ukládá */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
 
