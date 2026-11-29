@@ -259,6 +259,18 @@ Automatické spuštění prohlížeče po zapnutí zařízení je věc operačn�
 
 Probuzení obrazovky i service worker vyžadují **HTTPS** (nebo `localhost`); na obyčejném `http://` je prohlížeč nepovolí a tabule poběží bez nich.
 
+### Zvuk na kiosku bez kliknutí
+
+Prohlížeč pustí zvuk bez gesta jen po předchozí interakci s doménou. Když se tabule otevře sama po zapnutí zařízení a nikdo na ni neklikne, živý stream zůstane ztlumený – tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
+
+Pro plně bezobslužný kiosk se to dá obejít spuštěním prohlížeče s vypnutou autoplay politikou:
+
+```bash
+chrome.exe --kiosk --autoplay-policy=no-user-gesture-required "https://tabule-two.vercel.app/?key=3444&mode=dep&kiosk=1"
+```
+
+Platí pro Chrome i Edge (u Edge `msedge.exe`, na Linuxu `google-chrome` nebo `chromium`). Vypnutá politika pustí zvuk i jiným stránkám, proto se hodí jen na zařízení, které slouží výhradně tabuli.
+
 ---
 
 ## 🔊 Živé audio stanice
