@@ -431,6 +431,10 @@ body.cursor-hidden *{cursor:none !important}
 
 /* ---------- panel na druhé obrazovce: jen tabule, menu zůstává na PC ---------- */
 body.is-panel .picker{display:none !important}
+/* okno, které otevřelo panel, je jen menu – tabule se v něm nikdy nezobrazí */
+body.is-menu{background:#000}
+body.is-menu .kiosk{display:none}
+body.is-menu #pickerSkip{display:none}
 /* když je otevřené menu, panel zčerná (displej fyzicky zhasnout web neumí) */
 body.is-blank{background:#000}
 body.is-blank .kiosk{display:none}

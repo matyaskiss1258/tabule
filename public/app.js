@@ -46,6 +46,7 @@
     loading: false,
     kiosk: false,
     panel: false, /* tohle okno je panel na druhé obrazovce (bez menu) */
+    menu: false, /* tohle okno je ovládací menu – tabule v něm nikdy není */
     panelConnected: false, /* v tomhle (menu) okně je otevřený panel */
     panelWin: null, /* reference na okno panelu, když ho otevřelo menu */
     panelAliveAt: 0, /* kdy se panel naposledy ozval */
@@ -598,6 +599,7 @@
   const CHANNEL_NAME = 'cdTabule.board.v1';
   const PANEL_ALIVE_MS = 8000;   /* když se panel 8 s neozve, bereme ho jako zavřený */
   const PANEL_PING_MS = 3000;
+  const MENU_KEY = 'cdTabule.menu.v1'; /* tohle okno je menu i po obnovení stránky */
   let channel = null;
   let panelNote = '';
 
@@ -631,8 +633,8 @@
       state.panelAliveAt = Date.now();
       if (!state.panelConnected) {
         state.panelConnected = true;
-        /* zvuk patří panelu, tohle okno ztichne */
-        if (state.audio) stopAudio();
+        /* panel existuje = tohle okno je menu, tabule v něm nemá co dělat */
+        enterMenuMode();
         renderPanelSetup();
         renderAudio();
       }
@@ -646,8 +648,8 @@
 
   /* panel se po otevření ptá, co má zobrazit – otevřené menu znamená černou */
   function answerPanel() {
-    if (pickerOpen()) sendToPanel({ type: 'blank' });
-    else if (state.key) sendToPanel({ type: 'show', key: state.key, mode: state.mode });
+    /* menu je jen ovládání – panel drží vybranou stanici, černý je jen dokud žádná není */
+    if (state.key) sendToPanel({ type: 'show', key: state.key, mode: state.mode });
     else sendToPanel({ type: 'blank' });
   }
 
@@ -658,6 +660,32 @@
   function panelIsOpen() {
     if (state.panelWin && !state.panelWin.closed) return true;
     return Date.now() - state.panelAliveAt < PANEL_ALIVE_MS;
+  }
+
+  /* okno, ze kterého se panel otevřel, je od té chvíle jen menu – tabule v něm není */
+  function isMenuMode() {
+    return !state.panel && (state.menu || state.panelConnected);
+  }
+
+  function enterMenuMode() {
+    if (state.panel) return;
+    state.menu = true;
+    try { sessionStorage.setItem(MENU_KEY, '1'); } catch (e) { /* bez úložiště */ }
+    document.body.classList.add('is-menu');
+    /* místní tabule v menu nemá co dělat – šetříme dotazy i překreslování */
+    if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; }
+    state.rows = [];
+    state.signature = '';
+    state.loaded = false;
+    state.lastOkAt = 0;
+    stopAudio();
+    renderRows();
+    renderPanelSetup();
+  }
+
+  function leaveMenuMode() {
+    try { sessionStorage.removeItem(MENU_KEY); } catch (e) { /* ignore */ }
+    window.location.reload();
   }
 
   function openPanel() {
@@ -676,6 +704,8 @@
       return;
     }
     state.panelWin = win;
+    /* otevření panelu je potvrzení, že jsou dvě obrazovky – tohle okno zůstane menu */
+    enterMenuMode();
     renderPanelSetup();
     /* panel se ozve sám, ale pro jistotu pošleme stav i tak */
     setTimeout(answerPanel, 500);
@@ -693,13 +723,19 @@
     renderAudio();
   }
 
+  /* návrat k jedné obrazovce: panel zavřít, zapomenout režim menu a načíst tabuli */
+  function resetToSingle() {
+    closePanelWindow();
+    leaveMenuMode();
+  }
+
   /* panel se ozval, nebo naopak zmizel – menu to musí vědět, i když se settings nezavřou */
   function checkPanelAlive() {
     if (state.panel) return;
     const open = panelIsOpen();
     if (open === state.panelConnected) return;
     state.panelConnected = open;
-    if (open && state.audio) stopAudio();
+    if (open) enterMenuMode();
     renderPanelSetup();
     renderAudio();
   }
@@ -710,15 +746,19 @@
     const msg = $('panelMsg');
     const openBtn = $('panelOpen');
     const closeBtn = $('panelClose');
+    const resetBtn = $('panelReset');
     if (!status) return;
     const open = state.panelConnected || panelIsOpen();
-    status.textContent = open ? 'otevřený' : 'není otevřený';
+    status.textContent = open ? 'otevřený' : (isMenuMode() ? 'zavřený' : 'není otevřený');
     if (openBtn) openBtn.hidden = open;
     if (closeBtn) closeBtn.hidden = !open;
+    if (resetBtn) resetBtn.hidden = !isMenuMode();
     if (msg) {
       msg.textContent = open
-        ? 'Panel běží na druhé obrazovce. Menu nechte tady – výběrem stanice se panel přepne.'
-        : (panelNote || 'Bez panelu zůstává tabule tady; na druhé obrazovce je černá.');
+        ? 'Panel běží na druhé obrazovce. Menu zůstává tady a tabule se v něm nezobrazuje.'
+        : (panelNote || (isMenuMode()
+          ? 'Panel není otevřený – na druhé obrazovce nic neběží. Otevřete ho tlačítkem výš.'
+          : 'Bez panelu zůstává tabule tady; na druhé obrazovce je černá.'));
       msg.className = 'set-state' + (panelNote && !open ? ' err' : '');
     }
     if (open) panelNote = '';
@@ -732,7 +772,7 @@
 
   /* zvuk smí hrát jen jedno okno – panel, pokud existuje */
   function audioAllowed() {
-    return state.panel || !state.panelConnected;
+    return state.panel || !isMenuMode();
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -826,17 +866,30 @@
     box.setAttribute('aria-hidden', 'false');
     $('stationSearch').value = '';
     showModeStep();
-    /* otevřené menu = panel zčerná, ať na zdi neběží tabule, kterou nikdo nevybral */
-    if (panelIsOpen()) sendToPanel({ type: 'blank' });
+    updateMenuHint();
     renderAppStatus();
   }
 
   function closePicker(silent) {
+    /* v režimu menu se okno nezavírá – menu zůstává na obrazovce PC */
+    if (!silent && isMenuMode()) return;
     const wasOpen = pickerOpen();
     $('stationPicker').classList.remove('open');
     $('stationPicker').setAttribute('aria-hidden', 'true');
     /* zavřené menu bez výběru vrátí panel k tomu, co na něm běželo */
     if (!silent && wasOpen && panelIsOpen()) answerPanel();
+  }
+
+  /* po výběru stanice řekne menu, co právě běží na panelu */
+  function updateMenuHint() {
+    if (!isMenuMode()) return;
+    const sub = $('pickerSubtitle');
+    if (!sub) return;
+    const found = state.stations.filter((s) => s.key === state.key)[0];
+    sub.textContent = state.key
+      ? 'Na panelu běží ' + ((found && found.name) || state.name || state.key) +
+        ' · ' + (state.mode === 'arr' ? 'příjezdy' : 'odjezdy')
+      : 'Vyberte odjezdovou nebo příjezdovou tabuli.';
   }
 
   /* jedno místo, kde se stanice opravdu přepne – používá ho menu i panel */
@@ -882,6 +935,22 @@
 
   function chooseStation(key, name) {
     if (!key) return;
+    if (isMenuMode()) {
+      /* menu tabuli nezobrazuje – jen si zapamatuje volbu a pošle ji panelu */
+      state.key = String(key);
+      state.name = name || '';
+      state.rows = [];
+      state.signature = '';
+      state.loaded = false;
+      state.lastOkAt = 0;
+      if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; }
+      stopAudio();
+      renderRows();
+      sendToPanel({ type: 'show', key: state.key, mode: state.mode });
+      renderSuggestions();
+      updateMenuHint();
+      return;
+    }
     showBoard(key, state.mode, name);
     closePicker(true);
     sendToPanel({ type: 'show', key: key, mode: state.mode });
@@ -957,7 +1026,7 @@
 
   /* ---------------- načítání dat ---------------- */
   function loadBoard() {
-    if (!state.key) return;
+    if (!state.key || isMenuMode()) return;
     /* kiosk se hlásí serveru (kiosk=1), aby /api/health ukázalo, že tabule opravdu běží;
        jede to po stejných požadavcích jako data, takže to nestojí žádný dotaz navíc */
     fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode +
@@ -1004,8 +1073,8 @@
         setOutageStatus('Data ze SŽ se nenačítají · ' + hhmmss(new Date()));
       })
       .finally(() => {
-        /* panel mohl mezitím zčernat – pak už žádné další dotazy */
-        if (!state.key) return;
+        /* panel mohl mezitím zčernat nebo se okno změnilo na menu – pak už žádné dotazy */
+        if (!state.key || isMenuMode()) return;
         if (state.pollTimer) clearTimeout(state.pollTimer);
         state.pollTimer = setTimeout(loadBoard, POLL_MS);
       });
@@ -1289,6 +1358,7 @@
     /* panel na druhé obrazovce: otevření a zavření z menu */
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
+    $('panelReset').addEventListener('click', resetToSingle);
 
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
@@ -1381,7 +1451,13 @@
     state.kiosk = /^(1|true|yes)$/i.test((params.get('kiosk') || '').trim());
     if (state.kiosk) document.body.classList.add('is-kiosk');
     state.panel = /^(1|true|yes)$/i.test((params.get('panel') || '').trim());
-    if (state.panel) document.body.classList.add('is-panel');
+    if (state.panel) {
+      document.body.classList.add('is-panel');
+    } else {
+      /* okno, které jednou otevřelo panel, zůstává menu i po obnovení stránky */
+      try { state.menu = sessionStorage.getItem(MENU_KEY) === '1'; } catch (e) { state.menu = false; }
+      if (state.menu) document.body.classList.add('is-menu');
+    }
   }
 
   function registerServiceWorker() {
@@ -1423,6 +1499,17 @@
 
     initChannel();
     setInterval(checkPanelAlive, 2000);
+
+    /* okno menu: tabule se v něm nikdy nezobrazuje, jen se v něm vybírá */
+    if (isMenuMode()) {
+      loadStations();
+      keepAwake();
+      hideCursorSoon();
+      registerServiceWorker();
+      openPicker();
+      renderPanelSetup();
+      return;
+    }
 
     if (state.key) {
       setStatus('', 'Načítám data ze Správy železnic…');
