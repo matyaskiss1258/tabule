@@ -25,6 +25,7 @@ kinds are welcome: bug reports, documentation fixes, new features and tests.
 
 * `public/` – static frontend (`index.html`, `app.js`, `styles.css`, `sw.js`).
 * `server.mjs` – server (serves `public/` + `/api/*`), used locally and as the API on Vercel.
+* `worker.js` + `deploy.json` – the same API on Cloudflare Workers, deployed as the Freebuff Sites preview (`wrangler.toml` runs it locally).
 * `board-parser.js` – shared parser for Správa železnic data (tested).
 * `stations.json` / `stations-data.js` – station list (2 689 entries).
 * `public/audio.json` – live stream URL per station key. It is data, not code, so changing it needs no `?v=` bump.

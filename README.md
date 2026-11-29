@@ -156,7 +156,7 @@ Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když s
 | Spustit si to na svém počítači | Nainstalovat Node.js a spustit `npm start` | [🛠️ Spuštění lokálně](#️-spuštění-lokálně) |
 | Změnit barvy nebo texty | Upravit tři soubory ve složce `public/` | [📁 Struktura projektu](#-struktura-projektu) |
 | Menu na PC a tabule na druhé obrazovce | V „Stav a nastavení“ otevřít panel | [🖥️ Dva monitory](#️-dva-monitory-menu-a-panel) |
-| Dát to na internet | Nasadit na Vercel | [🚀 Nasazení](#-nasazení) |
+| Dát to na internet | Nasadit na Vercel (produkce) nebo Freebuff Sites (náhled) | [🚀 Nasazení](#-nasazení) |
 
 Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si v prohlížeči pamatuje jen hlasitost zvuku a vypínač animací – ne stanici.
 
@@ -577,6 +577,9 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 ├── stations-data.js        seznam stanic jako ES modul (pro server)
 ├── stations.json           stejný seznam jako JSON (server a kontrola klíčů)
 ├── server.mjs              server: /api/* + statické soubory (Node, bez závislostí)
+├── worker.js               stejné API pro Cloudflare Workers (Freebuff Sites)
+├── deploy.json             manifest pro Freebuff Sites (Worker + public/)
+├── wrangler.toml           konfigurace pro lokální běh Workeru (wrangler dev)
 ├── kiosk/                  hotové spuštění na kiosku (Windows .bat, Linux .service)
 ├── monitor.mjs             hlídač /api/health
 ├── scripts/                pomocné skripty pro vývoj
@@ -656,11 +659,15 @@ Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli os
 
 ## 🚀 Nasazení
 
-Projekt se nasazuje **jen na Vercel** – je připojený k tomuto repozitáři, takže každý push do `main` spustí nové nasazení a za chvíli je změna na https://tabule-two.vercel.app/. Žádná druhá cesta (Cloudflare, jiný hosting) se nepoužívá, takže se nemůže stát, že by spolu dvě verze nesouhlasily.
+Produkce běží na **Vercelu** – repozitář je k němu připojený, takže každý push do `main` spustí nové nasazení a za chvíli je změna na https://tabule-two.vercel.app/.
 
-* **Frontend** servíruje Vercel přímo ze složky `public/` jako statické soubory.
-* **API** (`/api/board`, `/api/stations`, `/api/health`) běží na Vercelu se stejnou logikou, jakou má `server.mjs` lokálně.
-* **Vlastní server** je jen pro vývoj nebo provoz mimo Vercel: `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
+Pro náhled a sdílení je připravený i **Freebuff Sites** (Cloudflare Workers). Manifest `deploy.json` popisuje Worker `worker.js`, který obsluhuje `/api/*` stejnou logikou jako `server.mjs` a zbytek servíruje ze složky `public/`; náhled běží na https://tabule-yxdoxc-preview.freebuff.site.
+
+Ať jde o Vercel nebo Sites, zdroj dat i chování jsou stejné, liší se jen hostitel:
+
+* **Frontend** servíruje Vercel ze složky `public/`; Worker na Sites servíruje stejné soubory přes `env.ASSETS`.
+* **API** (`/api/board`, `/api/stations`, `/api/health`) má dvě implementace se stejnou logikou: `server.mjs` (Node, lokálně a na Vercelu) a `worker.js` (Workers, Freebuff Sites).
+* **Vlastní server** je jen pro vývoj nebo provoz mimo hosting: `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
 
 Aplikace nepotřebuje žádné klíče, tajemství ani databázi.
 
