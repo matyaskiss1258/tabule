@@ -316,6 +316,22 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-opt b{display:block;font-size:12.5px;font-weight:600;color:#dbe7f2}
 .picker-opt .opt-text span{display:block;margin-top:1px;font-size:11px;color:#7f97ab;line-height:1.35}
 
+/* hlasitost živého vysílání – jen v rozbaleném „Stav a nastavení“ */
+.picker-set{
+  display:flex;flex-direction:column;gap:5px;
+  padding:9px 12px;border-radius:9px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+}
+.picker-set[hidden]{display:none}
+.picker-set .set-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.picker-set label{font-size:12.5px;font-weight:600;color:#dbe7f2}
+.picker-set output{font-size:11.5px;color:#ffd21e;font-variant-numeric:tabular-nums}
+.picker-set input[type=range]{width:100%;height:18px;margin:1px 0;accent-color:#ffd21e;cursor:pointer}
+.picker-set input[type=range]:focus-visible{outline:2px solid #ffd21e;outline-offset:3px}
+.picker-set .set-hint{font-size:11px;color:#7f97ab;line-height:1.35}
+.picker-set .set-state{font-size:11px;color:#93a9bd;line-height:1.35}
+.picker-set .set-state.err{color:#ffb35c}
+
 /* stav aplikace v hlavním menu – verze, poslední data, online/offline */
 .picker-status{
   display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;

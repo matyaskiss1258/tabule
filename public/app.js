@@ -56,6 +56,9 @@
     cursorTimer: null,
     flip: true, /* plynulý posun řádků – volba v hlavním menu */
     audio: false, /* živé vysílání stanice právě hraje */
+    audioPlaying: false, /* přehrávač opravdu hraje (ne jen ticho po kliknutí) */
+    audioError: '', /* proč se stream nepodařilo přehrát */
+    volume: 100, /* hlasitost živého vysílání – načte se z úložiště níž */
     dataFromCache: false /* poslední odpověď přišla ze service workeru, ne ze sítě */
   };
 
@@ -199,6 +202,13 @@
   }
 
   /* ---------------- živé audio stanice ---------------- */
+  const AUDIO_VOLUME_KEY = 'cdTabule.volume.v1';
+  const AUDIO_VOLUME_DEFAULT = 100;
+
+  let ytApiPromise = null; /* YouTube IFrame API – načte se jednou za stránku */
+  let ytPlayer = null; /* přehrávač, dokud zvuk běží */
+  let audioStartTimer = null; /* hlídá, jestli se stream vůbec rozjel */
+
   function youtubeId(value) {
     const v = String(value || '').trim();
     if (!v) return '';
@@ -212,15 +222,56 @@
     return cfg && youtubeId(cfg.stream) ? cfg : null;
   }
 
+  /* hlasitost se pamatuje v prohlížeči, aby kiosk po restartu hrál stejně */
+  function readVolume() {
+    try {
+      const v = Number(localStorage.getItem(AUDIO_VOLUME_KEY));
+      if (Number.isFinite(v) && v >= 0 && v <= 100) return Math.round(v);
+    } catch (e) { /* bez úložiště */ }
+    return AUDIO_VOLUME_DEFAULT;
+  }
+
+  function setVolume(value) {
+    const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    state.volume = v;
+    try { localStorage.setItem(AUDIO_VOLUME_KEY, String(v)); } catch (e) { /* ignore */ }
+    if (ytPlayer && ytPlayer.setVolume) {
+      try { ytPlayer.setVolume(v); } catch (e) { /* přehrávač už není */ }
+    }
+    renderAudio();
+  }
+
   function renderAudio() {
     const btn = $('audioBtn');
-    if (!btn) return;
     const cfg = audioFor(state.key);
-    btn.hidden = !cfg;
+    if (btn) {
+      btn.hidden = !cfg;
+      if (cfg) {
+        btn.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
+        btn.title = state.audio ? 'Vypnout zvuk vysílání' : 'Zapnout zvuk živého vysílání';
+        $('audioLabel').textContent = state.audio ? 'Zvuk běží' : 'Živé vysílání';
+      }
+    }
+    /* ovládání hlasitosti je jen v „Stav a nastavení“, tabule zůstává čistá */
+    const box = $('audioSetup');
+    if (!box) return;
+    box.hidden = !cfg;
     if (!cfg) return;
-    btn.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
-    btn.title = state.audio ? 'Vypnout zvuk vysílání' : 'Zapnout zvuk živého vysílání';
-    $('audioLabel').textContent = state.audio ? 'Zvuk běží' : 'Živé vysílání';
+    const slider = $('optVolume');
+    if (slider && slider.value !== String(state.volume)) slider.value = String(state.volume);
+    $('volValue').textContent = state.volume + ' %';
+    const st = $('audioState');
+    st.className = 'set-state';
+    if (state.audioError) {
+      st.classList.add('err');
+      st.textContent = state.audioError;
+    } else if (state.audio && state.audioPlaying) {
+      st.textContent = 'Vysílání běží · hlasitost ' + state.volume + ' %';
+    } else if (state.audio) {
+      st.textContent = 'Vysílání se spouští…';
+    } else {
+      st.textContent = 'Zvuk je vypnutý · hlasitost ' + state.volume + ' %';
+    }
   }
 
   /* ke stanici bez streamu se zvuk sám vypne, aby hrál jen tam, kam patří */
@@ -229,35 +280,111 @@
     renderAudio();
   }
 
-  function stopAudio() {
-    state.audio = false;
+  function destroyPlayer() {
+    if (audioStartTimer) { clearTimeout(audioStartTimer); audioStartTimer = null; }
+    if (ytPlayer) {
+      try { if (ytPlayer.stopVideo) ytPlayer.stopVideo(); } catch (e) { /* ignore */ }
+      try { if (ytPlayer.destroy) ytPlayer.destroy(); } catch (e) { /* ignore */ }
+      ytPlayer = null;
+    }
     const frame = $('audioFrame');
     if (frame) frame.innerHTML = '';
+  }
+
+  function stopAudio() {
+    state.audio = false;
+    state.audioPlaying = false;
+    state.audioError = '';
+    destroyPlayer();
     renderAudio();
+  }
+
+  /* hláška pro menu – ticho na kiosku tak nevypadá jako záhada */
+  function audioFailed(code) {
+    state.audioPlaying = false;
+    if (code === 'iframe_api') {
+      state.audioError = 'Přehrávač YouTube se nenačetl – zkontrolujte připojení k internetu.';
+    } else if (code === 'start') {
+      state.audioError = 'Stream se nespustil. Prohlížeč mohl zablokovat zvuk – klikněte na „Živé vysílání“ znovu.';
+    } else if (code === 101 || code === 150) {
+      state.audioError = 'YouTube nedovolil přehrání na této stránce (stream zakázal vkládání).';
+    } else if (code === 100) {
+      state.audioError = 'Stream už není dostupný.';
+    } else if (code === 2) {
+      state.audioError = 'Odkaz na stream není platný.';
+    } else {
+      state.audioError = 'Stream se nepodařilo přehrát (kód ' + code + ').';
+    }
+    renderAudio();
+  }
+
+  function loadYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve, reject) => {
+      const fail = () => { ytApiPromise = null; reject(new Error('iframe_api')); };
+      const timer = setTimeout(fail, 8000);
+      window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); resolve(window.YT); };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.onerror = () => { clearTimeout(timer); fail(); };
+      document.head.appendChild(script);
+    });
+    return ytApiPromise;
   }
 
   /* YouTube neumí pustit jen zvuk, proto se oficiální přehrávač vkládá mimo obraz –
-     slyšet je stream, tabule zůstane čistá */
+     slyšet je stream, tabule zůstane čistá. Přes IFrame API jde navíc hlasitost
+     i poznat, že se stream opravdu nerozjel. */
   function startAudio() {
     const cfg = audioFor(state.key);
-    if (!cfg) return;
     const frame = $('audioFrame');
-    if (!frame) return;
-    frame.innerHTML = '';
-    const iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube.com/embed/' + encodeURIComponent(youtubeId(cfg.stream)) +
-      '?autoplay=1&mute=0&playsinline=1&rel=0&modestbranding=1';
-    iframe.title = (cfg.label || 'Živé vysílání') + ' – zvuk';
-    iframe.allow = 'autoplay; encrypted-media';
-    iframe.setAttribute('frameborder', '0');
-    frame.appendChild(iframe);
+    if (!cfg || !frame) return;
+    destroyPlayer();
+    frame.innerHTML = '<div id="ytAudioHost"></div>';
     state.audio = true;
+    state.audioPlaying = false;
+    state.audioError = '';
     renderAudio();
+    const key = state.key;
+    loadYouTubeApi().then((YT) => {
+      if (!state.audio || state.key !== key) return;
+      ytPlayer = new YT.Player('ytAudioHost', {
+        videoId: youtubeId(cfg.stream),
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+        events: {
+          onReady: (e) => {
+            e.target.setVolume(state.volume);
+            e.target.playVideo();
+            /* když se stream do pár vteřin nerozjede (blokované přehrávání),
+               menu to řekne místo věčného ticha */
+            audioStartTimer = setTimeout(() => {
+              if (state.audio && !state.audioPlaying && !state.audioError) audioFailed('start');
+            }, 9000);
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              state.audioPlaying = true;
+              state.audioError = '';
+              if (audioStartTimer) { clearTimeout(audioStartTimer); audioStartTimer = null; }
+              renderAudio();
+            } else if (e.data === YT.PlayerState.ENDED) {
+              state.audioPlaying = false;
+              renderAudio();
+            }
+          },
+          onError: (e) => audioFailed(e.data)
+        }
+      });
+    }).catch(() => audioFailed('iframe_api'));
   }
 
   function toggleAudio() {
-    if (state.audio) stopAudio();
-    else startAudio();
+    if (!state.audio) { startAudio(); return; }
+    /* po chybě zkusí další klik přehrávání znovu, ne ho vypnout */
+    if (state.audioError) { stopAudio(); startAudio(); return; }
+    stopAudio();
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -414,6 +541,8 @@
   function renderAppStatus() {
     const el = $('appStatus');
     if (!el || !$('pickerMore').open || !$('stationPicker').classList.contains('open')) return;
+    /* stav vysílání (běží / ticho / chyba) se v otevřeném menu obnovuje každou vteřinu */
+    renderAudio();
     const online = navigator.onLine !== false && !state.dataFromCache;
     let data = 'zatím žádná';
     if (state.loaded && state.lastOkAt) {
@@ -757,6 +886,8 @@
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
     /* živé vysílání stanice: klik (gesto) pustí zvuk, další klik ho vypne */
     $('audioBtn').addEventListener('click', toggleAudio);
+    /* hlasitost jde jen z „Stav a nastavení“ a hned se ukládá */
+    $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
 
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
@@ -864,6 +995,7 @@
     setInterval(renderAppStatus, 1000);
     bindUI();
     readFlip();
+    state.volume = readVolume();
 
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
