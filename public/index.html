@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 
@@ -62,9 +62,9 @@
 
 <div class="picker" id="stationPicker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" aria-hidden="true">
   <div class="picker-card">
-    <div class="picker-head">
+    <header class="picker-head">
       <div class="picker-logo" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="36" height="36">
+        <svg viewBox="0 0 64 64" width="34" height="34">
           <mask id="trainMaskPicker" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
             <rect width="64" height="64" fill="#000"/>
             <path fill="#fff" d="M12 5h13a7 7 0 0 1 7 7v6l18 8a8 8 0 0 1 5 7.4V40a5 5 0 0 1-5 5H12a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
@@ -80,62 +80,70 @@
           <rect width="64" height="64" fill="currentColor" mask="url(#trainMaskPicker)"/>
         </svg>
       </div>
-      <div>
+      <div class="picker-head-text">
+        <span class="picker-eyebrow">Tabule · Správa železnic</span>
         <h2 id="pickerTitle">Co chcete zobrazit?</h2>
-        <p id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
       </div>
-    </div>
+      <span class="picker-count" id="stationCount" hidden></span>
+    </header>
 
-    <div class="picker-modes" id="modeStep">
-      <button type="button" class="mode-btn" data-mode="dep">
-        <b>Odjezdová tabule</b>
-        <span>Vlaky, které ze stanice odjíždějí</span>
-      </button>
-      <button type="button" class="mode-btn" data-mode="arr">
-        <b>Příjezdová tabule</b>
-        <span>Vlaky, které do stanice přijíždějí</span>
-      </button>
-    </div>
+    <div class="picker-body">
+      <p class="picker-sub" id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
 
-    <div class="picker-author" aria-label="Autor projektu">
-      <span>Autor:</span>
-      <b>Matyáš Kiss</b>
-      <a class="author-ig" href="https://www.instagram.com/secrett.matyas" target="_blank" rel="noopener noreferrer"
-         aria-label="Instagram @secrett.matyas" title="@secrett.matyas">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="currentColor" stroke-width="2"/>
-          <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2"/>
-          <circle cx="17.15" cy="6.85" r="1.25" fill="currentColor"/>
-        </svg>
-      </a>
-    </div>
-
-    <div id="stationStep" hidden>
-    <div class="picker-search">
-      <span aria-hidden="true">🔎</span>
-      <input id="stationSearch" type="text" placeholder="Např. Uherské Hradiště, Plzeň, Praha…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="stationSuggest" aria-autocomplete="list">
-    </div>
-    <ul class="picker-list" id="stationSuggest" role="listbox" aria-label="Nabídka stanic"></ul>
-    <div class="picker-foot">
-      <span class="hint" id="pickerHint">Šipkami vybíráte, Enter potvrdí.</span>
-      <button type="button" class="btn ghost" id="pickerSkip">Zavřít</button>
-      <button type="button" class="btn primary" id="pickerConfirm">Zobrazit tabuli</button>
-    </div>
-    </div>
-
-    <div class="picker-meta">
-      <div class="picker-keys" aria-label="Ovládání klávesnicí">
-        <span><kbd>↑</kbd><kbd>↓</kbd> výběr</span>
-        <span><kbd>Enter</kbd> potvrdit</span>
-        <span><kbd>Esc</kbd> zavřít</span>
-        <span><kbd>S</kbd> menu</span>
-        <span><kbd>F</kbd> celá obrazovka</span>
+      <div class="picker-modes" id="modeStep">
+        <button type="button" class="mode-btn mode-dep" data-mode="dep">
+          <span class="mode-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/></svg>
+          </span>
+          <span class="mode-text">
+            <b>Odjezdová tabule</b>
+            <span>Vlaky, které ze stanice odjíždějí</span>
+          </span>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="mode-btn mode-arr" data-mode="arr">
+          <span class="mode-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H7"/><path d="M11 6l-6 6 6 6"/></svg>
+          </span>
+          <span class="mode-text">
+            <b>Příjezdová tabule</b>
+            <span>Vlaky, které do stanice přijíždějí</span>
+          </span>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </button>
       </div>
-      <div class="picker-source">
-        Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a>
+
+      <div id="stationStep" hidden>
+        <div class="picker-stepbar">
+          <button type="button" class="picker-back" id="pickerBack">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            Zpět na režim
+          </button>
+          <span class="picker-step" id="pickerStepLabel">Odjezdy</span>
+        </div>
+
+        <div class="picker-search">
+          <span class="search-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          </span>
+          <input id="stationSearch" type="text" placeholder="Např. Uherské Hradiště, Plzeň, Praha…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="stationSuggest" aria-autocomplete="list">
+          <kbd class="search-enter" aria-hidden="true">Enter</kbd>
+        </div>
+
+        <ul class="picker-list" id="stationSuggest" role="listbox" aria-label="Nabídka stanic"></ul>
+
+        <div class="picker-foot">
+          <span class="hint" id="pickerHint">Šipkami vybíráte, Enter potvrdí.</span>
+          <button type="button" class="btn ghost" id="pickerSkip">Zavřít</button>
+          <button type="button" class="btn primary" id="pickerConfirm">Zobrazit tabuli</button>
+        </div>
       </div>
+
       <details class="picker-more" id="pickerMore">
-        <summary>Stav a nastavení</summary>
+        <summary>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 8.88 4.6 1.6 1.6 0 0 0 9.85 3.13V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.09c0 .64.38 1.22.97 1.47.2.09.42.14.63.14H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51.97z"/></svg>
+          Stav a nastavení
+        </summary>
         <div class="picker-more-body">
           <div class="picker-opt">
             <label for="optFlip">
@@ -172,10 +180,36 @@
           <div class="picker-status" id="appStatus" aria-live="polite"></div>
         </div>
       </details>
+
+      <div class="picker-meta">
+        <div class="picker-keys" aria-label="Ovládání klávesnicí">
+          <span><kbd>↑</kbd><kbd>↓</kbd> výběr</span>
+          <span><kbd>Enter</kbd> potvrdit</span>
+          <span><kbd>Esc</kbd> zavřít</span>
+          <span><kbd>S</kbd> menu</span>
+          <span><kbd>F</kbd> celá obrazovka</span>
+        </div>
+        <div class="picker-source">
+          Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a>
+        </div>
+      </div>
     </div>
+
+    <footer class="picker-author" aria-label="Autor projektu">
+      <span>Vytvořil</span>
+      <b>Matyáš Kiss</b>
+      <a class="author-ig" href="https://www.instagram.com/secrett.matyas" target="_blank" rel="noopener noreferrer"
+         aria-label="Instagram @secrett.matyas" title="@secrett.matyas">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="17.15" cy="6.85" r="1.25" fill="currentColor"/>
+        </svg>
+      </a>
+    </footer>
   </div>
 </div>
 
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

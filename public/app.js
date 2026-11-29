@@ -313,7 +313,11 @@
     const box = $('audioSetup');
     if (!box) return;
     const slider = $('optVolume');
-    if (slider && slider.value !== String(state.volume)) slider.value = String(state.volume);
+    if (slider) {
+      if (slider.value !== String(state.volume)) slider.value = String(state.volume);
+      /* vyplněná část jezdcu odpovídá hlasitosti */
+      slider.style.setProperty('--fill', state.volume + '%');
+    }
     $('volValue').textContent = state.volume + ' %';
     const st = $('audioState');
     st.className = 'set-state';
@@ -875,6 +879,11 @@
       })
       .then((map) => {
         state.stations = Object.keys(map).map((key) => ({ key, name: map[key] }));
+        const count = $('stationCount');
+        if (count) {
+          count.hidden = false;
+          count.textContent = state.stations.length.toLocaleString('cs-CZ') + ' stanic';
+        }
         renderSuggestions();
         /* stanice převzatá z panelu má konečně jméno */
         updateMenuHint();
@@ -932,7 +941,12 @@
     $('modeStep').classList.add('step-in');
     $('pickerTitle').textContent = 'Co chcete zobrazit?';
     $('pickerSubtitle').textContent = 'Vyberte odjezdovou nebo příjezdovou tabuli.';
-    const first = $('modeStep').querySelector('.mode-btn');
+    /* při návratu z výběru stanice je vidět, který režim je zvolený */
+    Array.prototype.forEach.call($('modeStep').querySelectorAll('.mode-btn'), (btn) => {
+      btn.classList.toggle('is-current', btn.dataset.mode === state.mode);
+    });
+    const current = $('modeStep').querySelector('.mode-btn[data-mode="' + state.mode + '"]');
+    const first = current || $('modeStep').querySelector('.mode-btn');
     if (first) setTimeout(() => first.focus(), 70);
   }
 
@@ -944,6 +958,7 @@
     $('stationStep').classList.add('step-in');
     $('pickerTitle').textContent = state.mode === 'arr' ? 'Příjezdová tabule' : 'Odjezdová tabule';
     $('pickerSubtitle').textContent = 'Napište začátek názvu – našeptávač nabídne stanice ze seznamu Správy železnic.';
+    $('pickerStepLabel').textContent = state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy';
     const input = $('stationSearch');
     state.active = 0;
     state.results = searchStations(input.value);
@@ -957,6 +972,8 @@
     const box = $('stationPicker');
     box.classList.add('open');
     box.setAttribute('aria-hidden', 'false');
+    const body = box.querySelector('.picker-body');
+    if (body) body.scrollTop = 0;
     $('stationSearch').value = '';
     showModeStep();
     updateMenuHint();
@@ -1444,6 +1461,8 @@
     });
     $('pickerConfirm').addEventListener('click', confirmPick);
     $('pickerSkip').addEventListener('click', closePicker);
+    /* z výběru stanice zpátky na volbu odjezdů/příjezdů */
+    $('pickerBack').addEventListener('click', showModeStep);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
     /* hlasitost jde jen z „Stav a nastavení“ a hned se ukládá */

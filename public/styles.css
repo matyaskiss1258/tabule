@@ -187,107 +187,240 @@ body.is-arrival .k-foot{background:var(--bg);color:#9ecdb0}
 body.is-arrival .k-foot .ok{color:#9ecdb0}
 body.is-arrival .k-foot .err{color:#ffb35c}
 
-/* ---------- výběr stanice ---------- */
+/* ---------- výběr stanice / hlavní menu ---------- */
 .picker{
-  position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:22px;
-  background:radial-gradient(120% 100% at 50% 0%,rgba(10,39,66,.98),rgba(2,8,14,.99));
+  position:fixed;inset:0;z-index:90;display:grid;place-items:center;
+  padding:clamp(12px,2.4vw,28px);
+  background:
+    radial-gradient(80% 60% at 50% -10%,rgba(30,96,150,.36),transparent 70%),
+    rgba(2,8,14,.78);
+  -webkit-backdrop-filter:blur(10px) saturate(110%);
+  backdrop-filter:blur(10px) saturate(110%);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .26s ease,visibility 0s linear .26s;
 }
-.picker.open{display:grid}
+.picker.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s ease}
 .picker-card{
-  width:min(660px,100%);display:flex;flex-direction:column;gap:13px;
-  background:#0a1c2e;border:1px solid rgba(255,255,255,.14);border-radius:14px;
-  padding:20px 20px 14px;box-shadow:0 30px 80px rgba(0,0,0,.7);
+  position:relative;width:min(700px,100%);max-height:min(94vh,880px);
+  display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#0e283d 0%,#0a1d2e 52%,#081624 100%);
+  border:1px solid rgba(255,255,255,.13);border-radius:20px;
+  box-shadow:0 44px 100px rgba(0,0,0,.72),0 2px 0 rgba(255,255,255,.06) inset;
+  overflow:hidden;
+  transform:translateY(24px) scale(.975);opacity:0;
+  transition:transform .38s cubic-bezier(.2,.85,.25,1),opacity .3s ease;
 }
-.picker-head{display:flex;align-items:center;gap:13px}
+.picker-card::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:3px;z-index:3;
+  background:linear-gradient(90deg,#ffd21e,#ffb35c 55%,#34b96f);
+  opacity:.9;
+}
+.picker.open .picker-card{transform:none;opacity:1}
+
+/* hlavička menu */
+.picker-head{
+  display:flex;align-items:center;gap:14px;flex:0 0 auto;
+  padding:24px 24px 16px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),transparent);
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
 .picker-logo{
-  width:54px;height:54px;flex:0 0 auto;border:3px solid #fff;border-radius:11px;
-  display:grid;place-items:center;
+  width:52px;height:52px;flex:0 0 auto;border-radius:14px;
+  display:grid;place-items:center;color:#fff;
+  background:linear-gradient(160deg,#1c4d78,#0d2b45);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 6px 18px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.18) inset;
 }
-.picker-head h2{font-size:clamp(19px,2.4vw,25px);font-weight:700}
-.picker-head p{margin:3px 0 0;font-size:12.5px;color:#93a9bd;line-height:1.4}
-/* výběr druhu tabule */
-.picker-modes{display:grid;gap:10px}
+.picker-logo svg{width:66%;height:66%}
+.picker-head-text{min-width:0;display:flex;flex-direction:column;gap:3px}
+.picker-eyebrow{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7fa4c4}
+.picker-head h2{font-size:clamp(20px,2.5vw,26px);font-weight:700;letter-spacing:.2px;line-height:1.15}
+.picker-count{
+  margin-left:auto;flex:0 0 auto;align-self:flex-start;margin-top:4px;
+  padding:5px 9px;border-radius:999px;font-size:11px;font-weight:600;
+  color:#ffd76b;background:rgba(255,210,30,.1);border:1px solid rgba(255,210,30,.28);
+  white-space:nowrap;
+}
+.picker-count[hidden]{display:none}
+
+/* tělo menu – jediné, co se posouvá, hlavička a autor zůstávají */
+.picker-body{
+  display:flex;flex-direction:column;gap:14px;flex:1 1 auto;min-height:0;
+  padding:16px 24px 20px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;
+}
+.picker-body::-webkit-scrollbar{width:9px}
+.picker-body::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.18);border-radius:99px;
+  border:2px solid transparent;background-clip:padding-box;
+}
+.picker-body::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3);background-clip:padding-box}
+.picker-sub{margin:0;font-size:13px;line-height:1.5;color:#94adc2}
+
+/* dvě volby režimu jako karty s barevným akcentem */
+.picker-modes{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.picker-modes[hidden]{display:none}
 .mode-btn{
-  display:flex;flex-direction:column;gap:4px;text-align:left;
-  padding:15px 17px;border-radius:11px;cursor:pointer;
-  border:1px solid rgba(255,255,255,.18);background:#0d2539;color:#fff;
-  transition:background .15s,border-color .15s;
+  position:relative;display:flex;align-items:flex-start;gap:12px;text-align:left;
+  padding:16px 15px 17px;border-radius:14px;cursor:pointer;color:#fff;
+  border:1px solid rgba(255,255,255,.14);
+  background:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
+  transition:transform .2s cubic-bezier(.2,.8,.25,1),border-color .2s ease,
+             background .2s ease,box-shadow .2s ease;
 }
-.mode-btn:hover,.mode-btn:focus-visible{border-color:#ffd21e;background:#14324c;outline:none}
-.mode-btn b{font-size:clamp(16px,1.9vw,20px);font-weight:700}
-.mode-btn span{font-size:12.5px;color:#93a9bd}
-#stationStep{display:flex;flex-direction:column;gap:13px}
+.mode-btn::after{
+  content:"";position:absolute;left:14px;bottom:0;width:34px;height:3px;border-radius:3px 3px 0 0;
+  background:var(--mode-accent);opacity:.6;
+  transition:width .25s ease,opacity .2s ease;
+}
+.mode-dep{--mode-accent:#69b9ff}
+.mode-arr{--mode-accent:#3ecf86}
+.mode-btn:hover,.mode-btn:focus-visible{
+  transform:translateY(-2px);border-color:var(--mode-accent);
+  background:linear-gradient(165deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+  box-shadow:0 16px 34px rgba(0,0,0,.4);outline:none;
+}
+.mode-btn:focus-visible{box-shadow:0 0 0 3px rgba(255,210,30,.28),0 16px 34px rgba(0,0,0,.4)}
+.mode-btn:hover::after,.mode-btn:focus-visible::after,.mode-btn.is-current::after{width:calc(100% - 28px);opacity:1}
+.mode-btn.is-current{border-color:color-mix(in srgb,var(--mode-accent) 70%,transparent)}
+.mode-btn:active{transform:translateY(0) scale(.99)}
+.mode-ico{
+  flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  color:var(--mode-accent);background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.12);
+  transition:background .2s ease,border-color .2s ease;
+}
+.mode-btn:hover .mode-ico,.mode-btn:focus-visible .mode-ico{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.mode-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mode-text b{font-size:15px;font-weight:700;line-height:1.25}
+.mode-text span{font-size:11.5px;line-height:1.4;color:#8fa8bd}
+.mode-arrow{
+  margin-left:auto;align-self:center;color:#5f7c94;font-size:18px;line-height:1;
+  transition:transform .2s ease,color .2s ease;
+}
+.mode-btn:hover .mode-arrow,.mode-btn:focus-visible .mode-arrow{transform:translateX(3px);color:#fff}
+
+/* krok se stanicí */
+#stationStep{display:flex;flex-direction:column;gap:12px}
 #stationStep[hidden]{display:none}
-.picker-search{
-  display:flex;align-items:center;gap:10px;background:#05121e;
-  border:1px solid rgba(255,210,30,.55);border-radius:9px;padding:0 13px;
+.picker-stepbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.picker-back{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 6px;margin-left:-6px;
+  border:0;border-radius:8px;background:none;color:#93aec5;
+  font-size:12px;font-weight:600;cursor:pointer;
+  transition:color .15s ease,background .15s ease;
 }
+.picker-back svg{width:14px;height:14px}
+.picker-back:hover,.picker-back:focus-visible{color:#fff;background:rgba(255,255,255,.07);outline:none}
+.picker-step{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#6f8ba2}
+
+/* vyhledávání */
+.picker-search{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(3,12,20,.75);
+  border:1px solid rgba(255,255,255,.16);border-radius:11px;padding:0 12px;
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.picker-search:focus-within{
+  border-color:rgba(255,210,30,.75);
+  box-shadow:0 0 0 3px rgba(255,210,30,.12);
+  background:rgba(3,12,20,.92);
+}
+.picker-search .search-ico{display:inline-flex;color:#6f8ba2;transition:color .18s ease}
+.picker-search .search-ico svg{width:17px;height:17px}
+.picker-search:focus-within .search-ico{color:#ffd21e}
 .picker-search input{
   flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;
-  font-size:16px;padding:13px 0;
+  font-size:15.5px;padding:13px 0;
 }
 .picker-search input::placeholder{color:#5d7085}
-.picker-list{list-style:none;margin:0;padding:0;max-height:44vh;overflow:auto;border-radius:8px}
-.picker-list button{
-  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);border-radius:5px;
-  color:#dbe7f2;text-align:left;padding:10px 11px;font-size:14px;cursor:pointer;
+.search-enter{
+  flex:0 0 auto;font:inherit;font-size:10px;color:#8aa2b6;
+  padding:3px 6px;border-radius:5px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;
 }
-.picker-list button:hover,.picker-list button.active{background:rgba(255,210,30,.14);color:#fff}
-.picker-list .pill{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#7f97ab;flex-shrink:0}
-.picker-list .empty{color:#7f97ab;font-size:13px;padding:10px 11px;line-height:1.5}
-.picker-foot{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
-.picker-foot .hint{margin-right:auto;font-size:11.5px;color:#7f97ab}
+.picker-search:focus-within .search-enter{color:#dbe7f2;border-color:rgba(255,255,255,.3)}
 
-/* autor projektu na titulní straně */
-.picker-author{
-  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  padding:10px 12px;border-radius:9px;
-  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
-  font-size:12.5px;color:#93a9bd;
+/* nabídka stanic */
+.picker-list{
+  list-style:none;margin:0;padding:4px;max-height:min(38vh,320px);overflow-y:auto;
+  border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;
 }
-.picker-author span{color:#7f97ab}
-.picker-author b{color:#fff;font-weight:700;margin-right:auto}
-/* logo Instagramu místo odkazu – stejná žlutá jako zbytek aplikace */
+.picker-list button{
+  position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:none;border:0;border-radius:9px;color:#d7e5f1;text-align:left;
+  padding:10px 12px;font-size:14px;cursor:pointer;
+  transition:background .14s ease,color .14s ease;
+}
+.picker-list button::before{
+  content:"";position:absolute;left:3px;top:9px;bottom:9px;width:3px;border-radius:3px;
+  background:#ffd21e;opacity:0;transform:scaleY(.4);
+  transition:opacity .15s ease,transform .15s ease;
+}
+.picker-list button:hover{background:rgba(255,255,255,.06);color:#fff}
+.picker-list button.active{background:rgba(255,210,30,.12);color:#fff}
+.picker-list button.active::before{opacity:1;transform:none}
+.picker-list button:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:-2px}
+.picker-list .pill{
+  flex-shrink:0;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:#0a1c2e;background:#ffd21e;border-radius:999px;padding:3px 8px;
+}
+.picker-list .empty{color:#7f97ab;font-size:12.5px;padding:14px 12px;line-height:1.5;text-align:center}
+.picker-foot{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.picker-foot .hint{margin-right:auto;font-size:11px;color:#7f97ab;line-height:1.4;max-width:60%}
+
+/* autor jako pata karty */
+.picker-author{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:0 0 auto;
+  padding:12px 24px;font-size:11.5px;color:#7f97ab;
+  background:rgba(0,0,0,.25);border-top:1px solid rgba(255,255,255,.07);
+}
+.picker-author b{color:#dbe7f2;font-weight:700}
 .picker-author .author-ig{
   display:inline-flex;align-items:center;justify-content:center;
-  width:28px;height:28px;margin-left:2px;border-radius:8px;
+  width:28px;height:28px;margin-left:auto;border-radius:8px;
   color:#ffd21e;background:rgba(255,210,30,.1);
   border:1px solid rgba(255,210,30,.38);
-  transition:background .18s ease,color .18s ease,border-color .18s ease;
+  transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
 }
 .picker-author .author-ig svg{width:16px;height:16px;display:block}
 .picker-author .author-ig:hover,
-.picker-author .author-ig:focus-visible{background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;outline:none}
+.picker-author .author-ig:focus-visible{
+  background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;transform:translateY(-1px);outline:none;
+}
 
-/* nastavení a stav jsou schované pod drobným odkazem na konci hlavního menu */
-.picker-more{flex:0 0 100%;width:100%;margin-top:2px}
+/* nastavení a stav pod rozbalovacím odkazem */
+.picker-more{width:100%;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
 .picker-more summary{
-  display:flex;align-items:center;justify-content:flex-end;gap:6px;
-  padding:3px 2px;cursor:pointer;
-  list-style:none;color:#7f97ab;border-radius:4px;
-  transition:color .15s ease;
+  display:flex;align-items:center;justify-content:flex-end;gap:7px;
+  padding:4px 6px;cursor:pointer;list-style:none;border-radius:7px;
+  font-size:11.5px;font-weight:600;color:#8fa8bd;
+  transition:color .15s ease,background .15s ease;
 }
+.picker-more summary svg{width:14px;height:14px}
 .picker-more summary::-webkit-details-marker{display:none}
-.picker-more summary::before{
-  content:"";width:0;height:0;
-  border-left:4px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;
-  transition:transform .15s ease;
+.picker-more summary::after{
+  content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  transform:rotate(45deg) translateY(-1px);transition:transform .2s ease;
 }
-.picker-more[open] summary::before{transform:rotate(90deg)}
-.picker-more summary:hover{color:#fff}
-.picker-more summary:focus-visible{color:#fff;outline:2px solid #ffd21e;outline-offset:2px}
-.picker-more-body{width:100%;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.picker-more[open] summary::after{transform:rotate(225deg) translateY(-1px)}
+.picker-more summary:hover{color:#fff;background:rgba(255,255,255,.06)}
+.picker-more summary:focus-visible{color:#fff;background:rgba(255,255,255,.06);outline:2px solid rgba(255,210,30,.7);outline-offset:1px}
+.picker-more-body{
+  display:flex;flex-direction:column;gap:7px;margin-top:8px;
+  animation:settingsIn .26s cubic-bezier(.2,.8,.25,1) backwards;
+}
+@keyframes settingsIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
-/* nastavení v hlavním menu – vypínač animace posunu */
+/* vypínač animace posunu */
 .picker-opt label{
   display:flex;align-items:center;gap:11px;width:100%;cursor:pointer;
-  padding:9px 12px;border-radius:9px;
+  padding:9px 12px;border-radius:11px;
   background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
   transition:background .15s ease,border-color .15s ease;
 }
 .picker-opt label:hover{border-color:rgba(255,210,30,.45);background:rgba(255,210,30,.06)}
-/* samotný checkbox je schovaný, vidět je jen přepínač – Tab a mezerník fungují dál */
 .picker-opt input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .picker-opt .opt-switch{
   position:relative;flex:0 0 auto;width:34px;height:19px;border-radius:999px;
@@ -305,42 +438,75 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-opt b{display:block;font-size:12.5px;font-weight:600;color:#dbe7f2}
 .picker-opt .opt-text span{display:block;margin-top:1px;font-size:11px;color:#7f97ab;line-height:1.35}
 
-/* hlasitost živého vysílání – jen v rozbaleném „Stav a nastavení“ */
+/* hlasitost a panel */
 .picker-set{
   display:flex;flex-direction:column;gap:5px;
-  padding:9px 12px;border-radius:9px;
+  padding:10px 12px;border-radius:11px;
   background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
 }
 .picker-set[hidden]{display:none}
 .picker-set .set-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .picker-set label{font-size:12.5px;font-weight:600;color:#dbe7f2}
 .picker-set output{font-size:11.5px;color:#ffd21e;font-variant-numeric:tabular-nums}
-.picker-set input[type=range]{width:100%;height:18px;margin:1px 0;accent-color:#ffd21e;cursor:pointer}
-.picker-set input[type=range]:focus-visible{outline:2px solid #ffd21e;outline-offset:3px}
 .picker-set .set-hint{font-size:11px;color:#7f97ab;line-height:1.35}
 .picker-set .set-state{font-size:11px;color:#93a9bd;line-height:1.35}
 .picker-set .set-state.err{color:#ffb35c}
 .picker-set .set-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .picker-set .set-actions .btn{padding:7px 12px;font-size:12px}
 
-/* stav aplikace v hlavním menu – verze, poslední data, online/offline */
-.picker-status{
-  display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;
-  padding:0 2px 2px;font-size:11px;color:#93a9bd;
+/* hlasitost – vlastní jezdec, ať sedí k tmavé kartě */
+.picker-set input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:20px;margin:2px 0;
+  background:transparent;cursor:pointer;
 }
-.picker-status .st-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.picker-set input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(90deg,#ffd21e var(--fill,0%),rgba(255,255,255,.16) var(--fill,0%));
+}
+.picker-set input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.16)}
+.picker-set input[type=range]::-moz-range-progress{height:6px;border-radius:99px;background:#ffd21e}
+.picker-set input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;
+  background:#ffd21e;border:3px solid #0b2134;
+  box-shadow:0 0 0 1px rgba(255,210,30,.7),0 4px 10px rgba(0,0,0,.5);
+  transition:transform .12s ease;
+}
+.picker-set input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}
+.picker-set input[type=range]::-moz-range-thumb{
+  width:12px;height:12px;border-radius:50%;background:#ffd21e;border:3px solid #0b2134;
+  box-shadow:0 0 0 1px rgba(255,210,30,.7);
+}
+.picker-set input[type=range]:focus-visible{outline:none}
+.picker-set input[type=range]:focus-visible::-webkit-slider-thumb{
+  box-shadow:0 0 0 4px rgba(255,210,30,.28),0 0 0 1px #ffd21e;
+}
+
+/* stav aplikace jako malé štítky */
+.picker-status{
+  display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;
+  padding:2px 0;font-size:11px;color:#93a9bd;
+}
+.picker-status .st-item{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  padding:4px 9px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+}
 .picker-status b{font-weight:600;color:#7f97ab}
 .picker-status .st-dot{
-  width:7px;height:7px;border-radius:50%;background:#5ad07a;
-  box-shadow:0 0 6px rgba(90,208,122,.65);
+  width:6px;height:6px;border-radius:50%;background:#5ad07a;
+  box-shadow:0 0 0 2px rgba(90,208,122,.18);
+  animation:pulseDot 2.4s ease-in-out infinite;
+}
+@keyframes pulseDot{
+  0%,100%{box-shadow:0 0 0 2px rgba(90,208,122,.16)}
+  50%{box-shadow:0 0 0 5px rgba(90,208,122,.05)}
 }
 .picker-status .st-off{color:#ffb35c}
-.picker-status .st-off .st-dot{background:#ffb35c;box-shadow:0 0 6px rgba(255,179,92,.65)}
+.picker-status .st-off .st-dot{background:#ffb35c;animation:none;box-shadow:0 0 0 2px rgba(255,179,92,.2)}
 
-/* klávesy a zdroj dat – drobný řádek na konci hlavního menu */
+/* klávesy a zdroj dat */
 .picker-meta{
-  display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
-  margin-top:2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
   font-size:11px;color:#7f97ab;letter-spacing:.2px;
 }
 .picker-keys{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
@@ -348,55 +514,61 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-keys kbd{
   display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;
   padding:0 4px;border-radius:4px;
-  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
-  border-bottom-width:2px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;
   font:inherit;font-size:10.5px;line-height:1;color:#dbe7f2;
 }
 .picker-source{white-space:nowrap;margin-left:auto}
 .picker-source a{color:#93a9bd;text-decoration:none;border-bottom:1px solid rgba(147,169,189,.5)}
 .picker-source a:hover{color:#fff;border-bottom-color:#fff}
 
-/* vstupní animace pickeru */
-.picker.open .picker-card{
-  animation:pickerIn .42s cubic-bezier(.22,.61,.36,1) both;
-}
-@keyframes pickerIn{
-  from{opacity:0;transform:translateY(18px) scale(.97)}
-  to{opacity:1;transform:translateY(0) scale(1)}
-}
-.picker.open .mode-btn{
-  animation:modeIn .46s cubic-bezier(.22,.61,.36,1) both;
-}
-.picker.open .mode-btn:nth-child(1){animation-delay:.08s}
-.picker.open .mode-btn:nth-child(2){animation-delay:.16s}
-@keyframes modeIn{
-  from{opacity:0;transform:translateX(-14px)}
-  to{opacity:1;transform:translateX(0)}
-}
-.picker.open .picker-author{
-  animation:fadeUp .5s cubic-bezier(.22,.61,.36,1) both .24s;
-}
-@keyframes fadeUp{
-  from{opacity:0;transform:translateY(10px)}
-  to{opacity:1;transform:translateY(0)}
-}
-/* přechod mezi kroky (výběr tabule → stanice) */
+/* vstupní animace menu a přechod mezi kroky */
+.picker.open .mode-btn{animation:modeIn .44s cubic-bezier(.2,.8,.25,1) backwards}
+.picker.open .mode-btn:nth-child(1){animation-delay:.07s}
+.picker.open .mode-btn:nth-child(2){animation-delay:.14s}
+@keyframes modeIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
 #stationStep.step-in,
-#modeStep.step-in{
-  animation:stepIn .34s cubic-bezier(.22,.61,.36,1) both;
-}
-@keyframes stepIn{
-  from{opacity:0;transform:translateY(12px)}
-  to{opacity:1;transform:translateY(0)}
-}
+#modeStep.step-in{animation:stepIn .34s cubic-bezier(.2,.8,.25,1) backwards}
+@keyframes stepIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* tlačítka */
 .btn{
-  border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;
-  padding:9px 15px;border-radius:7px;font-size:13px;cursor:pointer;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#e8f1f8;
+  padding:10px 16px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease;
 }
-.btn:hover{background:rgba(255,255,255,.16)}
-.btn.primary{background:#ffd21e;border-color:#ffd21e;color:#12283d}
-.btn.primary:hover{background:#ffdc52}
-.btn:disabled{opacity:.5;cursor:default}
+.btn:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.3)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid #ffd21e;outline-offset:2px}
+.btn.primary{
+  background:linear-gradient(180deg,#ffd94a,#ffcb00);border-color:#ffd21e;color:#0f2336;
+  box-shadow:0 8px 20px rgba(255,210,30,.22),0 1px 0 rgba(255,255,255,.4) inset;
+}
+.btn.primary:hover{background:linear-gradient(180deg,#ffe063,#ffd21e);box-shadow:0 10px 26px rgba(255,210,30,.3)}
+.btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+
+/* úzká obrazovka: menu na celou plochu, režimy pod sebou */
+@media (max-width:620px){
+  .picker{padding:0}
+  .picker-card{width:100%;max-height:100vh;max-height:100dvh;height:100%;border-radius:0;border:0}
+  .picker-card::before{height:2px}
+  .picker-head{padding:18px 16px 13px}
+  .picker-body{padding:13px 16px 16px}
+  .picker-author{padding:11px 16px}
+  .picker-count{display:none}
+  .search-enter{display:none}
+  .picker-modes{grid-template-columns:1fr}
+  .picker-foot .hint{max-width:100%;flex-basis:100%;margin-right:0}
+  .picker-foot .btn{flex:1}
+}
+
+/* kdo má v systému vypnuté animace, dostane menu bez pohybu */
+@media (prefers-reduced-motion:reduce){
+  .picker,.picker-card,.mode-btn,.picker-more-body,
+  .picker-status .st-dot,.picker-list button,.btn{transition:none!important;animation:none!important}
+  .picker-card{opacity:1;transform:none}
+  .picker.open .mode-btn{opacity:1;transform:none}
+}
 
 /* užší okna (notebook, okno prohlížeče): řádek na dva řádky, ale stále čitelný */
 @media (max-width:1000px){
