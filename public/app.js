@@ -4,7 +4,6 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cdTabule.kiosk.v1';
   const POLL_MS = 1000;
   /* na tabuli patří jen několik nejbližších spojů – ne celý seznam stanice */
   const MAX_ROWS = 10;
@@ -204,10 +203,15 @@
   /* ---------------- živé audio stanice ---------------- */
   const AUDIO_VOLUME_KEY = 'cdTabule.volume.v1';
   const AUDIO_VOLUME_DEFAULT = 100;
+  /* zvuk se po vstupu na tabuli neobjeví rázem, ale plynule zesílí na uloženou hodnotu */
+  const AUDIO_FADE_MS = 2600;
+  const AUDIO_FADE_STEP_MS = 90;
 
   let ytApiPromise = null; /* YouTube IFrame API – načte se jednou za stránku */
   let ytPlayer = null; /* přehrávač, dokud zvuk běží */
   let audioStartTimer = null; /* hlídá, jestli se stream vůbec rozjel */
+  let audioFadeTimer = null; /* postupné zesilování z ticha */
+  let audioHostSeq = 0; /* každý přehrávač dostane vlastní prvek, ať se nový nepere se starým */
 
   function youtubeId(value) {
     const v = String(value || '').trim();
@@ -233,6 +237,8 @@
 
   function setVolume(value) {
     const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    /* ruční změna hlasitosti má přednost před rozpracovaným zesilováním */
+    if (audioFadeTimer) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
     state.volume = v;
     try { localStorage.setItem(AUDIO_VOLUME_KEY, String(v)); } catch (e) { /* ignore */ }
     if (ytPlayer && ytPlayer.setVolume) {
@@ -279,6 +285,7 @@
 
   function destroyPlayer() {
     if (audioStartTimer) { clearTimeout(audioStartTimer); audioStartTimer = null; }
+    if (audioFadeTimer) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
     if (ytPlayer) {
       try { if (ytPlayer.stopVideo) ytPlayer.stopVideo(); } catch (e) { /* ignore */ }
       try { if (ytPlayer.destroy) ytPlayer.destroy(); } catch (e) { /* ignore */ }
@@ -333,6 +340,26 @@
     document.addEventListener('keydown', retry, true);
   }
 
+  /* plynulé zesílení z 0 na uloženou hlasitost – žádné prásknutí do ticha */
+  function fadeIn() {
+    if (audioFadeTimer) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
+    const target = Math.max(0, Math.min(100, state.volume));
+    if (!target) return;
+    const steps = Math.max(1, Math.round(AUDIO_FADE_MS / AUDIO_FADE_STEP_MS));
+    let step = 0;
+    audioFadeTimer = setInterval(() => {
+      step++;
+      const v = Math.round(target * Math.min(1, step / steps));
+      try {
+        if (!ytPlayer || !ytPlayer.setVolume) throw new Error('přehrávač už není');
+        ytPlayer.setVolume(v);
+      } catch (e) {
+        clearInterval(audioFadeTimer); audioFadeTimer = null; return;
+      }
+      if (step >= steps) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
+    }, AUDIO_FADE_STEP_MS);
+  }
+
   function loadYouTubeApi() {
     if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
     if (ytApiPromise) return ytApiPromise;
@@ -357,7 +384,8 @@
     const frame = $('audioFrame');
     if (!cfg || !frame) return;
     destroyPlayer();
-    frame.innerHTML = '<div id="ytAudioHost"></div>';
+    const hostId = 'ytAudioHost' + (++audioHostSeq);
+    frame.innerHTML = '<div id="' + hostId + '"></div>';
     state.audio = true;
     state.audioPlaying = false;
     state.audioError = '';
@@ -365,12 +393,13 @@
     const key = state.key;
     loadYouTubeApi().then((YT) => {
       if (!state.audio || state.key !== key) return;
-      ytPlayer = new YT.Player('ytAudioHost', {
+      ytPlayer = new YT.Player(hostId, {
         videoId: youtubeId(cfg.stream),
         playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
         events: {
           onReady: (e) => {
-            e.target.setVolume(state.volume);
+            /* začínáme z ticha, zesílí se až když stream opravdu hraje */
+            e.target.setVolume(0);
             e.target.playVideo();
             /* když se stream do pár vteřin nerozjede (blokované přehrávání),
                menu to řekne místo věčného ticha */
@@ -380,9 +409,11 @@
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
+              const wasPlaying = state.audioPlaying;
               state.audioPlaying = true;
               state.audioError = '';
               if (audioStartTimer) { clearTimeout(audioStartTimer); audioStartTimer = null; }
+              if (!wasPlaying) fadeIn();
               renderAudio();
             } else if (e.data === YT.PlayerState.ENDED) {
               state.audioPlaying = false;
@@ -501,7 +532,6 @@
     state.large = false;
     state.loaded = false;
     state.failAt = 0;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key, name, mode: state.mode })); } catch (e) { /* bez úložiště */ }
     setMode(state.mode);
     syncAudio();
     closePicker();
@@ -583,7 +613,6 @@
         if (data.station && data.station !== state.name) {
           state.name = data.station;
           document.title = (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') + ' · ' + data.station;
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: data.station, mode: state.mode })); } catch (e) { /* ignore */ }
         }
         const rows = data.rows || [];
         if (!data.error) state.loaded = true;
@@ -1003,17 +1032,11 @@
     readFlip();
     state.volume = readVolume();
 
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && saved.key) { state.key = saved.key; state.name = saved.name || ''; }
-      if (saved && saved.mode) state.mode = saved.mode === 'arr' ? 'arr' : 'dep';
-    } catch (e) { /* bez úložiště */ }
     readParams();
     setMode(state.mode);
     syncAudio();
 
     if (state.key) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ key: state.key, name: state.name, mode: state.mode })); } catch (e) { /* ignore */ }
       setStatus('', 'Načítám data ze Správy železnic…');
       startPolling();
     }

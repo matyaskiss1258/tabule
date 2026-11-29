@@ -110,7 +110,7 @@ Prohlížeč tedy nikdy neosloví SŽ přímo. Požádá náš server a ten mu p
 
 1. **Prohlížeč si stáhne tři soubory.** Jeden je kostra stránky (HTML), druhý barvy a písmo (CSS), třetí chování (JavaScript). Je to stejné jako stáhnout si z internetu obrázek – jen se z něj rovnou něco vykreslí.
 2. **Zeptá se na seznam stanic.** Náš server mu pošle jména 2 689 stanic a zastávek. Z nich se skládá našeptávač, který ignoruje diakritiku.
-3. **Vyberete stanici a režim.** Prohlížeč si to zapamatuje, takže po restartu se tabule otevře tam, kde skončila. Stejnou volbu jde napsat i do adresy.
+3. **Vyberete stanici a režim.** Tabule si volbu nepamatuje – po zavření se příště otevře znovu výběr stanice. Pro kiosk se stanice dává přímo do adresy.
 4. **Každou vteřinu se ptá: „co je nového?“** Ne načtením celé stránky, ale tichým dotazem na pozadí. Proto tabule nikdy neblikne ani nezmizí.
 5. **Server se ptá SŽ nejvýš jednou za vteřinu.** I když má tabuli otevřenou pět lidí, SŽ dostane zhruba jeden dotaz. Odpověď si navíc chvíli pamatuje, aby se zdroj zbytečně nezatěžoval.
 6. **Z odpovědi SŽ vytáhne řádky.** Oficiální stránka je určená lidem, takže je to tabulka v HTML. Náš kód z ní vyčte časy, vlak, cíl, kolej a výluky – a pošle je prohlížeči jako jednoduchá data.
@@ -134,7 +134,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=13`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=14`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -147,7 +147,7 @@ Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když s
 | Změnit barvy nebo texty | Upravit tři soubory ve složce `public/` | [📁 Struktura projektu](#-struktura-projektu) |
 | Dát to na internet | Nasadit na Cloudflare nebo Freebuff Sites | [🚀 Nasazení](#-nasazení) |
 
-Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si nepamatuje nic o vás – jen v prohlížeči, jakou stanici jste měli naposledy otevřenou.
+Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si v prohlížeči pamatuje jen hlasitost zvuku a vypínač animací – ne stanici.
 
 ---
 
@@ -194,7 +194,7 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | `F` | celá obrazovka zapnout/vypnout |
 | `Tab` | pohyb po prvcích menu, `mezerník` přepíná vypínač v „Stav a nastavení“ |
 
-Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volba stanice a režimu se pamatuje v prohlížeči, takže po restartu se tabule otevře tam, kde skončila.
+Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese.
 
 Menu se při startu neotevírá, pokud jde o kiosk s přednastavenou stanicí (`?key=…&kiosk=1`).
 
@@ -212,7 +212,7 @@ Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Nic nepřekáží, 
 
 Stav se obnovuje každou vteřinu, dokud je panel otevřený, a hned při přepnutí sítě.
 
-Pod stavem je vypínač **Animace posunu řádků**. Zapnutý (výchozí) znamená plynulý FLIP posun, když vlak z tabule zmizí nebo přibude. Na slabším počítači nebo v prohlížeči, kde je posun trhaný, ho vypněte — tabule pak řádky jen přeskládá. Volba se pamatuje v prohlížeči (`cdTabule.anim.v1`), stejně jako stanice a režim (`cdTabule.kiosk.v1`).
+Pod stavem je vypínač **Animace posunu řádků**. Zapnutý (výchozí) znamená plynulý FLIP posun, když vlak z tabule zmizí nebo přibude. Na slabším počítači nebo v prohlížeči, kde je posun trhaný, ho vypněte — tabule pak řádky jen přeskládá. Volba se pamatuje v prohlížeči (`cdTabule.anim.v1`).
 
 Dokud si v menu nic nevyberete, řídí se posun **systémovým nastavením „omezit pohyb“** (`prefers-reduced-motion`). Kdo ho má v počítači nebo telefonu zapnuté, dostane tabuli bez animací rovnou a nemusí nic hledat.
 
@@ -287,6 +287,7 @@ const STATION_AUDIO = {
 
 - Funguje odkaz `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/live/…` i samotné ID videa.
 - Zvuk se spouští **sám při otevření tabule stanice** – u odjezdové i příjezdové tabule. Na tabuli ani v menu není žádné tlačítko pro jeho zapínání; u stanic bez odkazu se nehraje nic.
+- Zvuk nezačne rázem: při vstupu na tabuli **plynule zesílí z ticha** na nastavenou hlasitost (zhruba 2,5 vteřiny), takže kiosk nepráskne do ticha.
 - **Hlasitost** se nastavuje v menu v části „Stav a nastavení“ a tabule si ji pamatuje v prohlížeči, takže kiosk po restartu hraje stejně. Nula znamená ticho.
 - Když stream nejde přehrát (blokované přehrávání, zakázané vkládání, nedostupný stream), ukáže menu u hlasitosti hlášku s důvodem – ticho na kiosku tak nevypadá jako chyba tabule. Když zvuk zablokuje prohlížeč, tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
 - Stream musí být veřejný a mít povolené vkládání (embed); neveřejný nebo zakázaný stream se nepřehraje.
@@ -357,12 +358,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v13` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v13` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v14` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v14` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=13`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=14`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -630,7 +631,7 @@ Data jsou z veřejné tabule SŽ, která se sama obnovuje později než ta na n�
 Nic. Provoz na Cloudflare Workers i na Freebuff Sites je v tomto rozsahu zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
 
 **Ukládá aplikace moje data?**
-Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje jen dvě věci: naposledy zvolenou stanici s režimem a vypínač animací posunu.
+Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje jen hlasitost zvuku a vypínač animací posunu; stanici ani režim ne.
 
 **Proč tabule po chvíli ztmavne nebo se vypne?**
 To dělá operační systém nebo spořič, ne aplikace. V kiosk režimu na HTTPS se obrazovka drží probuzená, ale i to může prohlížeč odmítnout.
@@ -674,7 +675,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v13` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v14` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
