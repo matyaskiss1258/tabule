@@ -94,8 +94,8 @@ Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha
 * **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování, žádné převracení na další stranu.
 * **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
 * **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring. Když kiosk 10 minut nedostane čerstvá data, sám se reloadne.
-* **Dvě obrazovky (menu + panel):** menu zůstane na monitoru počítače a tabule běží v samostatném okně na rozšířené obrazovce. Panel se ovládá z menu bez reloadu, po zavření menu zčerná a po jeho otevření se s ním zase spáruje. Viz [Dva monitory](#️-dva-monitory-menu-a-panel).
-* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, plynule zesílí na uloženou hlasitost a když stream spadne, tabule ho zkusí sama obnovit. Hlasitost i stav vysílání jsou v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
+* **Dvě obrazovky (menu + panel):** menu zůstane na monitoru počítače a tabule běží v samostatném okně na rozšířené obrazovce. Panel se ovládá z menu bez reloadu, nová stanice se v něm plynule rozsvítí, po zavření menu zčerná a po jeho otevření se s ním zase spáruje. Viz [Dva monitory](#️-dva-monitory-menu-a-panel).
+* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, plynule zesílí na uloženou hlasitost a když stream spadne, tabule ho zkusí sama obnovit. Hlasitost jde měnit v menu i **přímo na tabuli** a stav vysílání je vidět v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
 * **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
 
 ---
@@ -144,7 +144,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=22`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=23`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -203,6 +203,8 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | `←` `→` | v prvním kroku menu přepíná mezi odjezdy a příjezdy |
 | `Esc` | zavře výběr bez změny (z kteréhokoli kroku) |
 | `F` | celá obrazovka zapnout/vypnout |
+| `V` | hlasitost vysílání (jen u stanice, která hraje) |
+| `+` `−` | hlasitost o 5 % nahoru / dolů |
 | `Tab` | pohyb po prvcích menu, `mezerník` přepíná vypínač v „Stav a nastavení“ |
 
 Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese. Z výběru stanice vede tlačítko **Zpět na režim** zpátky k volbě odjezdů a příjezdů.
@@ -292,8 +294,10 @@ Co to dělá:
 
 - **Menu zůstává na monitoru PC** a tabule se v něm nikdy nezobrazuje. Okno, ze kterého panel otevřete, se tím přepne do režimu menu – a zůstane jím i po obnovení stránky.
 - **Panel zobrazuje vybranou stanici**, i když je menu otevřené. Černý je jen dokud žádnou stanici nevyberete.
-- **Výběr stanice v menu** panel přepne bez obnovování stránky; pod nadpisem menu je vidět, co právě na panelu běží.
+- **Výběr stanice v menu** panel přepne bez obnovování stránky a nová tabule se v něm **plynule rozsvítí**; pod nadpisem menu je vidět, co právě na panelu běží.
 - **Zvuk hraje jen v panelu.** Menu na PC zůstává tiché, aby se zvuk nezdvojoval; v menu je u hlasitosti napsané, že zvuk patří panelu. Menu zvuk nikdy nespustí dřív, než se panel ozve – pozná ho podle značky v úložišti a teprve pak přepne režim.
+- **Hlasitost platí hned v obou oknech.** Jezdce v menu i na tabuli ukazují stejnou hodnotu, takže změna v menu je v panelu slyšet okamžitě a změna na panelu se propíše zpět do menu.
+- **Stav panelu** je v menu vidět jako štítek (`běží` / `zavřený`) a štítek obrazovky (`jedna obrazovka` / `menu + panel`).
 - **Menu v režimu panelu nestahuje data ze SŽ** – tabuli zobrazuje panel, menu jen vybírá stanici (stahuje si pouze seznam stanic pro našeptávač).
 - **Když panel chybí** (zavřel se, prohlížeč blokoval okno), menu to napíše a dá tlačítko **Otevřít panel**; u otevřeného panelu je naopak **Zavřít panel**.
 - **Zavření menu panel zhasne:** do tří vteřin zčerná a ztichne, ale stanici si pamatuje. Když menu znovu otevřete, samo se s běžícím panelem spáruje (i když jste ho mezitím obnovili) a panel na té samé stanici zase naskočí.
@@ -352,7 +356,7 @@ Odkazy jsou v `public/audio.json` – ne v kódu. Klíč je klíč stanice, hodn
 - Zvuk se spouští **sám při otevření tabule stanice** – u odjezdové i příjezdové tabule. Na tabuli ani v menu není žádné tlačítko pro jeho zapínání; u stanic bez odkazu se nehraje nic.
 - Vysílání se vybírá **podle otevřené tabule**: přechod na jinou stanici staré vysílání zastaví a spustí její. Když má stanice jiné vysílání pro odjezdy a příjezdy, stačí místo `stream` použít klíče `dep` a `arr`.
 - Zvuk nezačne rázem: při vstupu na tabuli **plynule zesílí z ticha** na nastavenou hlasitost (zhruba 2,5 vteřiny), takže kiosk nepráskne do ticha.
-- **Hlasitost** se nastavuje v menu v části „Stav a nastavení“ a jde upravit **vždy, i u stanice bez vysílání** – nastavení platí pro každou stanici, která stream má, a tabule si ji pamatuje v prohlížeči. Nula znamená ticho.
+- **Hlasitost** se nastavuje v menu i **přímo na tabuli** – u stanice s vysíláním je v patičce jezdec `−` / `+` s procenty (klávesa `V` na něj skočí, `+` a `−` mění po 5 %). Jezdce mají krok 1 %, takže se zvuk mění plynule a za běhu, bez obnovení stránky. Nastavení platí pro každou stanici se streamem a tabule si ji pamatuje v prohlížeči; nula znamená ticho. V režimu dvou obrazovek se hodnota sdílí mezi menu a panelem.
 - **Když stream přestane hrát** (spadlý přenos, zaseknuté načítání, konec vysílání), tabule se ho pokusí **sama obnovit**: kontroluje stav každých 10 vteřin, dělá tři pokusy v řadě a po nich dá minutu klidu a zkusí to znovu. Stav je vidět v menu – „Vysílání běží“, „Vysílání se obnovuje (pokus 2/3)“, nebo chyba s důvodem.
 - Když zvuk zablokuje prohlížeč, tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
 - Stream musí být veřejný a mít povolené vkládání (embed).
@@ -437,12 +441,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v22` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v22` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v23` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v23` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=22`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=23`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -770,7 +774,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v22` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v23` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |

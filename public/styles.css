@@ -20,7 +20,12 @@ button{font-family:inherit}
 .kiosk{
   height:100vh;height:100dvh;display:flex;flex-direction:column;
   background:var(--bg);overflow:hidden;
+  opacity:1;visibility:visible;
+  transition:opacity .5s ease,visibility 0s linear 0s;
 }
+/* nová stanice se na tabuli nerozsvítí rázem, ale plynule – hlavně v panelu na druhé obrazovce */
+.kiosk.is-reveal{animation:kReveal 1.6s ease both}
+@keyframes kReveal{from{opacity:0}to{opacity:1}}
 
 /* ---------- hlavička ---------- */
 .k-head{
@@ -145,6 +150,58 @@ html.blink-off .k-exp.blink{opacity:.12}
 }
 .k-foot .err{color:#ff8a8a}
 .k-foot .ok{color:#7f97ad}
+
+/* ---------- hlasitost přímo na tabuli ---------- */
+/* ovládání je vidět u stanic s vysíláním, i když je tabule otevřená –
+   v panelu na druhé obrazovce i na jedné obrazovce; na kiosku se neplete */
+.k-vol{
+  display:flex;align-items:center;gap:8px;margin-right:auto;
+  padding:3px 8px 3px 4px;border-radius:999px;
+  background:rgba(3,12,20,.45);border:1px solid rgba(255,255,255,.16);
+  color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);
+  opacity:.72;transition:opacity .2s ease,border-color .2s ease;
+}
+.k-vol:hover,.k-vol:focus-within{opacity:1;border-color:rgba(255,255,255,.3)}
+body.is-arrival .k-vol{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.22)}
+.k-vol[hidden]{display:none}
+body.is-menu .k-vol,body.is-kiosk .k-vol,body.is-blank .k-vol{display:none}
+.k-vol-btn{
+  width:22px;height:22px;flex:0 0 auto;display:grid;place-items:center;padding:0;
+  border-radius:50%;border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.08);color:#fff;
+  font-size:15px;line-height:1;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+.k-vol-btn:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.34)}
+.k-vol-btn:focus-visible{outline:2px solid #ffd21e;outline-offset:2px}
+.k-vol input[type=range]{
+  -webkit-appearance:none;appearance:none;width:clamp(84px,9vw,132px);height:18px;
+  margin:0;background:transparent;cursor:pointer;
+}
+.k-vol input[type=range]::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(90deg,#ffd21e var(--fill,0%),rgba(255,255,255,.22) var(--fill,0%));
+}
+.k-vol input[type=range]::-moz-range-track{height:5px;border-radius:99px;background:rgba(255,255,255,.22)}
+.k-vol input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:#ffd21e}
+.k-vol input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border-radius:50%;
+  background:#ffd21e;border:3px solid #0b2134;
+  box-shadow:0 0 0 1px rgba(255,210,30,.7),0 3px 8px rgba(0,0,0,.45);
+  transition:transform .12s ease;
+}
+.k-vol input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+.k-vol input[type=range]::-moz-range-thumb{
+  width:11px;height:11px;border-radius:50%;background:#ffd21e;border:3px solid #0b2134;
+}
+.k-vol input[type=range]:focus-visible{outline:none}
+.k-vol input[type=range]:focus-visible::-webkit-slider-thumb{
+  box-shadow:0 0 0 4px rgba(255,210,30,.28),0 0 0 1px #ffd21e;
+}
+.k-vol output{
+  min-width:38px;text-align:right;font-size:11.5px;font-weight:600;
+  font-variant-numeric:tabular-nums;color:#e8f1f8;
+}
 
 /* ---------- živé audio stanice ---------- */
 /* přehrávač je mimo obraz: slyšet má být stream, ne video */
@@ -390,6 +447,35 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;transform:translateY(-1px);outline:none;
 }
 
+/* nastavení rozdělené do přehledných karet */
+.set-card{
+  display:flex;flex-direction:column;gap:9px;
+  padding:11px 12px 12px;border-radius:12px;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);
+}
+.set-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.set-card-head b{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8fa8bd}
+.set-chip{
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
+  color:#93a9bd;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+}
+.set-chip.is-on{color:#9fe7b7;background:rgba(90,208,122,.12);border-color:rgba(90,208,122,.35)}
+.set-chip.is-live{color:#9fe7b7;background:rgba(90,208,122,.12);border-color:rgba(90,208,122,.35)}
+.set-chip.is-live::before{
+  content:"";width:6px;height:6px;border-radius:50%;background:#5ad07a;
+  box-shadow:0 0 0 2px rgba(90,208,122,.2);animation:pulseDot 2.4s ease-in-out infinite;
+}
+.set-chip.is-warn{color:#ffc884;background:rgba(255,179,92,.12);border-color:rgba(255,179,92,.35)}
+.set-chip.is-off{color:#8fa8bd}
+.set-card .picker-set{padding:0;background:none;border:0;border-radius:0}
+.set-card .set-label{font-size:12.5px;font-weight:600;color:#dbe7f2}
+.set-card .set-hint kbd{
+  display:inline-block;min-width:14px;padding:0 3px;border-radius:3px;text-align:center;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+  font:inherit;font-size:10px;color:#dbe7f2;
+}
+
 /* nastavení a stav pod rozbalovacím odkazem */
 .picker-more{width:100%;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
 .picker-more summary{
@@ -546,6 +632,8 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 }
 .btn.primary:hover{background:linear-gradient(180deg,#ffe063,#ffd21e);box-shadow:0 10px 26px rgba(255,210,30,.3)}
 .btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+/* tlačítka skrývaná atributem hidden nesmí přebít jejich display:inline-flex */
+.btn[hidden],.set-chip[hidden]{display:none}
 
 /* úzká obrazovka: menu na celou plochu, režimy pod sebou */
 @media (max-width:620px){
@@ -609,4 +697,13 @@ body.is-menu .kiosk{display:none}
 body.is-menu #pickerSkip{display:none}
 /* když je otevřené menu, panel zčerná (displej fyzicky zhasnout web neumí) */
 body.is-blank{background:#000}
-body.is-blank .kiosk{display:none}
+body.is-blank .kiosk{
+  opacity:0;visibility:hidden;
+  transition:opacity .45s ease,visibility 0s linear .45s;
+}
+
+/* kdo má vypnuté animace, dostane tabuli bez rozsvěcení */
+@media (prefers-reduced-motion:reduce){
+  .kiosk,.kiosk.is-reveal{animation:none!important;transition:none!important;opacity:1}
+  body.is-blank .kiosk{opacity:0}
+}

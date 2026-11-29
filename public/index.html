@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 
@@ -54,6 +54,12 @@
   <main class="k-rows" id="rows" role="table" aria-live="polite"></main>
 
   <footer class="k-foot">
+    <div class="k-vol" id="boardVolume" hidden aria-label="Hlasitost živého vysílání">
+      <button type="button" class="k-vol-btn" id="volDown" aria-label="Snížit hlasitost">−</button>
+      <input type="range" id="volSlider" min="0" max="100" step="1" value="100" aria-label="Hlasitost vysílání">
+      <button type="button" class="k-vol-btn" id="volUp" aria-label="Zvýšit hlasitost">+</button>
+      <output id="volOut" for="volSlider">100 %</output>
+    </div>
     <span id="kStatus">Načítám data ze Správy železnic…</span>
   </footer>
 </div>
@@ -145,39 +151,56 @@
           Stav a nastavení
         </summary>
         <div class="picker-more-body">
-          <div class="picker-opt">
-            <label for="optFlip">
-              <input type="checkbox" id="optFlip" checked>
-              <span class="opt-switch" aria-hidden="true"></span>
-              <span class="opt-text">
-                <b>Animace posunu řádků</b>
-                <span>Vypněte na slabším počítači – tabule pak řádky jen přeskládá.</span>
-              </span>
-            </label>
-          </div>
-          <div class="picker-set" id="audioSetup">
-            <div class="set-head">
-              <label for="optVolume">Hlasitost živého vysílání</label>
-              <output id="volValue" for="optVolume">100 %</output>
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Obrazovka</b>
+              <span class="set-chip" id="screenBadge">jedna obrazovka</span>
             </div>
-            <input type="range" id="optVolume" min="0" max="100" step="5" value="100">
-            <span class="set-hint">Zvuk se spouští sám u stanice s vysíláním. Hlasitost jde nastavit i tady pro příště, tabule si ji pamatuje; nula znamená ticho.</span>
-            <span class="set-state" id="audioState" aria-live="polite"></span>
-          </div>
-          <div class="picker-set" id="panelSetup">
-            <div class="set-head">
-              <label for="panelOpen">Panel na druhé obrazovce</label>
-              <output id="panelState">není otevřený</output>
+            <div class="picker-opt">
+              <label for="optFlip">
+                <input type="checkbox" id="optFlip" checked>
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Animace posunu řádků</b>
+                  <span>Vypněte na slabším počítači – tabule pak řádky jen přeskládá.</span>
+                </span>
+              </label>
             </div>
-            <span class="set-hint">Menu zůstane tady, tabule poběží v samostatném okně na druhé obrazovce. Když je otevřené menu, panel zčerná.</span>
-            <div class="set-actions">
-              <button type="button" class="btn" id="panelOpen">Otevřít panel</button>
-              <button type="button" class="btn ghost" id="panelClose" hidden>Zavřít panel</button>
-              <button type="button" class="btn ghost" id="panelReset" hidden>Zpět na jednu obrazovku</button>
+            <div class="picker-set" id="panelSetup">
+              <div class="set-head">
+                <span class="set-label">Panel na druhé obrazovce</span>
+                <span class="set-chip" id="panelState">zavřený</span>
+              </div>
+              <p class="set-hint">Panel je samostatné okno s tabulí. Menu v něm mění stanici i režim a hlasitost platí hned. Když menu zavřete, panel zčerná; po otevření se zase spojí.</p>
+              <div class="set-actions">
+                <button type="button" class="btn primary" id="panelOpen">Otevřít panel</button>
+                <button type="button" class="btn" id="panelClose" hidden>Zavřít panel</button>
+                <button type="button" class="btn ghost" id="panelReset" hidden>Zpět na jednu obrazovku</button>
+              </div>
+              <span class="set-state" id="panelMsg" aria-live="polite"></span>
             </div>
-            <span class="set-state" id="panelMsg" aria-live="polite"></span>
-          </div>
-          <div class="picker-status" id="appStatus" aria-live="polite"></div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Zvuk</b>
+              <span class="set-chip" id="audioChip">ticho</span>
+            </div>
+            <div class="picker-set" id="audioSetup">
+              <div class="set-head">
+                <label for="optVolume">Hlasitost živého vysílání</label>
+                <output id="volValue" for="optVolume">100 %</output>
+              </div>
+              <input type="range" id="optVolume" min="0" max="100" step="1" value="100">
+              <span class="set-hint">Mění se hned, i když tabule běží – v panelu i tady. Na tabuli stačí stisknout <kbd>V</kbd> nebo měnit <kbd>+</kbd>/<kbd>−</kbd>; nula znamená ticho.</span>
+              <span class="set-state" id="audioState" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head"><b>Stav</b></div>
+            <div class="picker-status" id="appStatus" aria-live="polite"></div>
+          </section>
         </div>
       </details>
 
@@ -210,6 +233,6 @@
   </div>
 </div>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

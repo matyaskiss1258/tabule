@@ -292,16 +292,67 @@
     return AUDIO_VOLUME_DEFAULT;
   }
 
-  function setVolume(value) {
+  /* plynulá změna hlasitosti: jezdce posílají hodnotu po 1 %, takže zvuk
+     nenaskakuje po pěti procentech; uložení i zpráva do panelu se lehce
+     zpozdí, aby psaní do úložiště neškubalo přehráváním */
+  let volSaveTimer = null;
+  let volSendTimer = null;
+  let volFrame = 0;
+
+  function setVolume(value, opts) {
     const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
     /* ruční změna hlasitosti má přednost před rozpracovaným zesilováním */
     if (audioFadeTimer) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
     state.volume = v;
-    try { localStorage.setItem(AUDIO_VOLUME_KEY, String(v)); } catch (e) { /* ignore */ }
     if (ytPlayer && ytPlayer.setVolume) {
       try { ytPlayer.setVolume(v); } catch (e) { /* přehrávač už není */ }
     }
-    renderAudio();
+    applyVolumeUI();
+    if (!opts || !opts.fromPeer) {
+      if (volSaveTimer) clearTimeout(volSaveTimer);
+      volSaveTimer = setTimeout(() => {
+        volSaveTimer = null;
+        try { localStorage.setItem(AUDIO_VOLUME_KEY, String(state.volume)); } catch (e) { /* ignore */ }
+      }, 180);
+      /* menu nemá vlastní přehrávač – hlasitost musí dostat panel, který hraje */
+      if (isMenuMode()) {
+        if (volSendTimer) clearTimeout(volSendTimer);
+        volSendTimer = setTimeout(() => {
+          volSendTimer = null;
+          sendToPanel({ type: 'volume', volume: state.volume });
+        }, 40);
+      } else if (state.panel) {
+        if (volSendTimer) clearTimeout(volSendTimer);
+        volSendTimer = setTimeout(() => {
+          volSendTimer = null;
+          sendToPanel({ type: 'volume-state', volume: state.volume });
+        }, 40);
+      }
+    }
+    renderAudioSoon();
+  }
+
+  /* menu i tabule mají vlastní jezdec – oba musí ukazovat stejnou hodnotu */
+  function applyVolumeUI() {
+    const fill = state.volume + '%';
+    [['optVolume', 'volValue'], ['volSlider', 'volOut']].forEach((pair) => {
+      const slider = $(pair[0]);
+      if (slider) {
+        if (slider.value !== String(state.volume)) slider.value = String(state.volume);
+        slider.style.setProperty('--fill', fill);
+      }
+      const out = $(pair[1]);
+      if (out) out.textContent = state.volume + ' %';
+    });
+  }
+
+  /* překreslení stavu zvuku nejvýš jednou za snímek, ať je tažení jezdce plynulé */
+  function renderAudioSoon() {
+    if (volFrame) return;
+    volFrame = requestAnimationFrame(() => {
+      volFrame = 0;
+      renderAudio();
+    });
   }
 
   function renderAudio() {
@@ -312,43 +363,54 @@
        která stream má; ovládání je jen v „Stav a nastavení“, tabule zůstává čistá */
     const box = $('audioSetup');
     if (!box) return;
-    const slider = $('optVolume');
-    if (slider) {
-      if (slider.value !== String(state.volume)) slider.value = String(state.volume);
-      /* vyplněná část jezdcu odpovídá hlasitosti */
-      slider.style.setProperty('--fill', state.volume + '%');
-    }
-    $('volValue').textContent = state.volume + ' %';
+    applyVolumeUI();
+    /* hlasitost jde ovládat přímo na tabuli jen tam, kde opravdu něco hraje */
+    const boardVol = $('boardVolume');
+    if (boardVol) boardVol.hidden = !(cfg && audioAllowed() && !state.kiosk);
+    const chip = $('audioChip');
+    const setChip = (cls, text) => {
+      if (!chip) return;
+      chip.className = 'set-chip ' + cls;
+      chip.textContent = text;
+    };
     const st = $('audioState');
     st.className = 'set-state';
     if (!audioConfigReady) {
+      setChip('is-off', 'načítám…');
       st.textContent = 'Načítám odkazy na vysílání…';
       return;
     }
     if (!cfg) {
       if (audioConfigError) {
+        setChip('is-warn', 'chyba');
         st.classList.add('err');
         st.textContent = 'Odkazy na vysílání se nenačetly – zkontrolujte připojení a obnovte stránku.';
       } else {
+        setChip('is-off', state.key ? 'bez vysílání' : 'ticho');
         st.textContent = (state.key ? 'Tato stanice živé vysílání nemá' : 'Hlasitost pro stanice s živým vysíláním') +
           ' · ' + state.volume + ' %';
       }
       return;
     }
     if (muted) {
+      setChip('is-on', 'hraje v panelu');
       st.textContent = 'Zvuk hraje v panelu na druhé obrazovce · hlasitost ' + state.volume + ' %';
       return;
     }
     if (state.audioError) {
+      setChip('is-warn', 'chyba');
       st.classList.add('err');
       st.textContent = state.audioError;
     } else if (state.audio && state.audioPlaying) {
+      setChip('is-live', 'vysílá');
       st.textContent = 'Vysílání běží · hlasitost ' + state.volume + ' %';
     } else if (state.audio) {
+      setChip('is-warn', audioRetries ? 'obnovuji' : 'spouští se');
       st.textContent = audioRetries
         ? 'Vysílání se obnovuje (pokus ' + audioRetries + '/' + AUDIO_RETRY_MAX + ')…'
         : 'Vysílání se spouští…';
     } else {
+      setChip('is-off', 'vypnuto');
       st.textContent = 'Zvuk je vypnutý · hlasitost ' + state.volume + ' %';
     }
   }
@@ -638,6 +700,9 @@
       if (state.panel) {
         clearPanelMark();
         sendToPanel({ type: 'panel-bye' });
+      } else if (state.menu) {
+        /* zavření okna s menu – panel má zčernat hned, ne až po minutě */
+        sendToPanel({ type: 'menu-bye' });
       }
     });
   }
@@ -661,7 +726,17 @@
         panelMenuBye();
       } else if (msg.type === 'show') {
         const key = String(msg.key || '');
-        if (/^\d+$/.test(key)) showBoard(key, msg.mode, '');
+        if (!/^\d+$/.test(key)) return;
+        /* stejná stanice se nemusí načítat znovu – jen se rozsvítí, když byla černá */
+        if (key === state.key && msg.mode === state.mode && state.loaded && !state.menuMissing) {
+          updateBlank();
+          revealBoard();
+          return;
+        }
+        showBoard(key, msg.mode, '');
+      } else if (msg.type === 'volume') {
+        /* hlasitost z menu platí v panelu okamžitě, i když menu právě mění stanici */
+        setVolume(msg.volume, { fromPeer: true });
       } else if (msg.type === 'blank') {
         clearBoard();
       }
@@ -677,8 +752,15 @@
         renderAudio();
       }
       const adopted = adoptPanelState(msg);
+      /* při spárování si vezmeme hlasitost panelu; průběžné pingy ji nepřepisují,
+         aby nevrátily hodnotu zpátky během tažení jezdce v menu */
+      if (msg.type === 'panel-hello' && typeof msg.volume === 'number' && msg.volume !== state.volume) {
+        setVolume(msg.volume, { fromPeer: true });
+      }
       /* po obnovení menu si vezmeme stanici z panelu, ať obě okna pokračují spolu */
       if (msg.type === 'panel-hello' && !adopted) answerPanel();
+    } else if (msg.type === 'volume-state') {
+      setVolume(msg.volume, { fromPeer: true });
     } else if (msg.type === 'panel-bye') {
       state.panelConnected = false;
       renderPanelSetup();
@@ -728,6 +810,7 @@
       syncAudio();
     }
     updateBlank();
+    if (!missing) revealBoard();
   }
 
   function checkMenuAlive() {
@@ -738,6 +821,7 @@
   /* panel se po otevření ptá, co má zobrazit – otevřené menu znamená černou */
   function answerPanel() {
     /* menu je jen ovládání – panel drží vybranou stanici, černý je jen dokud žádná není */
+    sendToPanel({ type: 'volume', volume: state.volume });
     if (state.key) sendToPanel({ type: 'show', key: state.key, mode: state.mode });
     else sendToPanel({ type: 'blank' });
   }
@@ -838,16 +922,22 @@
     const resetBtn = $('panelReset');
     if (!status) return;
     const open = state.panelConnected || panelIsOpen();
-    status.textContent = open ? 'otevřený' : (isMenuMode() ? 'zavřený' : 'není otevřený');
+    const badge = $('screenBadge');
+    if (badge) {
+      badge.textContent = isMenuMode() ? (open ? 'menu + panel' : 'menu') : 'jedna obrazovka';
+      badge.className = 'set-chip ' + (open ? 'is-on' : 'is-off');
+    }
+    status.textContent = open ? 'běží' : (isMenuMode() ? 'zavřený' : 'vypnutý');
+    status.className = 'set-chip ' + (open ? 'is-on' : 'is-off');
     if (openBtn) openBtn.hidden = open;
     if (closeBtn) closeBtn.hidden = !open;
     if (resetBtn) resetBtn.hidden = !isMenuMode();
     if (msg) {
       msg.textContent = open
-        ? 'Panel běží na druhé obrazovce. Menu zůstává tady a tabule se v něm nezobrazuje.'
+        ? 'Panel běží na druhé obrazovce. Ovládá ho tohle menu a hlasitost platí hned.'
         : (panelNote || (isMenuMode()
           ? 'Panel není otevřený – na druhé obrazovce nic neběží. Otevřete ho tlačítkem výš.'
-          : 'Bez panelu zůstává tabule tady; na druhé obrazovce je černá.'));
+          : 'Panel je vypnutý – tabule běží na této obrazovce.'));
       msg.className = 'set-state' + (panelNote && !open ? ' err' : '');
     }
     if (open) panelNote = '';
@@ -860,9 +950,10 @@
     sendToPanel({ type: 'panel-hello', key: state.key, mode: state.mode });
     setInterval(() => {
       markPanelAlive();
-      sendToPanel({ type: 'panel-alive', key: state.key, mode: state.mode });
+      sendToPanel({ type: 'panel-alive', key: state.key, mode: state.mode, volume: state.volume });
     }, PANEL_PING_MS);
     setInterval(checkMenuAlive, 5000);
+    if (state.key) revealBoard();
   }
 
   /* zvuk smí hrát jen jedno okno – panel, pokud existuje */
@@ -1017,6 +1108,7 @@
     syncAudio();
     renderRows();
     updateBlank();
+    revealBoard();
     setStatus('', 'Načítám data ze Správy železnic…');
     startPolling();
   }
@@ -1041,6 +1133,21 @@
 
   function updateBlank() {
     document.body.classList.toggle('is-blank', !!state.panel && (!state.key || state.menuMissing));
+  }
+
+  /* nová stanice (nebo návrat z černé) se rozsvítí plynule, ne skokem */
+  let revealTimer = null;
+  function revealBoard() {
+    const el = document.querySelector('.kiosk');
+    if (!el || systemStill()) return;
+    el.classList.remove('is-reveal');
+    void el.offsetWidth;
+    el.classList.add('is-reveal');
+    if (revealTimer) clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => {
+      revealTimer = null;
+      el.classList.remove('is-reveal');
+    }, 1700);
   }
 
   function chooseStation(key, name) {
@@ -1465,8 +1572,11 @@
     $('pickerBack').addEventListener('click', showModeStep);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
-    /* hlasitost jde jen z „Stav a nastavení“ a hned se ukládá */
+    /* hlasitost jde z menu i přímo z tabule a mění se za chodu */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
+    $('volSlider').addEventListener('input', (e) => setVolume(e.target.value));
+    $('volDown').addEventListener('click', () => setVolume(state.volume - 5));
+    $('volUp').addEventListener('click', () => setVolume(state.volume + 5));
     /* panel na druhé obrazovce: otevření a zavření z menu */
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
@@ -1505,6 +1615,21 @@
         return;
       }
       if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
+      /* hlasitost jde měnit i na otevřené tabuli – V skočí na jezdec, +/− o 5 % */
+      if (!pickerOpen() && !isMenuMode()) {
+        if (e.key === 'v' || e.key === 'V') {
+          const box = $('boardVolume');
+          const slider = $('volSlider');
+          if (box && !box.hidden && slider) { e.preventDefault(); slider.focus(); }
+          return;
+        }
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
+          if (!$('boardVolume') || $('boardVolume').hidden) return;
+          e.preventDefault();
+          setVolume(state.volume + (e.key === '+' || e.key === '=' ? 5 : -5));
+          return;
+        }
+      }
       if (e.key === 's' || e.key === 'S') openPicker();
       if (e.key === 'f' || e.key === 'F') {
         if (document.fullscreenElement) document.exitFullscreen();
