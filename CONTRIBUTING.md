@@ -1,24 +1,18 @@
 # Contributing
 
-Thank you for your interest in improving **tabule-1**! Contributions of all
+Thank you for your interest in improving **tabule**! Contributions of all
 kinds are welcome: bug reports, documentation fixes, new features and tests.
 
 ## Getting started
 
 1. Fork the repository and clone your fork.
-2. Install the tooling (only needed for deployment/tests):
-
-   ```bash
-   npm install
-   ```
-
+2. There is nothing to install – the project has no dependencies (`node_modules`
+   is not needed for running, checks or tests).
 3. Run the board locally:
 
    ```bash
    npm start          # node server.mjs → http://localhost:3000
    ```
-
-   No runtime dependencies are required to run the board itself.
 
 4. Run the checks before opening a pull request:
 
@@ -44,6 +38,13 @@ The frontend version is carried by the `?v=` query string in `index.html` and
 by `VERSION`/`SHELL` in `public/sw.js`. They **must match** – `npm run check`
 verifies this. When you change `public/app.js` or `public/styles.css`, bump
 both in the same commit.
+
+## Releases
+
+Releases are published on GitHub from `main` with a semver tag (`v1.1.0`, …).
+Before tagging, run `npm run check && npm test` and make sure the README and
+`docs/` screenshots match the shipped behaviour. The tag must point at the
+commit that Vercel deployed, so the release and the live site never differ.
 
 ## Pull requests
 

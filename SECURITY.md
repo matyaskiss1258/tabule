@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-Only the latest state of the `main` branch and the current preview deployment
-are supported. Older commits and releases are not patched.
+Only the latest state of the `main` branch and the production deployment at
+https://tabule-two.vercel.app/ are supported. Older commits and releases are not
+patched.
 
 ## Reporting a vulnerability
 

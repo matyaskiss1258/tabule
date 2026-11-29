@@ -1,6 +1,13 @@
-# 🚆 Nádražní odjezdová a příjezdová tabule (`tabule-1`)
+# 🚆 Tabule – odjezdy a příjezdy vlaků
+
+[![CI](https://github.com/matyaskiss1258/tabule/actions/workflows/ci.yml/badge.svg)](https://github.com/matyaskiss1258/tabule/actions/workflows/ci.yml)
+[![Nejnovější vydání](https://img.shields.io/github/v/release/matyaskiss1258/tabule?label=vyd%C3%A1n%C3%AD)](https://github.com/matyaskiss1258/tabule/releases/latest)
+
+**Živá aplikace:** https://tabule-two.vercel.app/ · **Vydání:** [github.com/matyaskiss1258/tabule/releases](https://github.com/matyaskiss1258/tabule/releases)
 
 Webová aplikace simulující informační tabule Správy železnic v reálném čase. Umožňuje zobrazit aktuální odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice v autentickém modro-zeleném vizuálu — bez ovládacího pultu, bez přihlašování a bez databáze.
+
+Umí i **živý zvuk stanice** (např. Praha hlavní nádraží nebo Ústí nad Orlicí) a rozdělení na **menu na monitoru počítače a panel na druhé obrazovce**.
 
 Aplikace je stavěná jako **kiosková tabule**: otevřete adresu, vyberete stanici a necháte ji běžet. Data se obnovují každou vteřinu, tabule přežije krátké výpadky sítě i dat a sama se vzpamatuje.
 
@@ -47,6 +54,7 @@ Hlavní menu: výběr odjezdové nebo příjezdové tabule, hledání stanice, p
 - 🧯 [Řešení potíží](#-řešení-potíží)
 - ❓ [Časté otázky](#-časté-otázky)
 - 🧭 [Slovníček pojmů](#-slovníček-pojmů)
+- 🚦 [Vydání](#-vydání)
 - ⚠️ [Omezení](#️-omezení)
 - 📡 [Data a atribuce](#-data-a-atribuce)
 - 👤 [Autor](#-autor)
@@ -85,8 +93,9 @@ Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha
 * **Živý provoz:** Data se obnovují každou vteřinu, řádky se při změnách plynule posouvají. Bliká čas, který platí (u zpoždění ten očekávaný), a to od tří minut před odjezdem; dvojtečka v hodinách bliká ve stejné fázi.
 * **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování, žádné převracení na další stranu.
 * **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
-* **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring.
-* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, hlasitost je v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
+* **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring. Když kiosk 10 minut nedostane čerstvá data, sám se reloadne.
+* **Dvě obrazovky (menu + panel):** menu zůstane na monitoru počítače a tabule běží v samostatném okně na rozšířené obrazovce. Panel se ovládá z menu bez reloadu, po zavření menu zčerná a po jeho otevření se s ním zase spáruje. Viz [Dva monitory](#️-dva-monitory-menu-a-panel).
+* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, plynule zesílí na uloženou hlasitost a když stream spadne, tabule ho zkusí sama obnovit. Hlasitost i stav vysílání jsou v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
 * **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
 
 ---
@@ -146,6 +155,7 @@ Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když s
 | Rovnou na jednu stanici | Napsat ji do adresy (`?key=3444`) | [🔗 Adresa tabule](#-adresa-tabule-parametry-v-url) |
 | Spustit si to na svém počítači | Nainstalovat Node.js a spustit `npm start` | [🛠️ Spuštění lokálně](#️-spuštění-lokálně) |
 | Změnit barvy nebo texty | Upravit tři soubory ve složce `public/` | [📁 Struktura projektu](#-struktura-projektu) |
+| Menu na PC a tabule na druhé obrazovce | V „Stav a nastavení“ otevřít panel | [🖥️ Dva monitory](#️-dva-monitory-menu-a-panel) |
 | Dát to na internet | Nasadit na Vercel | [🚀 Nasazení](#-nasazení) |
 
 Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si v prohlížeči pamatuje jen hlasitost zvuku a vypínač animací – ne stanici.
@@ -158,7 +168,7 @@ Prohlížeč nikdy nevolá web Správy železnic přímo. Stahuje a parsuje ho s
 
 ```
 ┌──────────────────┐   1× za vteřinu     ┌───────────────────┐   max 1× za 950 ms   ┌──────────────────────────┐
-│  prohlížeč       │ ──────────────────► │  server / Worker  │ ───────────────────► │  provoz.spravazeleznic.cz │
+│  prohlížeč       │ ──────────────────► │  server (Vercel)  │ ───────────────────► │  provoz.spravazeleznic.cz │
 │  public/app.js   │ ◄────────────────── │  /api/board       │ ◄─────────────────── │  tabule stanice (HTML)   │
 └──────────────────┘   hotový JSON        └───────────────────┘      HTML stránky    └──────────────────────────┘
         │                                          │
@@ -171,7 +181,7 @@ Tři vrstvy:
 
 1. **`public/` – frontend.** Statické HTML, CSS a JS bez frameworku. `app.js` se ptá na `/api/board`, vykresluje řádky, řeší blikání, fullscreen, wake lock a service worker.
 2. **`board-parser.js` – parser.** Z HTML tabule SŽ vytáhne název stanice a řádky spojů. Je to samostatný modul, takže ho používá server i testy a testy ověřují přesně ten kód, který běží v provozu.
-3. **`server.mjs` – API.** Stahuje stránku stanice, cachují ji (max jeden dotaz na stanici a režim za ~vteřinu) a vracejí JSON. Když stahování selže, vrátí poslední známý stav označený `stale: true`.
+3. **`server.mjs` – API.** Stahuje stránku stanice, cachuje ji (max jeden dotaz na stanici a režim za ~vteřinu) a vrací JSON. Když stahování selže, vrátí poslední známý stav označený `stale: true`.
 
 Doba odezvy: server drží odpověď 950 ms, takže i když se tabule ptá každou vteřinu, SŽ dostane maximálně zhruba jeden dotaz za vteřinu na stanici a režim — i když je otevřených tabulí víc.
 
@@ -198,6 +208,8 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese.
 
 Menu se při startu neotevírá, pokud jde o kiosk s přednastavenou stanicí (`?key=…&kiosk=1`).
+
+V režimu dvou monitorů menu zůstává na obrazovce počítače a tabuli zobrazuje panel – `Esc` proto menu nezavírá (jinak by nešlo vybrat jinou stanici). Zpět k jedné obrazovce vede tlačítko **Zpět na jednu obrazovku** v „Stav a nastavení“.
 
 ---
 
@@ -572,7 +584,7 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 │   └── check-audio.mjs     hlídá klíče stanic a odkazy v audio.json
 ├── package.json            skripty start/check/test/monitor
 ├── package-lock.json       uzamčené verze (projekt nemá runtime závislosti)
-├── .gitignore              ignoruje node_modules a lokální soubory
+├── .gitignore              ignoruje node_modules a náhledy z vývoje
 ├── public/                 samotná tabule (jediná veřejná část)
 │   ├── index.html          kostra tabule + hlavní menu
 │   ├── app.js              logika: polling, vykreslení, blikání, klávesy, nastavení
@@ -589,10 +601,9 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 │       ├── praha-dep.html  Praha hl.n., odjezdy
 │       ├── praha-arr.html  Praha hl.n., příjezdy
 │       └── prestice-dep.html Přeštice, odjezdy
-├── docs/                   snímky obrazovky pro tuto dokumentaci
-│   ├── tabule.png          náhled odjezdové tabule
-│   └── menu.png            náhled hlavního menu
-└── artifacts/              náhledy obrazovek a ikon z vývoje (do aplikace nevstupují)
+└── docs/                   snímky obrazovky pro tuto dokumentaci
+    ├── tabule.png          náhled odjezdové tabule
+    └── menu.png            náhled hlavního menu
 ```
 
 Do prohlížeče se dostane jen obsah `public/`; zbytek jsou serverové soubory, testy a dokumentace.
@@ -708,7 +719,7 @@ Data jsou z veřejné tabule SŽ, která se sama obnovuje později než ta na n�
 Nic. Vercel v tomto rozsahu stačí zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
 
 **Ukládá aplikace moje data?**
-Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje jen hlasitost zvuku a vypínač animací posunu; stanici ani režim ne.
+Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje hlasitost zvuku, vypínač animací posunu a v rámci jedné relace to, že okno slouží jako menu; stanici ani režim ne. Panel si drží jen to, co právě zobrazuje, dokud je otevřený.
 
 **Proč tabule po chvíli ztmavne nebo se vypne?**
 To dělá operační systém nebo spořič, ne aplikace. V kiosk režimu na HTTPS se obrazovka drží probuzená, ale i to může prohlížeč odmítnout.
@@ -774,7 +785,8 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 - Kiosk režim (probuzení obrazovky, skrytí kurzoru, tep) funguje podle možností prohlížeče – wake lock některé prohlížeče nepovolí, hlavně mimo HTTPS.
 - Tep kiosku je v paměti instance, takže není trvalý a u víc instancí ukazuje jen tu, která odpověděla.
 - Offline zobrazení používá poslední načtená data ze service workeru a je tak označené i v patičce.
-- Cache v paměti instance (Worker i server) se po restartu vyprázdní; první dotaz po restartu tedy jde vždy na SŽ.
+- Cache v paměti instance serveru se po restartu vyprázdní; první dotaz po restartu tedy jde vždy na SŽ.
+- Menu a panel se najdou jen ve stejném prohlížeči a profilu; okno panelu může prohlížeč zablokovat jako vyskakovací. Černá na panelu není fyzicky zhasnutý displej – to umí jen operační systém.
 - Aplikace je jednostránková a bez přihlašování – kdokoli s adresou vidí stejnou tabuli.
 - Živé vysílání je závislé na YouTube: když stream skončí nebo zakáže vkládání, tabule mlčí a důvod ukáže jen v menu (u kiosku i v `/api/health`).
 - Kiosk se po 10 minutách bez čerstvých dat sám reloadne; při výpadku sítě tím jen zkouší připojení znovu.
@@ -787,6 +799,14 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 Data pocházejí z veřejných tabulí **Správy železnic** – [provoz.spravazeleznic.cz/tabule](https://provoz.spravazeleznic.cz/tabule/), a odkaz na zdroj je proto v hlavním menu, hned vedle přehledu kláves. Projekt je neoficiální, není spojený se Správou železnic ani Českými drahami a data mohou být nepřesná nebo zpožděná; rozhodující je vždy tabule na nádraží.
 
 Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a health kontrola jednou za 30 vteřin. Zdroj dat nemá být zatěžován víc, než je nutné.
+
+---
+
+## 🚦 Vydání
+
+Vydání jsou na [GitHub Releases](https://github.com/matyaskiss1258/tabule/releases) a každé má vlastní tag (`v1.0.0`, `v1.1.0`, …). Tag označuje commit, který je zrovna na `main`, takže vydání vždy odpovídá tomu, co běží na https://tabule-two.vercel.app/.
+
+Číslo `?v=` v `index.html` je něco jiného než číslo vydání: `?v=` je verze frontendu kvůli cache prohlížeče a zvedá se při každé změně souborů, zatímco vydání shrnuje, co se od minule změnilo pro lidi.
 
 ---
 
