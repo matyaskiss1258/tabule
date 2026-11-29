@@ -29,6 +29,11 @@ button{font-family:inherit}
 .kiosk.is-switching{opacity:0;transition:opacity .3s ease}
 @keyframes kReveal{from{opacity:0}to{opacity:1}}
 
+/* instagram logo se na hover zbarví */
+.author-ig .ig-color{display:none}
+.author-ig:hover .ig-mono{display:none}
+.author-ig:hover .ig-color{display:block}
+
 /* ---------- hlavička ---------- */
 .k-head{
   display:flex;align-items:center;gap:clamp(12px,1.4vw,26px);
@@ -214,8 +219,8 @@ body.is-menu .k-vol,body.is-kiosk .k-vol,body.is-blank .k-vol{display:none}
    Příjezdová tabule – zelená staniční tabule podle předlohy
    ============================================================ */
 body.is-arrival{
-  --bg:#12683a;--row-light:#1b7c43;--row-dark:#16703a;
-  --dim:#cfe6d7;--yellow:#ffd21e;
+  --bg:#1a7a46;--row-light:#248a52;--row-dark:#1d7f48;
+  --dim:#d6ecdd;--yellow:#ffd21e;
   background:#12683a;color:#fff;
 }
 body.is-arrival .kiosk{background:var(--bg)}
@@ -450,6 +455,11 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
 }
 .picker-author .author-ig svg{width:16px;height:16px;display:block}
+.picker-current{display:flex;flex-direction:column;gap:6px;padding:14px 0 10px}
+.picker-current-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.picker-current b{font-size:20px}
+.picker-current-mode{color:#9fe7b7;font-size:13px}
+.picker-actions{display:flex;gap:8px;padding:8px 0 12px}
 .picker-author .author-ig:hover,
 .picker-author .author-ig:focus-visible{
   background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;transform:translateY(-1px);outline:none;

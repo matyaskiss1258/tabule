@@ -144,7 +144,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=25`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=26`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -199,7 +199,8 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | Klávesa | Akce |
 | --- | --- |
 | `S` | výběr stanice (nejdřív odjezdy/příjezdy, pak název stanice) |
-| `↑` `↓` | v prvním kroku výběr odjezdů/příjezdů, ve druhém pohyb v nabídce stanic; `Enter` potvrdí |
+| `←` `→` | v prvním kroku výběr odjezdů/příjezdů; `Enter` potvrdí |
+| `↑` `↓` | ve druhém kroku pohyb v nabídce stanic; `Enter` potvrdí |
 | `Esc` | zavře výběr bez změny (z kteréhokoli kroku) |
 | `F` | celá obrazovka zapnout/vypnout |
 | `V` | hlasitost vysílání (jen u stanice, která hraje) |
@@ -220,7 +221,7 @@ Dole v hlavním menu je drobný odkaz **Stav a nastavení**. Nic nepřekáží, 
 
 | Údaj | Význam |
 | --- | --- |
-| **Verze** | verze buildu, čte se přímo z odkazu na `app.js?v=…`, takže se nemůže rozejít s nasazením |
+| **Verze** | číslo vydání (release), které sedí s tagem na GitHubu; build `?v=…` je zvlášť kvůli cache |
 | **Poslední data** | čas, kdy naposledy přišla čerstvá data ze SŽ, a jak jsou stará („právě teď“, „před 45 s“, „před 3 min“); dokud nic nedorazí, „zatím žádná“ |
 | **Online / Offline** | zelená tečka = online, oranžová = offline; když data vrátí service worker z paměti, ukáže se „Offline · data z paměti“ |
 
@@ -293,7 +294,8 @@ Co to dělá:
 
 - **Menu zůstává na monitoru PC** a tabule se v něm nikdy nezobrazuje. Okno, ze kterého panel otevřete, se tím přepne do režimu menu – a zůstane jím i po obnovení stránky.
 - **Panel zobrazuje vybranou stanici**, i když je menu otevřené. Černý je jen dokud žádnou stanici nevyberete.
-- **Výběr stanice v menu** panel přepne bez obnovování stránky a nová tabule se v něm **plynule rozsvítí**; pod nadpisem menu je vidět, co právě na panelu běží.
+- **Výběr stanice v menu** panel přepne bez obnovování stránky; tabule nejdřív **ztmavne a pak se rozsvítí**. Po výběru menu ukáže, co právě na panelu běží, a tlačítkem **Změnit tabuli** se vrátíte k volbě režimu.
+- **Vysílání na panel lze zastavit** tlačítkem **Zastavit vysílání na panel** (panel zčerná a ztichne). Když se druhá obrazovka sekne, pomůže **Obnovit připojení**.
 - **Zvuk hraje jen v panelu.** Menu na PC zůstává tiché, aby se zvuk nezdvojoval; v menu je u hlasitosti napsané, že zvuk patří panelu. Menu zvuk nikdy nespustí dřív, než se panel ozve – pozná ho podle značky v úložišti a teprve pak přepne režim.
 - **Hlasitost platí hned v obou oknech.** Jezdce v menu i na tabuli ukazují stejnou hodnotu, takže změna v menu je v panelu slyšet okamžitě a změna na panelu se propíše zpět do menu.
 - **Stav panelu** je v menu vidět jako štítek (`běží` / `zavřený`) a štítek obrazovky (`jedna obrazovka` / `menu + panel`).
@@ -440,12 +442,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v25` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v25` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v26` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v26` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=25`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=26`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -773,7 +775,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v25` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v26` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
@@ -813,6 +815,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 ---
 
 ## 🚦 Vydání
+
+- **v1.2.0** – aktuální vydání: přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
 
 Vydání jsou na [GitHub Releases](https://github.com/matyaskiss1258/tabule/releases) a každé má vlastní tag (`v1.0.0`, `v1.1.0`, …). Tag označuje commit, který je zrovna na `main`, takže vydání vždy odpovídá tomu, co běží na https://tabule-two.vercel.app/.
 

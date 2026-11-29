@@ -24,6 +24,8 @@
     const m = src ? /[?&]v=([^&]+)/.exec(src) : null;
     return m ? m[1] : '';
   })();
+  /* číslo vydání na GitHubu – musí sedět s tagem release */
+  const APP_RELEASE = '1.2.0';
 
   /* živé vysílání ke stanici – jen zvuk streamu z YouTube.
      Odkazy nejsou v kódu, ale v `public/audio.json`: klíč je klíč stanice, hodnota
@@ -904,6 +906,19 @@
     renderPanelSetup();
   }
 
+  /* obnovení spojení s panelem, když se druhá obrazovka sekne nebo nereaguje */
+  function reconnectPanel() {
+    if (!panelIsOpen()) return;
+    sendToPanel({ type: 'menu-hello' });
+    setTimeout(() => {
+      if (state.key) sendToPanel({ type: 'show', key: state.key, mode: state.mode });
+      else sendToPanel({ type: 'blank' });
+      sendToPanel({ type: 'volume', volume: state.volume });
+    }, 300);
+    panelNote = 'Připojení panelu obnoveno.';
+    renderPanelSetup();
+  }
+
   /* návrat k jedné obrazovce: panel zavřít, zapomenout režim menu a načíst tabuli */
   function resetToSingle() {
     closePanelWindow();
@@ -928,6 +943,7 @@
     const openBtn = $('panelOpen');
     const closeBtn = $('panelClose');
     const blankBtn = $('panelBlank');
+    const reconnectBtn = $('panelReconnect');
     const resetBtn = $('panelReset');
     if (!status) return;
     const open = state.panelConnected || panelIsOpen();
@@ -941,6 +957,7 @@
     if (openBtn) openBtn.hidden = open;
     if (closeBtn) closeBtn.hidden = !open;
     if (blankBtn) blankBtn.hidden = !open;
+    if (reconnectBtn) reconnectBtn.hidden = !open;
     if (resetBtn) resetBtn.hidden = !isMenuMode();
     if (msg) {
       msg.textContent = open
@@ -1038,10 +1055,16 @@
   function renderKeyHints(step) {
     const box = $('pickerKeys');
     if (!box) return;
+    const main = step === 'mode'
+      ? '<kbd>←</kbd><kbd>→</kbd> výběr režimu'
+      : step === 'station'
+        ? '<kbd>↑</kbd><kbd>↓</kbd> výběr stanice'
+        : 'aktuální tabule';
     box.innerHTML =
-      '<span><kbd>↑</kbd><kbd>↓</kbd> ' + (step === 'mode' ? 'výběr režimu' : 'výběr stanice') + '</span>' +
+      '<span>' + main + '</span>' +
       '<span><kbd>Enter</kbd> potvrdit</span>' +
-      '<span><kbd>Esc</kbd> zavřít</span>';
+      '<span><kbd>Esc</kbd> zavřít</span>' +
+      '<span><kbd>S</kbd> menu · <kbd>F</kbd> celá obrazovka</span>';
   }
 
   function modeButtons() {
@@ -1065,6 +1088,7 @@
   function showModeStep() {
     $('modeStep').hidden = false;
     $('stationStep').hidden = true;
+    if ($('currentStep')) $('currentStep').hidden = true;
     $('modeStep').classList.remove('step-in');
     void $('modeStep').offsetWidth;
     $('modeStep').classList.add('step-in');
@@ -1083,6 +1107,7 @@
   function showStationStep() {
     $('modeStep').hidden = true;
     $('stationStep').hidden = false;
+    if ($('currentStep')) $('currentStep').hidden = true;
     $('stationStep').classList.remove('step-in');
     void $('stationStep').offsetWidth;
     $('stationStep').classList.add('step-in');
@@ -1097,6 +1122,19 @@
     setTimeout(() => input.focus(), 70);
   }
 
+  function showCurrentStep() {
+    if (!$('currentStep')) return;
+    $('modeStep').hidden = true;
+    $('stationStep').hidden = true;
+    $('currentStep').hidden = false;
+    const found = state.stations.filter((s) => s.key === state.key)[0];
+    if ($('currentBoardName')) $('currentBoardName').textContent = (found && found.name) || state.name || state.key;
+    if ($('currentBoardMode')) $('currentBoardMode').textContent = state.mode === 'arr' ? 'příjezdy' : 'odjezdy';
+    $('pickerTitle').textContent = 'Aktuálně na panelu';
+    $('pickerSubtitle').textContent = 'Změnu režimu nebo stanice provedete tlačítkem níž.';
+    renderKeyHints('current');
+  }
+
   function openPicker() {
     /* panel žádné menu nemá – ovládá se z okna na monitoru PC */
     if (state.panel) return;
@@ -1106,7 +1144,7 @@
     const body = box.querySelector('.picker-body');
     if (body) body.scrollTop = 0;
     $('stationSearch').value = '';
-    showModeStep();
+    if (isMenuMode() && state.key) showCurrentStep(); else showModeStep();
     updateMenuHint();
     renderAppStatus();
   }
@@ -1224,6 +1262,7 @@
       sendToPanel({ type: 'show', key: state.key, mode: state.mode });
       renderSuggestions();
       updateMenuHint();
+      showCurrentStep();
       return;
     }
     showBoard(key, state.mode, name);
@@ -1293,7 +1332,7 @@
       data = hhmmss(new Date(state.lastOkAt)) + ' · ' + (sec < 3 ? 'právě teď' : 'před ' + ageText(sec));
     }
     el.innerHTML =
-      '<span class="st-item"><b>Verze</b> ' + (APP_VERSION ? 'v' + esc(APP_VERSION) : '—') + '</span>' +
+      '<span class="st-item"><b>Verze</b> v' + esc(APP_RELEASE) + '</span>' +
       '<span class="st-item"><b>Poslední data</b> ' + esc(data) + '</span>' +
       '<span class="st-item' + (online ? '' : ' st-off') + '"><i class="st-dot"></i>' +
       (online ? 'Online' : (state.dataFromCache ? 'Offline · data z paměti' : 'Offline')) + '</span>';
@@ -1639,7 +1678,9 @@
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
     $('panelBlank').addEventListener('click', stopPanelBroadcast);
+    if ($('panelReconnect')) $('panelReconnect').addEventListener('click', reconnectPanel);
     $('panelReset').addEventListener('click', resetToSingle);
+    if ($('currentChange')) $('currentChange').addEventListener('click', showModeStep);
 
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
@@ -1663,9 +1704,9 @@
       }
       /* první krok menu: šipky nahoru/dolů vybírají režim, Enter potvrdí */
       if ($('stationPicker').classList.contains('open') && !$('modeStep').hidden) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault();
-          selectMode(e.key === 'ArrowDown' ? 1 : -1);
+          selectMode((e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1);
           return;
         }
         if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('.mode-btn'))) {
@@ -1811,6 +1852,11 @@
       registerServiceWorker();
       openPicker();
       renderPanelSetup();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !isMenuMode()) return;
+        sendToPanel({ type: 'menu-hello' });
+        setTimeout(answerPanel, 250);
+      });
       return;
     }
 

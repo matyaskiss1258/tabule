@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
 
@@ -145,6 +145,17 @@
         </div>
       </div>
 
+      <div id="currentStep" hidden>
+        <div class="picker-current">
+          <span class="picker-current-label">Na panelu běží</span>
+          <b id="currentBoardName">—</b>
+          <span class="picker-current-mode" id="currentBoardMode">odjezdy</span>
+        </div>
+        <div class="picker-actions">
+          <button type="button" class="btn primary" id="currentChange">Změnit tabuli</button>
+        </div>
+      </div>
+
       <details class="picker-more" id="pickerMore">
         <summary>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 8.88 4.6 1.6 1.6 0 0 0 9.85 3.13V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.09c0 .64.38 1.22.97 1.47.2.09.42.14.63.14H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51.97z"/></svg>
@@ -171,11 +182,12 @@
                 <span class="set-label">Panel na druhé obrazovce</span>
                 <span class="set-chip" id="panelState">zavřený</span>
               </div>
-              <p class="set-hint">Panel je samostatné okno s tabulí. Menu v něm mění stanici i režim a hlasitost platí hned. Když menu zavřete, panel zčerná; po otevření se zase spojí.</p>
+              <p class="set-hint">Panel je samostatné okno s tabulí. Menu v něm mění stanici i režim, hlasitost platí hned.</p>
               <div class="set-actions">
                 <button type="button" class="btn primary" id="panelOpen">Otevřít panel</button>
                 <button type="button" class="btn" id="panelClose" hidden>Zavřít panel</button>
                 <button type="button" class="btn" id="panelBlank" hidden>Zastavit vysílání na panel</button>
+                <button type="button" class="btn ghost" id="panelReconnect" hidden>Obnovit připojení</button>
                 <button type="button" class="btn ghost" id="panelReset" hidden>Zpět na jednu obrazovku</button>
               </div>
               <span class="set-state" id="panelMsg" aria-live="polite"></span>
@@ -193,7 +205,7 @@
                 <output id="volValue" for="optVolume">100 %</output>
               </div>
               <input type="range" id="optVolume" min="0" max="100" step="1" value="100">
-              <span class="set-hint">Mění se hned, i když tabule běží – v panelu i tady. Na tabuli stačí stisknout <kbd>V</kbd> nebo měnit <kbd>+</kbd>/<kbd>−</kbd>; nula znamená ticho.</span>
+              <span class="set-hint">Na tabuli <kbd>V</kbd>, <kbd>+</kbd>/<kbd>−</kbd>. Nula = ticho.</span>
               <span class="set-state" id="audioState" aria-live="polite"></span>
             </div>
           </section>
@@ -201,17 +213,13 @@
           <section class="set-card">
             <div class="set-card-head"><b>Stav</b></div>
             <div class="picker-status" id="appStatus" aria-live="polite"></div>
+            <div class="picker-source">Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a></div>
           </section>
         </div>
       </details>
 
-      <div class="picker-keys" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
-
       <div class="picker-meta">
-        <div class="picker-meta-note"><kbd>S</kbd> menu · <kbd>F</kbd> celá obrazovka</div>
-        <div class="picker-source">
-          Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a>
-        </div>
+        <div class="picker-meta-note" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
       </div>
     </div>
 
@@ -221,10 +229,24 @@
       <span class="author-links">
         <a class="author-ig" href="https://www.instagram.com/secrett.matyas" target="_blank" rel="noopener noreferrer"
            aria-label="Instagram @secrett.matyas" title="Instagram @secrett.matyas">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <svg class="ig-mono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="currentColor" stroke-width="2"/>
             <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2"/>
             <circle cx="17.15" cy="6.85" r="1.25" fill="currentColor"/>
+          </svg>
+          <svg class="ig-color" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="igGrad" x1="0" y1="24" x2="24" y2="0">
+                <stop offset="0%" stop-color="#feda75"/>
+                <stop offset="30%" stop-color="#fa7e1e"/>
+                <stop offset="60%" stop-color="#d62976"/>
+                <stop offset="80%" stop-color="#962fbf"/>
+                <stop offset="100%" stop-color="#4f5bd5"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="url(#igGrad)" stroke-width="2"/>
+            <circle cx="12" cy="12" r="4.1" fill="none" stroke="url(#igGrad)" stroke-width="2"/>
+            <circle cx="17.15" cy="6.85" r="1.25" fill="url(#igGrad)"/>
           </svg>
         </a>
         <a class="author-ig author-gh" href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener noreferrer"
@@ -238,6 +260,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
