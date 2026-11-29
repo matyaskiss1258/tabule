@@ -135,7 +135,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=19`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=20`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -283,6 +283,7 @@ Co to dělá:
 - **Výběr stanice v menu** panel přepne bez obnovování stránky; pod nadpisem menu je vidět, co právě na panelu běží.
 - **Zvuk hraje jen v panelu.** Menu na PC zůstává tiché, aby se zvuk nezdvojoval; v menu je u hlasitosti napsané, že zvuk patří panelu.
 - **Když panel chybí** (zavřel se, prohlížeč blokoval okno), menu to napíše a dá tlačítko **Otevřít panel**; u otevřeného panelu je naopak **Zavřít panel**.
+- **Zavření menu panel zhasne:** do tří vteřin zčerná a ztichne, ale stanici si pamatuje. Když menu znovu otevřete, samo se s běžícím panelem spáruje (i když jste ho mezitím obnovili) a panel na té samé stanici zase naskočí.
 - **Zpět na jednu obrazovku** je tlačítko v „Stav a nastavení“: zavře panel, zapomene režim menu a vrátí tabuli do tohoto okna.
 
 Omezení, která je dobré vědět:
@@ -423,12 +424,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v19` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v19` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v20` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v20` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=19`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=20`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -750,7 +751,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v19` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v20` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
