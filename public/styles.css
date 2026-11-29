@@ -320,6 +320,8 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-set .set-hint{font-size:11px;color:#7f97ab;line-height:1.35}
 .picker-set .set-state{font-size:11px;color:#93a9bd;line-height:1.35}
 .picker-set .set-state.err{color:#ffb35c}
+.picker-set .set-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.picker-set .set-actions .btn{padding:7px 12px;font-size:12px}
 
 /* stav aplikace v hlavním menu – verze, poslední data, online/offline */
 .picker-status{
@@ -426,3 +428,9 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 /* ---------- kiosk: kurzor po chvíli nečinnosti zmizí ---------- */
 body.cursor-hidden,
 body.cursor-hidden *{cursor:none !important}
+
+/* ---------- panel na druhé obrazovce: jen tabule, menu zůstává na PC ---------- */
+body.is-panel .picker{display:none !important}
+/* když je otevřené menu, panel zčerná (displej fyzicky zhasnout web neumí) */
+body.is-blank{background:#000}
+body.is-blank .kiosk{display:none}

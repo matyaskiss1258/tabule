@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 
@@ -156,6 +156,18 @@
             <span class="set-hint">Zvuk se spouští sám u stanice s vysíláním. Hlasitost jde nastavit i tady pro příště, tabule si ji pamatuje; nula znamená ticho.</span>
             <span class="set-state" id="audioState" aria-live="polite"></span>
           </div>
+          <div class="picker-set" id="panelSetup">
+            <div class="set-head">
+              <label for="panelOpen">Panel na druhé obrazovce</label>
+              <output id="panelState">není otevřený</output>
+            </div>
+            <span class="set-hint">Menu zůstane tady, tabule poběží v samostatném okně na druhé obrazovce. Když je otevřené menu, panel zčerná.</span>
+            <div class="set-actions">
+              <button type="button" class="btn" id="panelOpen">Otevřít panel</button>
+              <button type="button" class="btn ghost" id="panelClose" hidden>Zavřít panel</button>
+            </div>
+            <span class="set-state" id="panelMsg" aria-live="polite"></span>
+          </div>
           <div class="picker-status" id="appStatus" aria-live="polite"></div>
         </div>
       </details>
@@ -163,6 +175,6 @@
   </div>
 </div>
 
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

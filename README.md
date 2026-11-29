@@ -32,6 +32,7 @@ Hlavní menu: výběr odjezdové nebo příjezdové tabule, hledání stanice, p
 - ⚙️ [Nastavení a stav](#️-nastavení-a-stav)
 - 🔗 [Adresa tabule (parametry v URL)](#-adresa-tabule-parametry-v-url)
 - 📺 [Kiosk režim](#-kiosk-režim)
+- 🖥️ [Dva monitory: menu a panel](#️-dva-monitory-menu-a-panel)
 - 🔊 [Živé audio stanice](#-živé-audio-stanice)
 - 📋 [Co tabule ukazuje](#-co-tabule-ukazuje)
 - 🩺 [Chování při výpadku a prázdné tabuli](#-chování-při-výpadku-a-prázdné-tabuli)
@@ -134,7 +135,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=17`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=18`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -227,6 +228,7 @@ Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše, do
 | `key` | klíč stanice (jen číslice) | `?key=3444` (Praha hl.n.) |
 | `mode` | `dep` odjezdy, `arr` příjezdy | `?key=3444&mode=arr` |
 | `kiosk` | `1` = kiosk režim (nezobrazovat výběr při startu, hlásit se serveru) | `?key=3444&mode=dep&kiosk=1` |
+| `panel` | `1` = tohle okno je panel na druhé obrazovce (bez menu, černá, když není co zobrazit) | `?panel=1&key=3444&mode=dep` |
 
 Příklady:
 
@@ -261,6 +263,33 @@ Automatické spuštění prohlížeče po zapnutí zařízení je věc operačn�
 Probuzení obrazovky i service worker vyžadují **HTTPS** (nebo `localhost`); na obyčejném `http://` je prohlížeč nepovolí a tabule poběží bez nich.
 
 Hotové spouštěcí soubory jsou ve složce [`kiosk/`](kiosk/): `start-windows.bat` pro Windows a `tabule-kiosk.service` pro Linux/Raspberry Pi. Oba už obsahují `--autoplay-policy=no-user-gesture-required`, takže zvuk hraje hned po startu.
+
+---
+
+## 🖥️ Dva monitory: menu a panel
+
+Když má počítač rozšířenou obrazovku, jde tabuli rozdělit na dvě okna: **menu na monitoru PC** a **panel (samotnou tabuli) na druhé obrazovce**. Na jednom monitoru se nic nemění – všechno funguje jako dřív.
+
+Jak to zapnout:
+
+1. Otevřete tabuli na počítači a stiskněte `S` (menu).
+2. V „Stav a nastavení“ klikněte na **Otevřít panel**.
+3. Nové okno přetáhněte na druhou obrazovku a stiskněte `F11` (celá obrazovka). Menu nechte na monitoru PC.
+
+Co to dělá:
+
+- **Otevřené menu = panel zčerná.** Na zdi neběží tabule, kterou nikdo nevybral, a nehraje ani zvuk.
+- **Výběr stanice v menu = panel naskočí** na stejnou stanici a režim, bez obnovování stránky. Menu se přitom zavře (okno zůstává na PC, tabule je vidět i na něm).
+- **Otevření menu (`S`) panel zčerní a ztichne**; zavření menu (`Esc` nebo „Zavřít“) panel vrátí k naposledy vybrané stanici a zvuk zase naskočí.
+- **Zvuk hraje jen v panelu.** Menu na PC zůstává tiché, aby se zvuk nezdvojoval; v menu je u hlasitosti napsané, že zvuk patří panelu.
+- **Když panel chybí** (zavřel se, prohlížeč blokoval okno), menu to napíše a dá tlačítko **Otevřít panel**; u otevřeného panelu je naopak **Zavřít panel**.
+
+Omezení, která je dobré vědět:
+
+- Obě okna spolu mluví jen ve **stejném prohlížeči a stejném profilu**. Dva profily (nebo Chrome a Edge) o sobě nevědí.
+- Prohlížeč může první okno panelu zablokovat – povolte vyskakovací okna pro adresu tabule.
+- **Černá není zhasnutá obrazovka.** Displej fyzicky vypnout umí jen operační systém, web ne.
+- Panel pozná jen to, že je otevřený; na kterém monitoru je, se dozví až startovací skript (připravujeme ve druhém kroku).
 
 ### Zvuk na kiosku bez kliknutí
 
@@ -393,12 +422,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v17` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v17` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v18` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v18` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=17`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=18`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -720,7 +749,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v17` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v18` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
