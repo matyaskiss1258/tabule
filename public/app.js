@@ -242,21 +242,17 @@
   }
 
   function renderAudio() {
-    const btn = $('audioBtn');
     const cfg = audioFor(state.key);
-    if (btn) {
-      btn.hidden = !cfg;
-      if (cfg) {
-        btn.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
-        btn.title = state.audio ? 'Vypnout zvuk vysílání' : 'Zapnout zvuk živého vysílání';
-        $('audioLabel').textContent = state.audio ? 'Zvuk běží' : 'Živé vysílání';
-      }
-    }
-    /* ovládání hlasitosti je jen v „Stav a nastavení“, tabule zůstává čistá */
+    /* ovládání zvuku je jen v „Stav a nastavení“, tabule zůstává čistá */
     const box = $('audioSetup');
     if (!box) return;
     box.hidden = !cfg;
     if (!cfg) return;
+    const toggle = $('audioToggle');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', state.audio ? 'true' : 'false');
+      toggle.textContent = state.audio ? (state.audioError ? 'Zkusit znovu' : 'Vypnout zvuk') : 'Zapnout zvuk';
+    }
     const slider = $('optVolume');
     if (slider && slider.value !== String(state.volume)) slider.value = String(state.volume);
     $('volValue').textContent = state.volume + ' %';
@@ -884,8 +880,8 @@
     $('pickerSkip').addEventListener('click', closePicker);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
-    /* živé vysílání stanice: klik (gesto) pustí zvuk, další klik ho vypne */
-    $('audioBtn').addEventListener('click', toggleAudio);
+    /* zvuk stanice se ovládá jen v menu: klik (gesto) ho pustí, další klik vypne */
+    $('audioToggle').addEventListener('click', toggleAudio);
     /* hlasitost jde jen z „Stav a nastavení“ a hned se ukládá */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
 

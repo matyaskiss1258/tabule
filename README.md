@@ -85,7 +85,7 @@ Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha
 * **Kolik se vejde, tolik se ukáže:** Na obrazovku se vejde 10 spojů, u velkých stanic až 14 – žádné stránkování, žádné převracení na další stranu.
 * **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
 * **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring.
-* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Tlačítko se ukáže jen u stanic, které stream mají. Viz [Živé audio stanice](#-živé-audio-stanice).
+* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Ovládání je jen v menu, tabule zůstává bez tlačítek. Viz [Živé audio stanice](#-živé-audio-stanice).
 * **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
 
 ---
@@ -134,7 +134,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=11`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=12`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -274,8 +274,8 @@ const STATION_AUDIO = {
 ```
 
 - Funguje odkaz `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/live/…` i samotné ID videa.
-- V patičce se pak u stanice objeví tlačítko **Živé vysílání** – kliknutím zvuk zapnete, dalším vypnete. U stanic bez odkazu tlačítko není vidět.
-- **Hlasitost** se nastavuje v menu v části „Stav a nastavení“ (jen tam, tabule zůstává čistá) a tabule si ji pamatuje v prohlížeči, takže kiosk po restartu hraje stejně.
+- Veškeré ovládání zvuku je jen v menu v části „Stav a nastavení“ – tabule sama zůstává bez tlačítek. Tlačítkem **Zapnout zvuk** stream spustíte, dalším klikem vypnete; u stanic bez odkazu se tento blok vůbec neukáže.
+- **Hlasitost** se nastavuje hned pod tlačítkem a tabule si ji pamatuje v prohlížeči, takže kiosk po restartu hraje stejně.
 - Když stream nejde přehrát, ukáže menu u hlasitosti hlášku s důvodem (blokované přehrávání, zakázané vkládání, nedostupný stream) – ticho na kiosku tak nevypadá jako chyba tabule.
 - Prohlížeče nepustí zvuk bez kliknutí, proto se stream nespustí sám při načtení tabule.
 - Stream musí být veřejný a mít povolené vkládání (embed); neveřejný nebo zakázaný stream se nepřehraje.
@@ -346,12 +346,12 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v11` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v11` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v12` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v12` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=11`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=12`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
@@ -663,7 +663,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v11` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v12` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
