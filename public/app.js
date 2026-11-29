@@ -1024,6 +1024,34 @@
       : 'Načítám seznam stanic…';
   }
 
+  /* klávesová nápověda se přesunula přímo pod kroky, kde se zrovna ovládá */
+  function renderKeyHints(step) {
+    const box = $('pickerKeys');
+    if (!box) return;
+    box.innerHTML =
+      '<span><kbd>↑</kbd><kbd>↓</kbd> ' + (step === 'mode' ? 'výběr režimu' : 'výběr stanice') + '</span>' +
+      '<span><kbd>Enter</kbd> potvrdit</span>' +
+      '<span><kbd>Esc</kbd> zavřít</span>';
+  }
+
+  function modeButtons() {
+    return Array.prototype.slice.call($('modeStep').querySelectorAll('.mode-btn'));
+  }
+
+  function selectedModeButton() {
+    return $('modeStep').querySelector('.mode-btn.is-selected') || modeButtons()[0] || null;
+  }
+
+  /* šipky nahoru/dolů přepínají výběr režimu – proužek se posouvá u obou karet */
+  function selectMode(dir) {
+    const btns = modeButtons();
+    if (!btns.length) return;
+    const at = Math.max(0, btns.indexOf(selectedModeButton()));
+    const next = (at + dir + btns.length) % btns.length;
+    btns.forEach((btn, i) => btn.classList.toggle('is-selected', i === next));
+    btns[next].focus();
+  }
+
   function showModeStep() {
     $('modeStep').hidden = false;
     $('stationStep').hidden = true;
@@ -1034,8 +1062,9 @@
     $('pickerSubtitle').textContent = 'Vyberte odjezdovou nebo příjezdovou tabuli.';
     /* při návratu z výběru stanice je vidět, který režim je zvolený */
     Array.prototype.forEach.call($('modeStep').querySelectorAll('.mode-btn'), (btn) => {
-      btn.classList.toggle('is-current', btn.dataset.mode === state.mode);
+      btn.classList.toggle('is-selected', btn.dataset.mode === state.mode);
     });
+    renderKeyHints('mode');
     const current = $('modeStep').querySelector('.mode-btn[data-mode="' + state.mode + '"]');
     const first = current || $('modeStep').querySelector('.mode-btn');
     if (first) setTimeout(() => first.focus(), 70);
@@ -1050,6 +1079,7 @@
     $('pickerTitle').textContent = state.mode === 'arr' ? 'Příjezdová tabule' : 'Odjezdová tabule';
     $('pickerSubtitle').textContent = 'Napište začátek názvu – našeptávač nabídne stanice ze seznamu Správy železnic.';
     $('pickerStepLabel').textContent = state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy';
+    renderKeyHints('station');
     const input = $('stationSearch');
     state.active = 0;
     state.results = searchStations(input.value);
@@ -1595,24 +1625,25 @@
       showStationStep();
     });
 
-    /* v prvním kroku se mezi dvěma volbami přepíná i šipkami, ne jen Tabem */
-    $('modeStep').addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (!step) return;
-      e.preventDefault();
-      const btns = Array.prototype.slice.call($('modeStep').querySelectorAll('.mode-btn'));
-      if (!btns.length) return;
-      const at = btns.indexOf(document.activeElement);
-      btns[(at + step + btns.length) % btns.length].focus();
-    });
-
     document.addEventListener('keydown', (e) => {
       /* Esc zavře hlavní menu v obou krocích, i když je fokus na tlačítku */
       if (e.key === 'Escape' && $('stationPicker').classList.contains('open')) {
         e.preventDefault();
         closePicker();
         return;
+      }
+      /* první krok menu: šipky nahoru/dolů vybírají režim, Enter potvrdí */
+      if ($('stationPicker').classList.contains('open') && !$('modeStep').hidden) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          selectMode(e.key === 'ArrowDown' ? 1 : -1);
+          return;
+        }
+        if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('.mode-btn'))) {
+          const btn = selectedModeButton();
+          if (btn) { e.preventDefault(); btn.click(); }
+          return;
+        }
       }
       if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
       /* hlasitost jde měnit i na otevřené tabuli – V skočí na jezdec, +/− o 5 % */

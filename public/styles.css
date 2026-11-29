@@ -338,8 +338,13 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   box-shadow:0 16px 34px rgba(0,0,0,.4);outline:none;
 }
 .mode-btn:focus-visible{box-shadow:0 0 0 3px rgba(255,210,30,.28),0 16px 34px rgba(0,0,0,.4)}
-.mode-btn:hover::after,.mode-btn:focus-visible::after,.mode-btn.is-current::after{width:calc(100% - 28px);opacity:1}
-.mode-btn.is-current{border-color:color-mix(in srgb,var(--mode-accent) 70%,transparent)}
+.mode-btn:hover::after,.mode-btn:focus-visible::after,
+.mode-btn.is-current::after,.mode-btn.is-selected::after{width:calc(100% - 28px);opacity:1}
+.mode-btn.is-current,.mode-btn.is-selected{
+  border-color:color-mix(in srgb,var(--mode-accent) 70%,transparent);
+  background:linear-gradient(165deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+}
+.mode-btn.is-selected .mode-arrow{color:#fff;transform:translateX(3px)}
 .mode-btn:active{transform:translateY(0) scale(.99)}
 .mode-ico{
   flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
@@ -434,9 +439,10 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   background:rgba(0,0,0,.25);border-top:1px solid rgba(255,255,255,.07);
 }
 .picker-author b{color:#dbe7f2;font-weight:700}
+.picker-author .author-links{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .picker-author .author-ig{
   display:inline-flex;align-items:center;justify-content:center;
-  width:28px;height:28px;margin-left:auto;border-radius:8px;
+  width:28px;height:28px;border-radius:8px;
   color:#ffd21e;background:rgba(255,210,30,.1);
   border:1px solid rgba(255,210,30,.38);
   transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
@@ -446,6 +452,8 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-author .author-ig:focus-visible{
   background:#ffd21e;border-color:#ffd21e;color:#0a1c2e;transform:translateY(-1px);outline:none;
 }
+.picker-author .author-gh:hover,
+.picker-author .author-gh:focus-visible{background:#e8f1f8;border-color:#e8f1f8;color:#0a1c2e}
 
 /* nastavení rozdělené do přehledných karet */
 .set-card{
@@ -595,7 +603,13 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
   font-size:11px;color:#7f97ab;letter-spacing:.2px;
 }
-.picker-keys{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.picker-keys{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:2px 2px 0}
+.picker-meta-note{display:inline-flex;align-items:center;gap:4px;color:#7f97ab;white-space:nowrap}
+.picker-meta-note kbd{
+  display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 3px;
+  border-radius:3px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);
+  border-bottom-width:2px;font:inherit;font-size:10px;color:#c6d6e4;
+}
 .picker-keys span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .picker-keys kbd{
   display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;
