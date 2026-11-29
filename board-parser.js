@@ -1,6 +1,6 @@
 /* ============================================================
    Parser tabule Správy železnic
-   Sdílí ho Worker (worker.js) i lokální server (server.mjs),
+   Používá ho server (server.mjs) i testy,
    aby testy ověřovaly přesně ten kód, který běží v provozu.
    ============================================================ */
 
