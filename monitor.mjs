@@ -25,6 +25,15 @@ function numeric(flag, fallback) {
 const EVERY = numeric('--every', Number(process.env.MONITOR_EVERY || 60));
 /* kiosk posílá tep po každém načtení dat; když se pět minut neozve, je něco špatně */
 const KIOSK_STALE_SEC = 300;
+/* stavy, které tabule posílá v tepu (viz app.js, audioStatusParam) */
+const AUDIO_CZ = {
+  playing: 'hraje',
+  starting: 'spouští se',
+  retrying: 'obnovuje se',
+  failed: 'chyba',
+  blocked: 'blokováno prohlížečem',
+  off: 'vypnuto'
+};
 let fails = 0;
 
 function stamp() {
@@ -51,6 +60,11 @@ async function check() {
     if (kiosk) {
       line += ' · kiosk ' + kiosk.ageSec + ' s';
       if (kiosk.ageSec > KIOSK_STALE_SEC) line += '  (kiosk se dlouho neozval)';
+      /* zvuk je jediná část tabule, kterou z logu nepoznáte – hlídač ji řekne nahlas */
+      if (kiosk.audio) {
+        line += ' · zvuk ' + (AUDIO_CZ[kiosk.audio] || kiosk.audio);
+        if (kiosk.audio === 'failed' || kiosk.audio === 'blocked') line += '  (zkontrolujte zvuk na kiosku)';
+      }
     } else {
       line += ' · kiosk se ještě neozval';
     }

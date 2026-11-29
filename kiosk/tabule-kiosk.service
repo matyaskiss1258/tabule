@@ -1,0 +1,21 @@
+# ============================================================
+#  Tabule na kiosku (Linux / Raspberry Pi)
+#  Uložte jako /etc/systemd/system/tabule-kiosk.service,
+#  upravte User, DISPLAY a adresu, pak:
+#    sudo systemctl enable --now tabule-kiosk
+#  Cesta k prohlížeči: /usr/bin/chromium nebo /usr/bin/google-chrome.
+# ============================================================
+[Unit]
+Description=Tabule na kiosku (Chromium)
+After=graphical.target network-online.target
+Wants=network-online.target
+
+[Service]
+User=kiosk
+Environment=DISPLAY=:0
+ExecStart=/usr/bin/chromium --kiosk --autoplay-policy=no-user-gesture-required --noerrdialogs --disable-infobars --no-first-run "https://tabule-two.vercel.app/?key=3444&mode=dep&kiosk=1"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

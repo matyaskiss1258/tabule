@@ -60,7 +60,7 @@ cd tabule
 npm start                   # = node server.mjs → http://localhost:3000
 ```
 
-Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+**, žádné runtime závislosti. `npm install` je potřeba jen kvůli `wrangler`u, když chcete nasazovat na Cloudflare.
+Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+** a žádné závislosti – `npm install` není potřeba.
 
 **Živá adresa:** https://tabule-two.vercel.app/ – tenhle projekt už běží jako hotová webová aplikace, nemusíte nic instalovat ani vytvářet účet; stačí přejít, vybrat stanici a vidět odjezdy/příjezdy. Ta adresa se vyvíjí přímo z tohoto repozitáře – pokud do něj přivedete změny, zobrazí se tam také.
 
@@ -101,7 +101,7 @@ Představte si tabuli jako výlohu, do které někdo pořád dopisuje nové spoj
 | Kdo | Lidsky | V projektu |
 | --- | --- | --- |
 | **Prohlížeč** | To, co vidíte na obrazovce – Chrome, Edge, Firefox, Safari. Umí kreslit, obnovovat a pamatovat si věci, ale nesmí si sám číst cizí weby. | složka `public/` (HTML, CSS, JS) |
-| **Náš server** | Prostředník neboli poslík. Malý program, který běží na internetu (nebo na vašem počítači) a smí stahovat cizí stránky. | `worker.js` na Cloudflare, nebo `server.mjs` lokálně |
+| **Náš server** | Prostředník neboli poslík. Malý program, který běží na internetu (nebo na vašem počítači) a smí stahovat cizí stránky. | `server.mjs` (na Vercelu i lokálně) |
 | **SŽ** | Oficiální zdroj dat. Má webovou stránku určenou lidem, ne data pro programy. | `provoz.spravazeleznic.cz` |
 
 Prohlížeč tedy nikdy neosloví SŽ přímo. Požádá náš server a ten mu pošle už hotový seznam spojů. Je to jako když nechcete stát frontu na nádraží: zavoláte kamarádovi, který tam je, a on vám řekne, co na tabuli svítí.
@@ -134,7 +134,7 @@ Díky němu jde tabuli „nainstalovat“ na plochu tabletu nebo telefonu a chov
 
 ### Proč se po úpravě někdy nic nezmění
 
-Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=16`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
+Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když se tedy v projektu změní vzhled, musí se změnit i **číslo verze v odkazu** (`styles.css?v=17`). Prohlížeč vidí jiné číslo, takže si soubor stáhne znovu. Bez toho byste mohli mít na obrazovce měsíc starou verzi a divit se, proč se nic neprojevilo. Číslo verze je vidět i v menu v „Stav a nastavení“.
 
 ### Co z toho plyne pro vás
 
@@ -145,7 +145,7 @@ Prohlížeč je opatrný a drží si stažené soubory, aby byl rychlý. Když s
 | Rovnou na jednu stanici | Napsat ji do adresy (`?key=3444`) | [🔗 Adresa tabule](#-adresa-tabule-parametry-v-url) |
 | Spustit si to na svém počítači | Nainstalovat Node.js a spustit `npm start` | [🛠️ Spuštění lokálně](#️-spuštění-lokálně) |
 | Změnit barvy nebo texty | Upravit tři soubory ve složce `public/` | [📁 Struktura projektu](#-struktura-projektu) |
-| Dát to na internet | Nasadit na Cloudflare nebo Freebuff Sites | [🚀 Nasazení](#-nasazení) |
+| Dát to na internet | Nasadit na Vercel | [🚀 Nasazení](#-nasazení) |
 
 Nic z toho nepotřebuje účet, přihlášení ani databázi. Aplikace si v prohlížeči pamatuje jen hlasitost zvuku a vypínač animací – ne stanici.
 
@@ -169,8 +169,8 @@ Prohlížeč nikdy nevolá web Správy železnic přímo. Stahuje a parsuje ho s
 Tři vrstvy:
 
 1. **`public/` – frontend.** Statické HTML, CSS a JS bez frameworku. `app.js` se ptá na `/api/board`, vykresluje řádky, řeší blikání, fullscreen, wake lock a service worker.
-2. **`board-parser.js` – parser.** Z HTML tabule SŽ vytáhne název stanice a řádky spojů. Je to samostatný modul, takže ho používá Worker i lokální server a testy ověřují přesně ten kód, který běží v provozu.
-3. **`worker.js` / `server.mjs` – API.** Stahují stránku stanice, cachují ji (max jeden dotaz na stanici a režim za ~vteřinu) a vracejí JSON. Když stahování selže, vrátí poslední známý stav označený `stale: true`.
+2. **`board-parser.js` – parser.** Z HTML tabule SŽ vytáhne název stanice a řádky spojů. Je to samostatný modul, takže ho používá server i testy a testy ověřují přesně ten kód, který běží v provozu.
+3. **`server.mjs` – API.** Stahuje stránku stanice, cachují ji (max jeden dotaz na stanici a režim za ~vteřinu) a vracejí JSON. Když stahování selže, vrátí poslední známý stav označený `stale: true`.
 
 Doba odezvy: server drží odpověď 950 ms, takže i když se tabule ptá každou vteřinu, SŽ dostane maximálně zhruba jeden dotaz za vteřinu na stanici a režim — i když je otevřených tabulí víc.
 
@@ -236,7 +236,7 @@ https://<vaše tabule>/?key=3444&mode=arr       # Praha hl.n., příjezdy
 https://<vaše tabule>/?key=3541&kiosk=1        # Přeštice, kiosk
 ```
 
-Parametry v adrese mají přednost před uloženou volbou v prohlížeči; neplatný klíč (nečíselný) se ignoruje a použije se poslední uložená stanice.
+Parametry v adrese jsou jediná cesta, jak stanici otevřít rovnou; neplatný klíč (nečíselný) se ignoruje a otevře se výběr stanice. Stanice ani režim se v prohlížeči neukládají – po zavření se příště znovu vybírá.
 
 Příklady klíčů: Praha hl.n. `3444`, Brno hl.n. `455`, Ostrava hl.n. `3145`, Plzeň hl.n. `3341`, Pardubice hl.n. `3223`, České Budějovice `626`, Přeštice `3541`. Celý seznam vrací `/api/stations`.
 
@@ -248,8 +248,9 @@ V kiosk režimu (`kiosk=1`) se navíc:
 
 - drží obrazovka probuzená (Screen Wake Lock, obnovuje se po přepnutí okna zpátky na tabuli),
 - po třech vteřinách nečinnosti zmizí kurzor myši (pohyb myši, dotyk nebo klávesa ho vrátí; ve výběru stanice zůstává),
-- výpadek dat přečká bez restartu a sám se vzpamatuje, jakmile data zase tečou,
-- tabule se hlásí serveru (tep), takže `/api/health` ukáže, že zařízení opravdu běží.
+- výpadek dat přečká bez restartu a sám se vzpamatuje, jakmile data zase tečou; když čerstvá data nepřijdou **10 minut**, stránka se sama reloadne (nejvýš jednou za 10 minut),
+- zvuk se sám obnoví, když stream spadne (viz [Živé audio stanice](#-živé-audio-stanice)),
+- tabule se hlásí serveru (tep), takže `/api/health` ukáže, že zařízení opravdu běží – včetně stavu zvuku.
 
 Automatické spuštění prohlížeče po zapnutí zařízení je věc operačního systému, ne stránky:
 
@@ -258,6 +259,8 @@ Automatické spuštění prohlížeče po zapnutí zařízení je věc operačn�
 - **Raspberry Pi / Linux:** prohlížeč v kiosk režimu přes `systemd` nebo autostart v session.
 
 Probuzení obrazovky i service worker vyžadují **HTTPS** (nebo `localhost`); na obyčejném `http://` je prohlížeč nepovolí a tabule poběží bez nich.
+
+Hotové spouštěcí soubory jsou ve složce [`kiosk/`](kiosk/): `start-windows.bat` pro Windows a `tabule-kiosk.service` pro Linux/Raspberry Pi. Oba už obsahují `--autoplay-policy=no-user-gesture-required`, takže zvuk hraje hned po startu.
 
 ### Zvuk na kiosku bez kliknutí
 
@@ -277,22 +280,52 @@ Platí pro Chrome i Edge (u Edge `msedge.exe`, na Linuxu `google-chrome` nebo `c
 
 Ke stanici lze připojit živý stream (webkamera, rozhlas, dopravní kanál) a tabule ho přehraje **jen jako zvuk**. Přehrávač zůstává mimo obraz, takže tabule vypadá pořád stejně.
 
-Odkaz se vkládá do `public/app.js` do konstanty `STATION_AUDIO`; klíč je klíč stanice:
+Odkazy jsou v `public/audio.json` – ne v kódu. Klíč je klíč stanice, hodnota odkaz na stream:
 
-```js
-const STATION_AUDIO = {
-  '3444': { stream: 'https://www.youtube.com/watch?v=tmlE1ct0cYk', label: 'Praha hlavní nádraží' },
-  '4485': { stream: 'https://www.youtube.com/watch?v=gRdT0HnAd4I', label: 'Ústí nad Orlicí' }
-};
+```json
+{
+  "3444": { "stream": "https://www.youtube.com/watch?v=tmlE1ct0cYk", "label": "Praha hlavní nádraží" },
+  "4485": { "stream": "https://www.youtube.com/watch?v=gRdT0HnAd4I", "label": "Ústí nad Orlicí" }
+}
 ```
+
+| Stanice | Klíč | Vysílání |
+| --- | --- | --- |
+| Praha hlavní nádraží | `3444` | [SlowTV – nádraží Praha hl.n.](https://www.youtube.com/watch?v=tmlE1ct0cYk) |
+| Ústí nad Orlicí | `4485` | [SlowTV – Ústí nad Orlicí](https://www.youtube.com/watch?v=gRdT0HnAd4I) |
+
+### Přidání další stanice
+
+1. Najděte klíč stanice v `/api/stations` (nebo v `stations.json`) – třeba `4480` je „Ústí nad Orlicí město“, `4485` je „Ústí nad Orlicí“.
+2. Přidejte do `public/audio.json` položku `"<klíč>": { "stream": "<odkaz>", "label": "<název>" }`.
+3. Spusťte `npm run check` – ověří, že klíč existuje a odkaz je YouTube video.
+4. Volitelně `npm run check:audio:online` – ověří u YouTube, že video existuje a jde vložit.
+5. Nasaďte (push na `main`). **Verzi frontendu zvedat nemusíte** – odkazy jsou data, ne kód.
+
+### Jak se zvuk chová
 
 - Funguje odkaz `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/live/…` i samotné ID videa.
 - Zvuk se spouští **sám při otevření tabule stanice** – u odjezdové i příjezdové tabule. Na tabuli ani v menu není žádné tlačítko pro jeho zapínání; u stanic bez odkazu se nehraje nic.
 - Vysílání se vybírá **podle otevřené tabule**: přechod na jinou stanici staré vysílání zastaví a spustí její. Když má stanice jiné vysílání pro odjezdy a příjezdy, stačí místo `stream` použít klíče `dep` a `arr`.
 - Zvuk nezačne rázem: při vstupu na tabuli **plynule zesílí z ticha** na nastavenou hlasitost (zhruba 2,5 vteřiny), takže kiosk nepráskne do ticha.
 - **Hlasitost** se nastavuje v menu v části „Stav a nastavení“ a jde upravit **vždy, i u stanice bez vysílání** – nastavení platí pro každou stanici, která stream má, a tabule si ji pamatuje v prohlížeči. Nula znamená ticho.
-- Když stream nejde přehrát (blokované přehrávání, zakázané vkládání, nedostupný stream), ukáže menu u hlasitosti hlášku s důvodem – ticho na kiosku tak nevypadá jako chyba tabule. Když zvuk zablokuje prohlížeč, tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
-- Stream musí být veřejný a mít povolené vkládání (embed); neveřejný nebo zakázaný stream se nepřehraje.
+- **Když stream přestane hrát** (spadlý přenos, zaseknuté načítání, konec vysílání), tabule se ho pokusí **sama obnovit**: kontroluje stav každých 10 vteřin, dělá tři pokusy v řadě a po nich dá minutu klidu a zkusí to znovu. Stav je vidět v menu – „Vysílání běží“, „Vysílání se obnovuje (pokus 2/3)“, nebo chyba s důvodem.
+- Když zvuk zablokuje prohlížeč, tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
+- Stream musí být veřejný a mít povolené vkládání (embed).
+
+### Když zvuk nejde
+
+| Co menu u hlasitosti říká | Co to znamená | Co udělat |
+| --- | --- | --- |
+| „Vysílání běží“ | stream se přehrává | – |
+| „Vysílání se spouští…“ / „obnovuje (pokus 2/3)“ | přehrávač se rozjíždí | chvíli počkat; po minutě se objeví chyba |
+| „Prohlížeč mohl zablokovat zvuk…“ | autoplay politika | kliknout kamkoli na tabuli, nebo kiosk spustit s `--autoplay-policy=no-user-gesture-required` |
+| „YouTube nedovolil přehrání…“ | stream zakázal vkládání | vybrat jiný stream |
+| „Stream už není dostupný.“ / „Odkaz na stream není platný.“ | video skončilo nebo je v odkazu překlep | opravit `public/audio.json` |
+| „Odkazy na vysílání se nenačetly…“ | `audio.json` se nestáhl | zkontrolovat připojení a obnovit stránku |
+| „Tato stanice živé vysílání nemá“ | stanice v `audio.json` není | přidat ji, pokud zvuk mít má |
+
+Ticho na kiosku je vidět i zvenku: kiosk posílá v tepu stav zvuku (`playing`, `starting`, `retrying`, `failed`, `blocked`, `off`) a `monitor.mjs` ho vypíše jako `· zvuk hraje` nebo `· zvuk chyba (zkontrolujte zvuk na kiosku)`.
 
 ---
 
@@ -360,18 +393,18 @@ Sloupce, hodiny ani patička přitom nemizí a tabule se ptá dál každou vteř
 
 | Cache | Co drží | Strategie |
 | --- | --- | --- |
-| `tabule-shell-v16` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
-| `tabule-data-v16` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
+| `tabule-shell-v17` | HTML, CSS, JS, ikony, manifest | při instalaci předcachuje, při požadavku nejdřív síť (nová verze se projeví), z cache jen při výpadku |
+| `tabule-data-v17` | poslední odpovědi `/api/board` a `/api/stations` | nejdřív síť, při chybě poslední data + hlavička `X-Tabule-Offline: 1` |
 
 Podle hlavičky `X-Tabule-Offline` tabule pozná, že data nejsou čerstvá, a napíše to do patičky i do „Stav a nastavení“. Při aktivaci nové verze se staré cache smažou.
 
-**Proč jsou soubory verzované (`styles.css?v=16`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
+**Proč jsou soubory verzované (`styles.css?v=17`):** první verze service workeru držela staré `app.js` a `styles.css` a změny se v prohlížeči neprojevovaly. Proto se při každé změně zvedá číslo verze v `index.html` i v `sw.js` — prohlížeč si tak vynutí nový soubor a stará cache se zahodí.
 
 ---
 
 ## 🔌 API
 
-Všechno vrací JSON s `Cache-Control: no-store`. Worker navíc posílá `Access-Control-Allow-Origin: *`.
+Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba – tabule i API mají stejnou adresu.
 
 | Cesta | Odpověď |
 | --- | --- |
@@ -386,6 +419,7 @@ Všechno vrací JSON s `Cache-Control: no-store`. Worker navíc posílá `Access
 | `key` | ano | klíč stanice, jen číslice; jinak `400` |
 | `mode` | ne | `dep` (výchozí) nebo `arr` |
 | `kiosk` | ne | `1`/`true`/`yes` = zaznamenat tep kiosku pro `/api/health` |
+| `audio` | ne | stav zvuku kiosku (`playing`, `starting`, `retrying`, `failed`, `blocked`, `off`); posílá se jen s `kiosk=1` a objeví se v `/api/health` |
 
 Příklad odpovědi:
 
@@ -424,7 +458,7 @@ Nedělá jen „žiju“ – jednou za 30 vteřin opravdu zkusí stáhnout tabul
   "ok": true,
   "stations": 2689,
   "source": { "ok": true, "ms": 210, "station": "Praha hlavní nádraží", "rows": 24 },
-  "kiosk": { "at": 1732700000000, "key": "3444", "mode": "dep", "ageSec": 4, "agent": "..." }
+  "kiosk": { "at": 1732700000000, "key": "3444", "mode": "dep", "audio": "playing", "ageSec": 4, "agent": "..." }
 }
 ```
 
@@ -436,6 +470,7 @@ Nedělá jen „žiju“ – jednou za 30 vteřin opravdu zkusí stáhnout tabul
 | `source.station`, `source.rows` | co se podařilo stáhnout |
 | `source.error` | chyba, když kontrola selhala |
 | `kiosk` | poslední tep kiosku, nebo `null` |
+| `kiosk.audio` | stav zvuku na kiosku (`playing`, `starting`, `retrying`, `failed`, `blocked`, `off`) – podle něj poznáte ticho, které by jinak nikdo neviděl |
 
 `kiosk` je `null`, dokud se žádná tabule v kiosk režimu neozvala. Tep se ukládá do paměti instance, takže se po restartu nebo nasazení ztratí a u víc instancí ukazuje jen tu, která odpověděla – pro osobní tabuli to stačí.
 
@@ -458,6 +493,8 @@ Data ze SŽ občas vypadnou, proto je snadné hlídat, jestli tabule opravdu ži
 
 Ve „Stav a nastavení“ v menu je navíc vidět totéž z pohledu tabule: kdy naposledy přišla data a jestli je zařízení online.
 
+Když se ozve kiosk, přibude v řádku i stav zvuku (`· zvuk hraje`, `· zvuk obnovuje se`, `· zvuk chyba`). U `chyba` a `blokováno prohlížečem` hlídač doplní `(zkontrolujte zvuk na kiosku)` – to je jediná část tabule, kterou z logu jinak nepoznáte.
+
 ---
 
 ## ✅ Testy
@@ -469,6 +506,8 @@ npm test
 Testy běží nad uloženými stránkami z reálného webu SŽ (`tests/fixtures/praha-dep.html`, `praha-arr.html`, `prestice-dep.html`) a nad několika ručně sestavenými případy, které v živých datech nejsou vždy – výluka pod vlakem, výluka před prvním vlakem, neplatný čas, málo buněk, entity, dlouhá pomlčka. Ověřují se názvy stanic, pořadí sloupců u odjezdů a příjezdů, zpoždění i to, že v datech nezůstane kus HTML.
 
 Každý push na `main` (a každý pull request) navíc projde **GitHub Actions** (`.github/workflows/ci.yml`): syntaxe frontendu, kontrola verzí a testy. Když se rozbije parser nebo se rozejde `?v=` s `VERSION`, pozná to CI, ne až prázdná tabule na zdi. Lokálně totéž spustí `npm run check && npm test`.
+
+Součástí `npm run check` je i kontrola `public/audio.json` (`scripts/check-audio.mjs`): každý klíč musí existovat ve `stations.json` a každý odkaz musí být YouTube video. Ověření přímo u YouTube (`npm run check:audio:online`) je samostatné – datacentra YouTube občas omezuje, takže do CI nepatří.
 
 Když se změní web SŽ, nejdřív se aktualizují vzorky a pak se podle nich opraví parser:
 
@@ -490,22 +529,22 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 ├── README.md               tato dokumentace
 ├── .github/workflows/      CI na GitHub Actions
 │   └── ci.yml              syntaxe frontendu, kontrola verzí, testy parseru
-├── board-parser.js         parser HTML tabule SŽ – používá ho Worker i lokální server
-├── stations-data.js        seznam stanic pro Worker (ES modul)
-├── stations.json           stejný seznam pro lokální server (JSON)
-├── worker.js               Cloudflare Worker: /api/* + statické soubory
-├── server.mjs              lokální server (Node, bez závislostí)
+├── board-parser.js         parser HTML tabule SŽ – používá ho server i testy
+├── stations-data.js        seznam stanic jako ES modul (pro server)
+├── stations.json           stejný seznam jako JSON (server a kontrola klíčů)
+├── server.mjs              server: /api/* + statické soubory (Node, bez závislostí)
+├── kiosk/                  hotové spuštění na kiosku (Windows .bat, Linux .service)
 ├── monitor.mjs             hlídač /api/health
 ├── scripts/                pomocné skripty pro vývoj
-│   └── check-version.mjs   hlídá souhlas ?v= v index.html a VERSION v sw.js
-├── package.json            skripty start/check/test/monitor + wrangler
-├── package-lock.json       uzamčené verze závislostí (jen wrangler)
-├── deploy.json             manifest pro nasazení (Freebuff Sites)
-├── wrangler.toml           konfigurace pro Cloudflare Workers
+│   ├── check-version.mjs   hlídá souhlas ?v= v index.html a VERSION v sw.js
+│   └── check-audio.mjs     hlídá klíče stanic a odkazy v audio.json
+├── package.json            skripty start/check/test/monitor
+├── package-lock.json       uzamčené verze (projekt nemá runtime závislosti)
 ├── .gitignore              ignoruje node_modules a lokální soubory
 ├── public/                 samotná tabule (jediná veřejná část)
 │   ├── index.html          kostra tabule + hlavní menu
 │   ├── app.js              logika: polling, vykreslení, blikání, klávesy, nastavení
+│   ├── audio.json          odkazy na živé vysílání stanic (klíč → stream)
 │   ├── styles.css          vzhled odjezdů (modrá) a příjezdů (zelená)
 │   ├── sw.js               service worker – offline cache
 │   ├── manifest.webmanifest PWA manifest (ikona na plochu, celoobrazovkový režim)
@@ -533,7 +572,6 @@ Do prohlížeče se dostane jen obsah `public/`; zbytek jsou serverové soubory,
 Potřebujete Node.js 18 nebo novější.
 
 ```bash
-npm install          # jen kvůli wrangleru pro nasazení, pro běh stačí Node
 npm start            # = node server.mjs, běží na http://localhost:3000
 ```
 
@@ -556,7 +594,7 @@ Následující postup nevyžaduje žádné programování – jen trpělivost a 
 3. **Ověřte instalaci.** Napište `node -v` a Enter. Musí se objevit číslo `v18` nebo vyšší; pokud ne, restartujte počítač a zkuste to znovu.
 4. **Stáhněte projekt.** Na GitHubu zelené tlačítko **Code → Download ZIP**, pak archiv rozbalte (nechte si ho ve složce, kterou najdete – např. na ploše). Kdo má Git, může místo toho napsat `git clone https://github.com/matyaskiss1258/tabule.git`.
 5. **Přejděte do složky.** Napište `cd ` (s mezerou) a pak přetáhněte rozbalenou složku do okna terminálu – cesta se doplní sama. Enter.
-6. **(Nepovinné) doinstalujte nástroje.** `npm install` stáhne `wrangler` pro nasazení. Pro samotné spuštění ho nepotřebujete, takže tenhle krok můžete přeskočit.
+6. **(Nepovinné) instalace závislostí.** Projekt žádné závislosti nemá, takže `npm install` můžete přeskočit a jít rovnou na další krok.
 7. **Spusťte tabuli.** `npm start` a počkejte na řádek s adresou. Do prohlížeče napište `http://localhost:3000`.
 8. **Ukončete ji.** V terminálu `Ctrl+C`. Zavřením okna terminálu se server také zastaví – to je správně.
 
@@ -567,7 +605,7 @@ Když se něco nepovede, nejčastější hlášky znamenají tohle:
 | `node: command not found` / `'node' is not recognized` | Node.js není nainstalovaný nebo se po instalaci neobnovil terminál | zavřít a otevřít terminál znovu, případně restartovat |
 | `EADDRINUSE` | port 3000 už někdo používá | `PORT=8080 npm start` a otevřít `http://localhost:8080` |
 | `Cannot find module` | příkaz se spustil v jiné složce | krok 5, `cd` do složky s projektem |
-| `npm ERR!` při `install` | chybí internet nebo se nepodařilo stáhnout `wrangler` | zkontrolovat připojení; pro běh tabule není `npm install` potřeba |
+| `npm ERR!` při `install` | projekt žádné závislosti nemá, instalace není potřeba | `npm install` přeskočte a spusťte `npm start` |
 
 Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli ostatní, musí se nasadit – viz [🚀 Nasazení](#-nasazení).
 
@@ -575,11 +613,11 @@ Když tabule běží na vašem počítači, vidíte ji jen vy. Aby ji viděli os
 
 ## 🚀 Nasazení
 
-Aplikaci lze nasadit, nikoliv jen zkusit. Ta na https://tabule-two.vercel.app/ už běží jako hotový projekt, ale pro vlastní zařízení (kiosk, celá obrazovka, vlastní styl) je potřeba nasadit svůj kód:
+Projekt se nasazuje **jen na Vercel** – je připojený k tomuto repozitáři, takže každý push do `main` spustí nové nasazení a za chvíli je změna na https://tabule-two.vercel.app/. Žádná druhá cesta (Cloudflare, jiný hosting) se nepoužívá, takže se nemůže stát, že by spolu dvě verze nesouhlasily.
 
-* **Cloudflare Workers** (doporučeno, zdarma, trvalý provoz): `worker.js` obsahuje stejnou logiku jako `server.mjs`; nasadí se jedním příkazem `npx wrangler deploy`.
-* **Vlastní server**: stačí `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
-* **Freebuff Sites**: `deploy.json` je hotový manifest (`worker.js`, `board-parser.js`, `stations-data.js`, statické soubory z `public/`, `compatibilityDate`). Nasazuje se přes `sites_deploy` s tímto manifestem; doména se publikuje jen na výslovné přání. Aktuální preview: `https://tabule-yxdoxc-preview.freebuff.site`.
+* **Frontend** servíruje Vercel přímo ze složky `public/` jako statické soubory.
+* **API** (`/api/board`, `/api/stations`, `/api/health`) běží na Vercelu se stejnou logikou, jakou má `server.mjs` lokálně.
+* **Vlastní server** je jen pro vývoj nebo provoz mimo Vercel: `node server.mjs` za HTTPS reverzní proxy (Caddy, nginx). HTTPS je potřeba kvůli service workeru a wake locku.
 
 Aplikace nepotřebuje žádné klíče, tajemství ani databázi.
 
@@ -592,7 +630,9 @@ Když se mění frontend (`app.js`, `styles.css`, `index.html`, ikony), je potř
 1. v `public/index.html` změnit `styles.css?v=N` a `app.js?v=N`,
 2. v `public/sw.js` změnit `const VERSION = 'vN'` a stejné odkazy v `SHELL`,
 3. spustit `npm run check` (syntaxe + soulad verzí), pak `npm test`,
-4. nasadit (wrangler / Freebuff Sites) a ověřit, že stránka servíruje nové `?v=`.
+4. commitnout a pushnout na `main`; Vercel nasadí sám a v menu zkontrolujte nové číslo verze (čte se z odkazu na `app.js`).
+
+Zvláštní případ je `public/audio.json`: jsou to data, ne kód, takže změna odkazu **verzi nepotřebuje** – projeví se hned po nasazení.
 
 Číslo verze se v menu zobrazuje samo (čte se z odkazu na `app.js`), takže je hned vidět, co na zařízení běží.
 
@@ -612,6 +652,9 @@ Když se změní web SŽ, postupujte podle části [Testy](#testy): aktualizovat
 | Obrazovka se vypíná | Wake lock vyžaduje HTTPS a podporu prohlížeče; mimo HTTPS ho prohlížeč nepovolí. |
 | Kiosk se v `/api/health` nehlásí | V adrese chybí `kiosk=1`, nebo tabule neposílá požadavky (spadl server, zavřená stránka). |
 | Posun řádků je trhaný | Vypněte „Animace posunu řádků“ v „Stav a nastavení“ v hlavním menu. |
+| Zvuk na kiosku nejde, tabule ale svítí | Autoplay politika prohlížeče, ztlumená karta, nebo stream skončil | Podívejte se do „Stav a nastavení“ – řekne, zda vysílání běží, obnovuje se, nebo je blokované. Kiosk spouštějte s `--autoplay-policy=no-user-gesture-required` (viz `kiosk/`). |
+| Zvuk po přidání stanice nehraje | Klíč v `audio.json` nesedí na stanici, nebo odkaz není veřejné video s povoleným vkládáním | `npm run check`, případně `npm run check:audio:online`; správný klíč najdete v `/api/stations`. |
+| Kiosk se sám obnovuje | 10 minut nepřišla čerstvá data (nebo je zařízení offline) a kiosk se snaží připojit znovu | Zkontrolujte síť a `/api/health`; reload je záměrný, ne chyba. |
 | Časy nesedí s tabulí na nádraží | Data jsou z veřejné tabule SŽ a mohou být zpožděná; rozhodující je vždy tabule na nádraží. |
 
 ---
@@ -630,7 +673,7 @@ Ano, tabule je stavěná na výšku i na šířku obrazovky. V prohlížeči ji 
 Data jsou z veřejné tabule SŽ, která se sama obnovuje později než ta na nádraží. Rozhodující je vždy tabule přímo na nádraží; tahle aplikace je jen pohodlná kopie.
 
 **Kolik to stojí?**
-Nic. Provoz na Cloudflare Workers i na Freebuff Sites je v tomto rozsahu zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
+Nic. Vercel v tomto rozsahu stačí zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
 
 **Ukládá aplikace moje data?**
 Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje jen hlasitost zvuku a vypínač animací posunu; stanici ani režim ne.
@@ -668,7 +711,7 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **příkaz** | Řádek napsaný v terminálu, který něco udělá. | `npm start` |
 | **Node.js** | Program, který umí spustit JavaScript i mimo prohlížeč. | pohání `server.mjs` |
 | **npm** | „App store“ pro vývojáře – stahuje cizí knihovny. | `npm install`, `npm test` |
-| **závislost** | Cizí knihovna, kterou projekt používá. | jediná: `wrangler` (na nasazení) |
+| **závislost** | Cizí knihovna, kterou projekt používá. | žádná – stačí čistý Node.js |
 | **klient / server** | Ten, kdo se ptá (prohlížeč) / ten, kdo odpovídá (náš program). | `app.js` ↔ `/api/board` |
 | **HTML** | Kostra stránky – co kde je. | `public/index.html` |
 | **CSS** | Vzhled – barvy, písmo, rozměry. | `public/styles.css` |
@@ -677,14 +720,14 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 | **API** | Výdejní okénko serveru: pošlete dotaz, dostanete data. | `/api/*` |
 | **endpoint** | Konkrétní adresa v API. | `/api/board`, `/api/health` |
 | **HTTP stavový kód** | Číslo, kterým server řekne, jak to dopadlo. `200` = dobře, `400` = špatný dotaz, `502`/`503` = zdroj zlobí. | odpovědi API |
-| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v16` v prohlížeči |
+| **cache** | Paměť na poslední odpovědi, aby se nic nestahovalo dvakrát. | 950 ms v serveru, `tabule-data-v17` v prohlížeči |
 | **service worker** | Pomocník uložený v prohlížeči, který drží aplikaci a data i bez internetu. | `public/sw.js` |
 | **PWA** | Web, který se chová jako aplikace – ikona na ploše, celá obrazovka. | `manifest.webmanifest` |
 | **HTTPS** | Adresa se zámkem. Bez ní prohlížeč nepovolí offline režim ani probuzení obrazovky. | nasazení |
-| **CORS** | Pravidlo prohlížeče: stránka nesmí číst data z cizí adresy. Proto existuje náš server. | důvod `worker.js` |
-| **deploy / nasazení** | Nahrání projektu na internet, aby běžel pořád. | `wrangler deploy`, Freebuff Sites |
+| **CORS** | Pravidlo prohlížeče: stránka nesmí číst data z cizí adresy. Proto existuje náš server. | důvod `server.mjs` |
+| **deploy / nasazení** | Nahrání projektu na internet, aby běžel pořád. | push na `main` → Vercel |
 | **lokálně** | Na vašem počítači, dostupné jen vám. | `http://localhost:3000` |
-| **cloud / Worker** | Cizí počítač, který běží nonstop a odpovídá komukoli. | Cloudflare Workers |
+| **cloud** | Cizí počítač, který běží nonstop a odpovídá komukoli. | Vercel |
 | **parser** | Kód, který z HTML vytáhne užitečná data. | `board-parser.js` |
 | **polling** | Opakované dotazování v pravidelném intervalu. | každou vteřinu |
 | **FLIP animace** | Trik, kterým se řádky plynule posunou místo skokového přeskládání. | jde vypnout v menu |
@@ -701,6 +744,8 @@ Pro rychlé dohledání, když někde v textu narazíte na slovo, které neznát
 - Offline zobrazení používá poslední načtená data ze service workeru a je tak označené i v patičce.
 - Cache v paměti instance (Worker i server) se po restartu vyprázdní; první dotaz po restartu tedy jde vždy na SŽ.
 - Aplikace je jednostránková a bez přihlašování – kdokoli s adresou vidí stejnou tabuli.
+- Živé vysílání je závislé na YouTube: když stream skončí nebo zakáže vkládání, tabule mlčí a důvod ukáže jen v menu (u kiosku i v `/api/health`).
+- Kiosk se po 10 minutách bez čerstvých dat sám reloadne; při výpadku sítě tím jen zkouší připojení znovu.
 - Seznam stanic je statický soubor; nová zastávka se objeví až po aktualizaci `stations.json` a `stations-data.js`.
 
 ---

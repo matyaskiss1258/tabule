@@ -26,15 +26,10 @@
   })();
 
   /* živé vysílání ke stanici – jen zvuk streamu z YouTube.
-     Klíč je klíč stanice, hodnota odkaz na stream (nebo samotné ID videa).
-     Příklad: '3444': { stream: 'https://www.youtube.com/watch?v=XXXXXXXXXXX', label: 'Praha hlavní nádraží' }
-     Dokud tu stanice odkaz nemá, tlačítko se v patičce vůbec neobjeví. */
-  const STATION_AUDIO = {
-    /* Praha hlavní nádraží – 24/7 pohled na nádraží (SlowTV), přehrává se jen zvuk */
-    '3444': { stream: 'https://www.youtube.com/watch?v=tmlE1ct0cYk', label: 'Praha hlavní nádraží' },
-    /* Ústí nad Orlicí – živé vysílání ze stanice (SlowTV) */
-    '4485': { stream: 'https://www.youtube.com/watch?v=gRdT0HnAd4I', label: 'Ústí nad Orlicí' }
-  };
+     Odkazy nejsou v kódu, ale v `public/audio.json`: klíč je klíč stanice, hodnota
+     odkaz na stream (nebo samotné ID videa). Změna odkazu tak nepotřebuje novou
+     verzi frontendu ani zásah do cache (viz README, sekce Živé audio stanice). */
+  let stationAudio = {};
 
   const state = {
     key: '',
@@ -211,6 +206,52 @@
   /* zvuk se po vstupu na tabuli neobjeví rázem, ale plynule zesílí na uloženou hodnotu */
   const AUDIO_FADE_MS = 2600;
   const AUDIO_FADE_STEP_MS = 90;
+  /* když stream přestane hrát (spadlý přenos, zaseknuté načítání), tabule to zkusí
+     sama znovu – na kiosku se nikdo nedívá do menu, takže ticho nesmí být trvalé */
+  const AUDIO_WATCH_MS = 10000;          /* jak často se stav přehrávače kontroluje */
+  const AUDIO_START_GRACE_MS = 15000;    /* kolik dostane na rozjezd, než ho zkusíme znovu */
+  const AUDIO_STALL_MS = 45000;          /* jak dlouho smí „hrát“ bez posunu času */
+  const AUDIO_RETRY_MAX = 3;             /* kolik pokusů v řadě */
+  const AUDIO_RETRY_COOLDOWN_MS = 60 * 1000; /* po vyčerpání pokusů chvíle klidu */
+  /* odkazy na vysílání jsou data, ne kód – service worker je drží (nejdřív síť) */
+  const AUDIO_CONFIG_URL = 'audio.json';
+  /* kiosk, který dlouho nedostal čerstvá data, se sám reloadne */
+  const STALE_RELOAD_MS = 10 * 60 * 1000;
+  const RELOAD_KEY = 'cdTabule.reload.v1';
+
+  let audioConfigReady = false;
+  let audioConfigError = false;
+  /* stav hlídače přehrávače (viz audioWatchdog níž) */
+  let audioStartedAt = 0;      /* kdy se naposledy spustil přehrávač */
+  let audioProgressAt = 0;     /* kdy se naposledy posunul čas streamu */
+  let audioProgressTime = -1;  /* poslední známý čas streamu */
+  let audioRetries = 0;        /* pokusy o obnovení v řadě */
+  let audioRetryAt = 0;        /* kdy smíme zkusit znovu po vyčerpání pokusů */
+
+  /* načte odkazy na vysílání; když se to nepovede, tabule hraje dál bez nich
+     a v menu to řekne – ticho tak nevypadá jako záhada */
+  function loadAudioConfig() {
+    return fetch(AUDIO_CONFIG_URL, { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then((map) => {
+        if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('očekávám objekt');
+        stationAudio = map;
+        audioConfigError = false;
+      })
+      .catch((err) => {
+        stationAudio = {};
+        audioConfigError = true;
+        console.warn('[tabule] audio.json se nenačetlo:', err && err.message ? err.message : err);
+      })
+      .then(() => {
+        audioConfigReady = true;
+        if (state.key) syncAudio();
+        else renderAudio();
+      });
+  }
 
   let ytApiPromise = null; /* YouTube IFrame API – načte se jednou za stránku */
   let ytPlayer = null; /* přehrávač, dokud zvuk běží */
@@ -227,7 +268,7 @@
   }
 
   function audioFor(key) {
-    const cfg = STATION_AUDIO[key];
+    const cfg = stationAudio[key];
     if (!cfg) return null;
     /* stanice může mít jiné vysílání pro odjezdy a příjezdy: { dep: '…', arr: '…' } */
     const stream = cfg[state.mode] || cfg.stream;
@@ -266,9 +307,18 @@
     $('volValue').textContent = state.volume + ' %';
     const st = $('audioState');
     st.className = 'set-state';
+    if (!audioConfigReady) {
+      st.textContent = 'Načítám odkazy na vysílání…';
+      return;
+    }
     if (!cfg) {
-      st.textContent = (state.key ? 'Tato stanice živé vysílání nemá' : 'Hlasitost pro stanice s živým vysíláním') +
-        ' · ' + state.volume + ' %';
+      if (audioConfigError) {
+        st.classList.add('err');
+        st.textContent = 'Odkazy na vysílání se nenačetly – zkontrolujte připojení a obnovte stránku.';
+      } else {
+        st.textContent = (state.key ? 'Tato stanice živé vysílání nemá' : 'Hlasitost pro stanice s živým vysíláním') +
+          ' · ' + state.volume + ' %';
+      }
       return;
     }
     if (state.audioError) {
@@ -277,7 +327,9 @@
     } else if (state.audio && state.audioPlaying) {
       st.textContent = 'Vysílání běží · hlasitost ' + state.volume + ' %';
     } else if (state.audio) {
-      st.textContent = 'Vysílání se spouští…';
+      st.textContent = audioRetries
+        ? 'Vysílání se obnovuje (pokus ' + audioRetries + '/' + AUDIO_RETRY_MAX + ')…'
+        : 'Vysílání se spouští…';
     } else {
       st.textContent = 'Zvuk je vypnutý · hlasitost ' + state.volume + ' %';
     }
@@ -296,6 +348,9 @@
     }
     if (!state.audio || state.audioStream !== id) {
       if (state.audio) stopAudio();
+      /* jiná tabule = nový přenos, počítadlo pokusů začíná od nuly */
+      audioRetries = 0;
+      audioRetryAt = 0;
       startAudio();
       return;
     }
@@ -319,6 +374,11 @@
     state.audioStream = '';
     state.audioPlaying = false;
     state.audioError = '';
+    audioStartedAt = 0;
+    audioProgressAt = 0;
+    audioProgressTime = -1;
+    audioRetries = 0;
+    audioRetryAt = 0;
     destroyPlayer();
     renderAudio();
   }
@@ -330,7 +390,7 @@
     if (code === 'iframe_api') {
       state.audioError = 'Přehrávač YouTube se nenačetl – zkontrolujte připojení k internetu.';
     } else if (code === 'start') {
-      state.audioError = 'Stream se nespustil. Prohlížeč mohl zablokovat zvuk – klikněte na „Živé vysílání“ znovu.';
+      state.audioError = 'Stream se nespustil. Prohlížeč mohl zablokovat zvuk – klikněte kamkoli na tabuli, nebo kiosk spusťte s --autoplay-policy=no-user-gesture-required.';
     } else if (code === 101 || code === 150) {
       state.audioError = 'YouTube nedovolil přehrání na této stránce (stream zakázal vkládání).';
     } else if (code === 100) {
@@ -410,6 +470,9 @@
     state.audioStream = youtubeId(cfg.stream);
     state.audioPlaying = false;
     state.audioError = '';
+    audioStartedAt = Date.now();
+    audioProgressAt = 0;
+    audioProgressTime = -1;
     renderAudio();
     const key = state.key;
     loadYouTubeApi().then((YT) => {
@@ -424,20 +487,28 @@
             e.target.playVideo();
             /* když se stream do pár vteřin nerozjede (blokované přehrávání),
                menu to řekne místo věčného ticha */
-            audioStartTimer = setTimeout(() => {
-              if (state.audio && !state.audioPlaying && !state.audioError) audioFailed('start');
-            }, 9000);
+            if (!audioRetries) {
+              audioStartTimer = setTimeout(() => {
+                if (state.audio && !state.audioPlaying && !state.audioError) audioFailed('start');
+              }, 9000);
+            }
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
               const wasPlaying = state.audioPlaying;
               state.audioPlaying = true;
               state.audioError = '';
+              audioRetries = 0;
+              audioRetryAt = 0;
+              audioProgressAt = Date.now();
+              audioProgressTime = -1;
               if (audioStartTimer) { clearTimeout(audioStartTimer); audioStartTimer = null; }
               if (!wasPlaying) fadeIn();
               renderAudio();
             } else if (e.data === YT.PlayerState.ENDED) {
+              /* vysílání skončilo – hlídač ho za chvíli zkusí otevřít znovu */
               state.audioPlaying = false;
+              audioStartedAt = Date.now();
               renderAudio();
             }
           },
@@ -445,6 +516,64 @@
         }
       });
     }).catch(() => audioFailed('iframe_api'));
+  }
+
+  /* hlídač přehrávače: ticho ani zamrzlý obraz nesmí zůstat do rána.
+     Když stream nehraje nebo se jeho čas neposouvá, zkusí ho znovu otevřít;
+     po třech pokusech dá minutu klidu a pak to zkusí znovu. */
+  function audioWatchdog() {
+    if (!state.audio || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (audioRetryAt) {
+      if (now >= audioRetryAt) {
+        audioRetryAt = 0;
+        audioRetries = 0;
+        startAudio();
+      }
+      return;
+    }
+    /* prohlížeč zvuk zablokoval – čekáme na klik nebo klávesu, marné pokusy nemají smysl */
+    if (audioRetryArmed) return;
+    if (state.audioPlaying) {
+      let t = -1;
+      try { t = ytPlayer && ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : -1; } catch (e) { t = -1; }
+      /* u živého přenosu se čas posouvá; nula znamená „ještě nevím“, ne zaseknutí */
+      if (t > 0) {
+        if (t !== audioProgressTime) {
+          audioProgressTime = t;
+          audioProgressAt = now;
+        } else if (audioProgressAt && now - audioProgressAt > AUDIO_STALL_MS) {
+          retryAudio('přenos se zasekl');
+        }
+      }
+      return;
+    }
+    if (!audioStartedAt) { audioStartedAt = now; return; }
+    if (now - audioStartedAt > AUDIO_START_GRACE_MS) retryAudio('stream se nespustil');
+  }
+
+  function retryAudio(reason) {
+    state.audioPlaying = false;
+    if (audioRetries >= AUDIO_RETRY_MAX) {
+      audioRetryAt = Date.now() + AUDIO_RETRY_COOLDOWN_MS;
+      state.audioError = 'Vysílání se nedaří obnovit (' + reason + ') – tabule to zkusí znovu za minutu.';
+      renderAudio();
+      return;
+    }
+    audioRetries++;
+    audioStartedAt = 0;
+    audioProgressAt = 0;
+    audioProgressTime = -1;
+    startAudio();
+    renderAudio();
+  }
+
+  /* co tabule řekne serveru o zvuku – v /api/health je pak vidět i ticho na kiosku */
+  function audioStatusParam() {
+    if (!state.audio) return 'off';
+    if (state.audioPlaying) return 'playing';
+    if (state.audioError) return audioRetryArmed ? 'blocked' : 'failed';
+    return audioRetries ? 'retrying' : 'starting';
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -596,6 +725,18 @@
     return Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
   }
 
+  /* kiosk, který dlouho nedostal čerstvá data, se sám reloadne – na zdi by jinak
+     zůstal zamrzlý stav až do ručního zásahu; reload nejvýš jednou za 10 minut */
+  function reloadIfStale() {
+    if (!state.kiosk || !state.key || !state.lastOkAt) return;
+    if (Date.now() - state.lastOkAt < STALE_RELOAD_MS) return;
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0; } catch (e) { last = 0; }
+    if (last && Date.now() - last < STALE_RELOAD_MS) return;
+    try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+    location.reload();
+  }
+
   /* verze, stáří posledních dat a online/offline – schované v „Stav a nastavení“ */
   function renderAppStatus() {
     const el = $('appStatus');
@@ -621,7 +762,7 @@
     /* kiosk se hlásí serveru (kiosk=1), aby /api/health ukázalo, že tabule opravdu běží;
        jede to po stejných požadavcích jako data, takže to nestojí žádný dotaz navíc */
     fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode +
-      (state.kiosk ? '&kiosk=1' : ''), { cache: 'no-store' })
+      (state.kiosk ? '&kiosk=1&audio=' + audioStatusParam() : ''), { cache: 'no-store' })
       .then((r) => {
         /* offline odpověď ze service workeru poznáme podle hlavičky */
         const offline = r.headers.get('X-Tabule-Offline') === '1';
@@ -1055,7 +1196,10 @@
 
     readParams();
     setMode(state.mode);
-    syncAudio();
+    /* odkazy na vysílání jsou v audio.json – až po jejich načtení má smysl spouštět zvuk */
+    loadAudioConfig();
+    setInterval(audioWatchdog, AUDIO_WATCH_MS);
+    setInterval(reloadIfStale, 30000);
 
     if (state.key) {
       setStatus('', 'Načítám data ze Správy železnic…');

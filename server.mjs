@@ -105,12 +105,16 @@ let healthCache = null;
 /* poslední oznámení z kiosku (pozná se podle parametru kiosk=1) */
 let kioskPing = null;
 
+const KIOSK_AUDIO = ['playing', 'starting', 'retrying', 'failed', 'blocked', 'off'];
+
 function noteKiosk(params, agent) {
   if (!/^(1|true|yes)$/i.test((params.get('kiosk') || '').trim())) return;
+  const audio = (params.get('audio') || '').trim();
   kioskPing = {
     at: Date.now(),
     key: params.get('key') || '',
     mode: params.get('mode') === 'arr' ? 'arr' : 'dep',
+    audio: KIOSK_AUDIO.indexOf(audio) >= 0 ? audio : '',
     agent: String(agent || '').slice(0, 90)
   };
 }

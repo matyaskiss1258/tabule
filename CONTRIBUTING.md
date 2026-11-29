@@ -23,18 +23,19 @@ kinds are welcome: bug reports, documentation fixes, new features and tests.
 4. Run the checks before opening a pull request:
 
    ```bash
-   npm run check      # syntax + version consistency
+   npm run check      # syntax, version consistency, audio.json
    npm test           # parser tests (12 cases)
    ```
 
 ## Project layout
 
 * `public/` – static frontend (`index.html`, `app.js`, `styles.css`, `sw.js`).
-* `server.mjs` – local development server (serves `public/` + `/api/board`).
-* `worker.js` – Cloudflare Worker (production, serves assets + API proxy).
+* `server.mjs` – server (serves `public/` + `/api/*`), used locally and as the API on Vercel.
 * `board-parser.js` – shared parser for Správa železnic data (tested).
 * `stations.json` / `stations-data.js` – station list (2 689 entries).
-* `scripts/` – helper scripts (e.g. `check-version.mjs`).
+* `public/audio.json` – live stream URL per station key. It is data, not code, so changing it needs no `?v=` bump.
+* `kiosk/` – ready-made kiosk launchers (Windows `.bat`, Linux `.service`).
+* `scripts/` – helper scripts (`check-version.mjs`, `check-audio.mjs`).
 * `.github/workflows/` – CI (runs on push/PR to `main`).
 
 ## Versioning convention
