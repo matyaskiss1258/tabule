@@ -25,6 +25,8 @@ button{font-family:inherit}
 }
 /* nová stanice se na tabuli nerozsvítí rázem, ale plynule – hlavně v panelu na druhé obrazovce */
 .kiosk.is-reveal{animation:kReveal 1.6s ease both}
+/* při přepnutí na jinou tabuli nejdřív ztmavnout, pak rozsvítit */
+.kiosk.is-switching{opacity:0;transition:opacity .3s ease}
 @keyframes kReveal{from{opacity:0}to{opacity:1}}
 
 /* ---------- hlavička ---------- */

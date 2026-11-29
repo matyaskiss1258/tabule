@@ -896,6 +896,14 @@
     renderAudio();
   }
 
+  /* zastavení vysílání na druhou obrazovku: panel zčerná a ztichne, menu si stanici pamatuje */
+  function stopPanelBroadcast() {
+    if (!panelIsOpen()) return;
+    sendToPanel({ type: 'blank' });
+    panelNote = 'Vysílání na panel zastaveno – panel zčernal a ztichl.';
+    renderPanelSetup();
+  }
+
   /* návrat k jedné obrazovce: panel zavřít, zapomenout režim menu a načíst tabuli */
   function resetToSingle() {
     closePanelWindow();
@@ -919,6 +927,7 @@
     const msg = $('panelMsg');
     const openBtn = $('panelOpen');
     const closeBtn = $('panelClose');
+    const blankBtn = $('panelBlank');
     const resetBtn = $('panelReset');
     if (!status) return;
     const open = state.panelConnected || panelIsOpen();
@@ -931,6 +940,7 @@
     status.className = 'set-chip ' + (open ? 'is-on' : 'is-off');
     if (openBtn) openBtn.hidden = open;
     if (closeBtn) closeBtn.hidden = !open;
+    if (blankBtn) blankBtn.hidden = !open;
     if (resetBtn) resetBtn.hidden = !isMenuMode();
     if (msg) {
       msg.textContent = open
@@ -1126,21 +1136,39 @@
   /* jedno místo, kde se stanice opravdu přepne – používá ho menu i panel */
   function showBoard(key, mode, name) {
     if (!key) return;
-    state.key = String(key);
-    state.name = name || '';
-    state.mode = mode === 'arr' ? 'arr' : 'dep';
-    state.rows = [];
-    state.signature = '';
-    state.large = false;
-    state.loaded = false;
-    state.failAt = 0;
-    setMode(state.mode);
-    syncAudio();
-    renderRows();
-    updateBlank();
-    revealBoard();
-    setStatus('', 'Načítám data ze Správy železnic…');
-    startPolling();
+    /* přechod na jinou tabuli: nejdřív fade-out, pak výměna a fade-in */
+    const switching = !!state.key && (String(key) !== state.key || (mode === 'arr' ? 'arr' : 'dep') !== state.mode);
+    const apply = () => {
+      state.key = String(key);
+      state.name = name || '';
+      state.mode = mode === 'arr' ? 'arr' : 'dep';
+      state.rows = [];
+      state.signature = '';
+      state.large = false;
+      state.loaded = false;
+      state.failAt = 0;
+      setMode(state.mode);
+      syncAudio();
+      renderRows();
+      updateBlank();
+      revealBoard();
+      setStatus('', 'Načítám data ze Správy železnic…');
+      startPolling();
+    };
+    if (switching && !systemStill()) {
+      const el = document.querySelector('.kiosk');
+      if (el) {
+        el.classList.remove('is-reveal');
+        el.classList.add('is-switching');
+      }
+      setTimeout(() => {
+        const el2 = document.querySelector('.kiosk');
+        if (el2) el2.classList.remove('is-switching');
+        apply();
+      }, 320);
+    } else {
+      apply();
+    }
   }
 
   /* panel bez vybrané stanice: černá obrazovka, žádné dotazy */
@@ -1610,6 +1638,7 @@
     /* panel na druhé obrazovce: otevření a zavření z menu */
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
+    $('panelBlank').addEventListener('click', stopPanelBroadcast);
     $('panelReset').addEventListener('click', resetToSingle);
 
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
