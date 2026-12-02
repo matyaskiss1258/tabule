@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.1';
+  const APP_RELEASE = '1.3.2';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v32';
+  const APP_BUILD = 'v33';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -1592,7 +1592,6 @@
       '<span class="st-item"><b>Řádků</b> ' + state.rows.length + '</span>';
     renderDiagnostics();
     renderUpdate();
-    renderQr();
     loadHealth();
   }
 
@@ -1704,25 +1703,6 @@
   function reloadForUpdate() {
     if (autoReloadTimer) { clearTimeout(autoReloadTimer); autoReloadTimer = null; }
     location.reload();
-  }
-
-  /* ---------------- QR kód s adresou tabule ---------------- */
-  /* kreslí ho veřejná služba, proto se načítá až když je nastavení otevřené */
-  let qrValue = '';
-  function renderQr() {
-    const img = $('qrImg');
-    if (!img || !state.key) return;
-    const url = location.origin + location.pathname + '?key=' +
-      encodeURIComponent(state.key) + '&mode=' + state.mode;
-    const link = $('qrLink');
-    if (link) {
-      link.href = url;
-      link.textContent = location.host;
-    }
-    if (url === qrValue) return;
-    qrValue = url;
-    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=8&data=' +
-      encodeURIComponent(url);
   }
 
   /* Jedna klávesa přepne odjezdy a příjezdy – bez chození do menu. */

@@ -265,13 +265,7 @@ Vypínač **V noci ztlumit tabuli** ztmaví tabuli v čase, který si sami nasta
 
 Tabule se každých 5 minut ptá na `version.json`. Když je na serveru novější vydání, objeví se v patičce „Nová verze … – stiskněte R“ a v „Stav a nastavení“ tlačítko **Obnovit na novou verzi**. Kiosk, který má stanici v adrese (`?key=…&kiosk=1`), se po nasazení obnoví sám po 30 vteřinách – jinak by na zdi mohl běžet starý build celé dny.
 
-### Otevřít na telefonu
-
-QR kód v „Stav a nastavení“ vede na právě zobrazenou tabuli. Obrázek kreslí veřejná služba `api.qrserver.com`, proto se načítá až po rozbalení nastavení; bez internetu se prostě neukáže a adresa je pod ním jako odkaz.
-
 ---
-
-Vypínač **Oblíbené a nedávné stanice** je výchozně vypnutý – dokud ho nezapnete, tabule si o vybraných stanicích nic nepamatuje. Po zapnutí:\n\n- hvězdička v nabídce stanici přidá mezi oblíbené (a zase odebere),\n- naposledy zobrazené stanice se nabídnou nahoře v seznamu,\n- seznam se ukládá jen v tomto prohlížeči (`cdTabule.stations.v1`), nikam se neposílá.\n\n### Střídání stanic\n\nKdyž máte aspoň dvě oblíbené stanice, jde zapnout **Střídat oblíbené stanice** a zvolit, po jak dlouhé době se má tabule přepnout na další (30 s, minuta, 5 minut). Hodí se na kiosk, který má střídat víc nádraží; volba je jen v menu a kdykoli se dá vypnout.\n\n### Noční ztlumení\n\nVypínač **V noci ztlumit tabuli** ztmaví tabuli v čase, který si sami nastavíte (výchozí 22:00–06:00). Okno může přesahovat půlnoc i být přes den. Čas se počítá podle serveru, ne podle hodin zařízení, takže ztlumení začne správně i na kiosku s rozbitým časem. Volba i časy se pamatují (`cdTabule.settings.v2`).\n\n### Nová verze\n\nTabule se každých 5 minut ptá na `version.json`. Když je na serveru novější vydání, objeví se v patičce „Nová verze … – stiskněte R“ a v „Stav a nastavení“ tlačítko **Obnovit na novou verzi**. Kiosk, který má stanici v adrese (`?key=…&kiosk=1`), se po nasazení obnoví sám po 30 vteřinách – jinak by mohl na zdi běžet starý build celé dny.\n\n### Otevřít na telefonu\n\nQR kód v „Stav a nastavení“ vede na právě zobrazenou tabuli. Obrázek kreslí veřejná služba `api.qrserver.com`, proto se načítá až po rozbalení nastavení; bez internetu se prostě neukáže a adresa je pod ním jako odkaz.\n\n---
 
 ## 🔗 Adresa tabule (parametry v URL)
 
@@ -501,7 +495,7 @@ Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba
 | `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
 | `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
 
-`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.1", "build": "v32" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
+`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.2", "build": "v33" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
 
 ### `/api/board`
 
@@ -869,7 +863,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.3.1** – aktuální vydání: doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
+- **v1.3.2** – aktuální vydání: odebrán QR kód z „Stav a nastavení“ (nepotřebný) a opravena duplicitní sekce v README.
+- **v1.3.1** – doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
 - **v1.3.0** – rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
 - **v1.2.0** – přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
 

@@ -775,7 +775,7 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .picker-list .fav.is-on svg path{fill:currentColor}
 .picker-list .fav:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:-2px}
 
-/* ---------- další nastavení: select, časy, QR ---------- */
+/* ---------- další nastavení: select a časy ---------- */
 .picker-set select{
   width:100%;min-height:30px;padding:5px 9px;border-radius:8px;
   background:rgba(0,0,0,.28);color:#e8f1f8;border:1px solid rgba(255,255,255,.18);
@@ -793,11 +793,3 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .picker-diag{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#93a9bd;line-height:1.4}
 .picker-diag .st-line b{color:#7f97ab;font-weight:600}
 .picker-diag .st-warn{color:#ffb35c}
-.qr-wrap{display:flex;align-items:center;gap:10px}
-.qr-wrap img{
-  flex:0 0 auto;width:84px;height:84px;border-radius:8px;
-  background:#fff;padding:3px;
-}
-.qr-text{display:flex;flex-direction:column;gap:4px;min-width:0}
-.set-link{color:#ffd21e;font-size:11px;text-decoration:none;border-bottom:1px solid rgba(255,210,30,.5)}
-.set-link:hover{color:#fff;border-bottom-color:#fff}
