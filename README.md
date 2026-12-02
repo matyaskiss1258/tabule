@@ -501,7 +501,7 @@ Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba
 | `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
 | `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
 
-`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.0", "build": "v29" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
+`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.1", "build": "v30" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
 
 ### `/api/board`
 
@@ -869,7 +869,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.3.0** – aktuální vydání: rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
+- **v1.3.1** – aktuální vydání: doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
+- **v1.3.0** – rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
 - **v1.2.0** – přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
 
 Vydání jsou na [GitHub Releases](https://github.com/matyaskiss1258/tabule/releases) a každé má vlastní tag (`v1.0.0`, `v1.1.0`, …). Tag označuje commit, který je zrovna na `main`, takže vydání vždy odpovídá tomu, co běží na https://tabule-two.vercel.app/.

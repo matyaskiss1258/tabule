@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.0';
+  const APP_RELEASE = '1.3.1';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v29';
+  const APP_BUILD = 'v30';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -1275,7 +1275,7 @@
       const tags = (s.kind === 'fav' ? '<span class="pill pill-fav">oblíbená</span>' : '') +
         (s.kind === 'recent' ? '<span class="pill pill-recent">nedávná</span>' : '') +
         (state.key === s.key ? '<span class="pill">aktuální</span>' : '');
-      return '<li role="presentation">' +
+      return '<li role="presentation"' + (i === state.active ? ' class="active"' : '') + '>' +
         '<button type="button" role="option" aria-selected="' + (i === state.active) + '"' +
         ' class="' + (i === state.active ? 'active' : '') + '" data-key="' + esc(s.key) + '" data-name="' + esc(s.name) + '">' +
         '<span>' + esc(s.name) + '</span>' +
@@ -1284,7 +1284,11 @@
         (state.settings.fav
           ? '<button type="button" class="fav' + (fav ? ' is-on' : '') + '"' +
             ' data-fav-key="' + esc(s.key) + '" aria-pressed="' + fav + '"' +
-            ' aria-label="Oblíbená stanice: ' + esc(s.name) + '" title="Přidat mezi oblíbené">★</button>'
+            ' aria-label="' + (fav ? 'Odebrat z oblíbených: ' : 'Přidat do oblíbených: ') + esc(s.name) + '"' +
+            ' title="' + (fav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených') + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+              '<path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.6l6.1-.9z"/>' +
+            '</svg></button>'
           : '') +
         '</li>';
     }).join('');
@@ -2156,7 +2160,27 @@
     window.addEventListener('online', renderAppStatus);
     window.addEventListener('offline', renderAppStatus);
     /* po rozbalení se stav ukáže hned, ne až za vteřinu */
-    $('pickerMore').addEventListener('toggle', renderAppStatus);
+    $('pickerMore').addEventListener('toggle', () => {
+      renderAppStatus();
+      /* nastavení se po rozbalení posune na začátek – je hned vidět a jde se od něj
+         kolečkem vrátit nahoru na volbu režimu i stanice */
+      if (!$('pickerMore').open) return;
+      const body = $('stationPicker').querySelector('.picker-body');
+      if (!body) return;
+      const shift = $('pickerMore').getBoundingClientRect().top - body.getBoundingClientRect().top;
+      body.scrollTop = Math.max(0, body.scrollTop + shift - 8);
+    });
+
+    /* kolečko myši nad hlavičkou, patou nebo okolím karty posouvá menu taky –
+       jinak to vypadá, že se v nastavení nedá dostat nahoru */
+    $('stationPicker').addEventListener('wheel', (e) => {
+      const body = $('stationPicker').querySelector('.picker-body');
+      if (!body || !pickerOpen()) return;
+      if (e.target.closest && e.target.closest('.picker-body')) return;
+      if (body.scrollHeight <= body.clientHeight + 1) return;
+      body.scrollTop += e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
 
     $('modeStep').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mode]');
@@ -2172,8 +2196,11 @@
         closePicker();
         return;
       }
+      /* v otevřeném nastavení šipky posouvají obsah, ne výběr režimu */
+      const inSettings = !!(document.activeElement && document.activeElement.closest &&
+        document.activeElement.closest('#pickerMore'));
       /* první krok menu: šipky nahoru/dolů vybírají režim, Enter potvrdí */
-      if ($('stationPicker').classList.contains('open') && !$('modeStep').hidden) {
+      if ($('stationPicker').classList.contains('open') && !$('modeStep').hidden && !inSettings) {
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault();
           selectMode((e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1);

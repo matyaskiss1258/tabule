@@ -744,34 +744,46 @@ body.is-blank .kiosk{
 body.is-dim .kiosk{filter:brightness(.62)}
 
 /* ---------- oblíbené a nedávné stanice v nabídce ---------- */
-.picker-list li{display:flex;align-items:center;gap:2px}
-.picker-list li>button[data-key]{flex:1;min-width:0}
+/* zvýraznění drží celý řádek, takže hvězdička nevisí mimo něj */
+.picker-list li{display:flex;align-items:center;border-radius:9px;transition:background .14s ease}
+.picker-list li:hover{background:rgba(255,255,255,.06)}
+.picker-list li.active{background:rgba(255,210,30,.12)}
+.picker-list li.empty{display:block}
+.picker-list li>button[data-key]{flex:1;min-width:0;border-radius:9px 0 0 9px;background:none}
+.picker-list li>button[data-key]:hover,
+.picker-list li.active>button[data-key]{background:none}
 .picker-list .pick-tags{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
 .picker-list .pill-fav{background:#ffd21e;color:#0a1c2e}
 .picker-list .pill-recent{background:rgba(255,255,255,.14);color:#c6d6e4}
+/* hvězdička: čtvercové tlačítko s ikonou přesně uprostřed */
 .picker-list .fav{
-  position:relative;flex:0 0 auto;width:30px;height:30px;padding:0;
-  display:grid;place-items:center;background:none;border:0;border-radius:8px;
-  color:#5d7085;font-size:15px;line-height:1;cursor:pointer;
-  transition:color .15s ease,background .15s ease;
+  flex:0 0 auto;width:32px;height:32px;margin:0 4px 0 2px;padding:0;
+  display:grid;place-items:center;
+  background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:8px;
+  color:#6f8ba2;cursor:pointer;
+  transition:color .15s ease,background .15s ease,border-color .15s ease;
 }
+.picker-list .fav svg{width:18px;height:18px;display:block}
+.picker-list .fav svg path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .picker-list .fav::before{content:none}
-.picker-list .fav:hover{color:#ffd21e;background:rgba(255,210,30,.1)}
-.picker-list .fav.is-on{color:#ffd21e}
+.picker-list .fav:hover{color:#ffd21e;background:rgba(255,210,30,.14);border-color:rgba(255,210,30,.4)}
+.picker-list .fav.is-on{color:#ffd21e;background:rgba(255,210,30,.16);border-color:rgba(255,210,30,.45)}
+.picker-list .fav.is-on svg path{fill:currentColor}
 .picker-list .fav:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:-2px}
 
 /* ---------- další nastavení: select, časy, QR ---------- */
 .picker-set select{
-  width:100%;padding:7px 9px;border-radius:8px;
+  width:100%;min-height:30px;padding:5px 9px;border-radius:8px;
   background:rgba(0,0,0,.28);color:#e8f1f8;border:1px solid rgba(255,255,255,.18);
-  font:inherit;font-size:12px;cursor:pointer;
+  font:inherit;font-size:12px;cursor:pointer;color-scheme:dark;
 }
 .picker-set select:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:1px}
-.set-times{display:flex;gap:10px;flex-wrap:wrap}
-.set-times label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#93a9bd}
+.set-times{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.set-times label{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:400;color:#93a9bd}
 .set-times input[type=time]{
-  padding:5px 7px;border-radius:7px;font:inherit;font-size:12px;
+  height:30px;padding:0 8px;border-radius:7px;font:inherit;font-size:12px;
   background:rgba(0,0,0,.28);color:#e8f1f8;border:1px solid rgba(255,255,255,.18);
+  color-scheme:dark;
 }
 .set-times input[type=time]:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:1px}
 .picker-diag{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#93a9bd;line-height:1.4}
