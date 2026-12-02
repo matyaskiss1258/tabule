@@ -18,12 +18,6 @@
   /* volba z hlavního menu: plynulý posun řádků (FLIP) jde vypnout na slabším počítači;
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
-  /* verze buildu – bere se z odkazu na app.js (?v=6), takže se nemůže rozejít s nasazením */
-  const APP_VERSION = (function () {
-    const src = document.currentScript && document.currentScript.src;
-    const m = src ? /[?&]v=([^&]+)/.exec(src) : null;
-    return m ? m[1] : '';
-  })();
   /* číslo vydání na GitHubu – musí sedět s tagem release */
   const APP_RELEASE = '1.2.0';
 
@@ -40,12 +34,10 @@
     rows: [],
     signature: '',
     pollTimer: null,
-    stationTimer: null,
     stations: [],
     large: false, /* velká stanice – ukazuje se až MAX_ROWS_BIG spojů */
     active: 0,
     results: [],
-    loading: false,
     kiosk: false,
     panel: false, /* tohle okno je panel na druhé obrazovce (bez menu) */
     menu: false, /* tohle okno je ovládací menu – tabule v něm nikdy není */
@@ -85,8 +77,6 @@
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\s+/g, ' ').trim();
   }
-
-  function pad2(n) { return String(n).padStart(2, '0'); }
 
   /* časy tabule jsou v českém pásmu, proto i hodiny zobrazujeme v Europe/Prague */
   const TZ = { timeZone: 'Europe/Prague' };
