@@ -29,10 +29,12 @@ button{font-family:inherit}
 .kiosk.is-switching{opacity:0;transition:opacity .3s ease}
 @keyframes kReveal{from{opacity:0}to{opacity:1}}
 
-/* instagram logo se na hover zbarví */
-.author-ig .ig-color{display:none}
-.author-ig:hover .ig-mono{display:none}
-.author-ig:hover .ig-color{display:block}
+/* instagram logo se na hover zbarví (výchozí je jednobarevné) */
+.picker-author .author-ig .ig-color{display:none}
+.picker-author .author-ig:hover .ig-mono,
+.picker-author .author-ig:focus-visible .ig-mono{display:none}
+.picker-author .author-ig:hover .ig-color,
+.picker-author .author-ig:focus-visible .ig-color{display:block}
 
 /* ---------- hlavička ---------- */
 .k-head{
