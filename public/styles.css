@@ -757,13 +757,17 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .picker-list .pill-recent{background:rgba(255,255,255,.14);color:#c6d6e4}
 /* hvězdička: čtvercové tlačítko s ikonou přesně uprostřed */
 .picker-list .fav{
-  flex:0 0 auto;width:32px;height:32px;margin:0 4px 0 2px;padding:0;
-  display:grid;place-items:center;
+  flex:0 0 auto;width:30px;height:30px;margin:0 5px 0 2px;padding:0;
+  display:grid;place-items:center;place-content:center;
   background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:8px;
   color:#6f8ba2;cursor:pointer;
   transition:color .15s ease,background .15s ease,border-color .15s ease;
 }
-.picker-list .fav svg{width:18px;height:18px;display:block}
+.picker-list .fav svg{width:16px;height:16px;display:block}
+/* dlouhý název stanice se zkrátí, aby se řádek nerozpadl */
+.picker-list li>button[data-key]>span:first-child{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 .picker-list .fav svg path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .picker-list .fav::before{content:none}
 .picker-list .fav:hover{color:#ffd21e;background:rgba(255,210,30,.14);border-color:rgba(255,210,30,.4)}
