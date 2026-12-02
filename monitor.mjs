@@ -48,7 +48,10 @@ async function check() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) {
-      const detail = body && body.source && body.source.error ? ' – ' + body.source.error : '';
+      const src = (body && body.source) || {};
+      const detail = src.error
+        ? ' – ' + src.error
+        : (src.drift ? ' – stránka SŽ má jiný vzhled, data nejdou přečíst' : '');
       throw new Error('health ' + res.status + detail);
     }
     fails = 0;
@@ -56,6 +59,8 @@ async function check() {
     let line = stamp() + '  OK    ' + (source.station || 'tabule') +
       ' · ' + (source.rows == null ? '?' : source.rows) + ' spojů' +
       ' · ' + (source.ms == null ? '?' : source.ms) + ' ms';
+    /* prázdná tabule není výpadek, ale může znamenat, že web SŽ změnil vzhled */
+    if (source.empty) line += '  (zdroj vrací 0 spojů – zkontrolujte, jestli se nezměnil vzhled stránky SŽ)';
     const kiosk = body.kiosk;
     if (kiosk) {
       line += ' · kiosk ' + kiosk.ageSec + ' s';

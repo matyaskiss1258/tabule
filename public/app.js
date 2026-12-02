@@ -19,7 +19,16 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.2.0';
+  const APP_RELEASE = '1.3.0';
+  /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
+  const APP_BUILD = 'v29';
+  /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
+  const VERSION_URL = 'version.json';
+  const VERSION_CHECK_MS = 5 * 60 * 1000;
+  const UPDATE_RELOAD_KEY = 'cdTabule.updateReload.v1';
+  /* nastavení, které si uživatel volí v menu (oblíbené, střídání, ztlumení) */
+  const SETTINGS_KEY = 'cdTabule.settings.v2';
+  const STATIONS_KEY = 'cdTabule.stations.v1';
 
   /* živé vysílání ke stanici – jen zvuk streamu z YouTube.
      Odkazy nejsou v kódu, ale v `public/audio.json`: klíč je klíč stanice, hodnota
@@ -58,7 +67,26 @@
     audioPlaying: false, /* přehrávač opravdu hraje (ne jen ticho po kliknutí) */
     audioError: '', /* proč se stream nepodařilo přehrát */
     volume: 100, /* hlasitost živého vysílání – načte se z úložiště níž */
-    dataFromCache: false /* poslední odpověď přišla ze service workeru, ne ze sítě */
+    dataFromCache: false, /* poslední odpověď přišla ze service workeru, ne ze sítě */
+    skew: 0, /* rozdíl hodin zařízení proti serveru (ms) – čas se bere ze serveru */
+    drift: false, /* tabule SŽ změnila vzhled a data nejdou přečíst */
+    hidden: false, /* okno je na pozadí – dotazy na data se pozastaví */
+    startedAt: 0, /* kdy se začalo načítat – než přijde první odpověď */
+    lastLatency: 0, /* jak dlouho trvalo poslední načtení (ms) */
+    urlKey: '', /* stanice z adresy (?key=…) – kiosk s ní umí bezpečně obnovit stránku */
+    settings: {
+      fav: false, /* oblíbené a nedávné stanice (opt-in, jinak se nic neukládá) */
+      rotate: false, /* střídání oblíbených stanic */
+      rotateSec: 60,
+      dim: false, /* noční ztlumení */
+      dimFrom: '22:00',
+      dimTo: '06:00'
+    },
+    favKeys: [], /* oblíbené stanice (klíče, v pořadí) */
+    recentKeys: [], /* naposledy zobrazené stanice (klíče, nejnovější první) */
+    update: null, /* na serveru je novější verze */
+    health: null, /* poslední odpověď /api/health pro diagnostiku */
+    healthAt: 0
   };
 
   const $ = (id) => document.getElementById(id);
@@ -87,6 +115,12 @@
     return d.toLocaleTimeString('cs-CZ', { ...TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
   }
 
+  /* hodiny bereme ze serveru: data ze SŽ nesou čas, kdy je server stáhl.
+     Když se hodiny zařízení rozcházejí, tabule si to srovná (na ~1 s). */
+  function now() {
+    return Date.now() + state.skew;
+  }
+
   /* ---------------- odjezdy / příjezdy ---------------- */
   const COLUMNS = {
     dep: [['Pravidelný', 'Time'], ['Očekávaný', 'Estimated'], ['Vlak', 'Train'], ['Linka', 'Line'],
@@ -97,8 +131,22 @@
 
   function renderCols() {
     $('cols').innerHTML = COLUMNS[state.mode].map(([cz, en]) =>
-      '<div><b>' + cz + '</b><span>' + en + '</span></div>'
+      '<div role="columnheader"><b>' + cz + '</b><span>' + en + '</span></div>'
     ).join('');
+  }
+
+  /* co tabule zobrazuje – čtečky obrazovky se podle toho orientují */
+  function updateTableLabel() {
+    const table = $('boardTable');
+    if (!table) return;
+    table.setAttribute('aria-label', (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') +
+      (state.name ? ' – ' + state.name : '') + ', tabule Správy železnic');
+  }
+
+  /* hlášení pro čtečky obrazovky – tabulka samotná se nehlásí po každé vteřině */
+  function announce(text) {
+    const el = $('srStatus');
+    if (el) el.textContent = text;
   }
 
   function setMode(mode) {
@@ -108,6 +156,7 @@
     $('boardTitle').innerHTML = arrival ? 'Příjezd <em>/ Arrival</em>' : 'Odjezd <em>/ Departure</em>';
     $('boardSub').textContent = '';
     renderCols();
+    updateTableLabel();
     document.title = (arrival ? 'Příjezdy' : 'Odjezdy') +
       (state.name ? ' · ' + state.name : '') + ' · Správa železnic';
     state.signature = '';
@@ -118,7 +167,7 @@
   /* ---------------- hodiny ---------------- */
   function tickClock() {
     /* dvojtečka u hodin bliká ve stejné fázi jako časy na tabuli */
-    const t = hhmm(new Date());
+    const t = hhmm(new Date(now()));
     const i = t.indexOf(':');
     $('clock').innerHTML = i > 0
       ? esc(t.slice(0, i)) + '<span class="k-colon">:</span>' + esc(t.slice(i + 1))
@@ -131,7 +180,7 @@
     const parts = new Intl.DateTimeFormat('en-GB', {
       ...TZ, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit'
-    }).formatToParts(new Date());
+    }).formatToParts(new Date(now()));
     const o = {};
     parts.forEach((p) => { o[p.type] = p.value; });
     return { h: Number(o.hour) % 24, mi: Number(o.minute), s: Number(o.second) };
@@ -148,10 +197,10 @@
   }
 
   function updateBlink() {
-    const now = Date.now();
+    const at = now();
     const cells = document.querySelectorAll('#rows [data-blink]');
     for (let i = 0; i < cells.length; i++) {
-      const diff = (Number(cells[i].dataset.blink) - now) / 1000;
+      const diff = (Number(cells[i].dataset.blink) - at) / 1000;
       /* bliká se od 3 minut před časem až do zmizení spoje z tabule;
          když přijde zpoždění, cílem je očekávaný čas, takže blikání počká na něj */
       cells[i].classList.toggle('blink', diff <= 180);
@@ -160,7 +209,7 @@
 
   /* všechny blikající časy blikají společně – fáze je daná hodinami, ne okamžikem rozsvícení */
   function tickBlinkPhase() {
-    document.documentElement.classList.toggle('blink-off', Date.now() % 1000 >= 500);
+    document.documentElement.classList.toggle('blink-off', now() % 1000 >= 500);
   }
 
   /* ---------------- nastavení: animace posunu řádků ---------------- */
@@ -198,6 +247,172 @@
   function setFlip(on) {
     applyFlip(on);
     try { localStorage.setItem(ANIM_KEY, state.flip ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- nastavení: stanice, střídání, noční ztlumení ---------------- */
+  function readSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
+    if (saved && typeof saved === 'object') {
+      const s = state.settings;
+      s.fav = saved.fav === true;
+      s.rotate = saved.rotate === true;
+      s.rotateSec = [30, 60, 300].indexOf(Number(saved.rotateSec)) >= 0 ? Number(saved.rotateSec) : 60;
+      s.dim = saved.dim === true;
+      s.dimFrom = /^\d{2}:\d{2}$/.test(String(saved.dimFrom)) ? saved.dimFrom : '22:00';
+      s.dimTo = /^\d{2}:\d{2}$/.test(String(saved.dimTo)) ? saved.dimTo : '06:00';
+    }
+    readStations();
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) { /* bez úložiště */ }
+  }
+
+  /* oblíbené a nedávné stanice se ukládají jen když si to uživatel zapne;
+     do té doby si tabule o stanicích nic nepamatuje */
+  function readStations() {
+    state.favKeys = [];
+    state.recentKeys = [];
+    if (!state.settings.fav) return;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STATIONS_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved || typeof saved !== 'object') return;
+    const clean = (list) => (Array.isArray(list) ? list : [])
+      .map((k) => String(k))
+      .filter((k) => /^\d+$/.test(k))
+      .slice(0, 12);
+    state.favKeys = clean(saved.fav);
+    state.recentKeys = clean(saved.recent).filter((k) => state.favKeys.indexOf(k) === -1);
+  }
+
+  function saveStations() {
+    if (!state.settings.fav) {
+      try { localStorage.removeItem(STATIONS_KEY); } catch (e) { /* ignore */ }
+      return;
+    }
+    try {
+      localStorage.setItem(STATIONS_KEY, JSON.stringify({ fav: state.favKeys, recent: state.recentKeys }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function stationByKey(key) {
+    for (let i = 0; i < state.stations.length; i++) {
+      if (state.stations[i].key === key) return state.stations[i];
+    }
+    return null;
+  }
+
+  function isFav(key) {
+    return state.favKeys.indexOf(key) >= 0;
+  }
+
+  function toggleFav(key) {
+    const at = state.favKeys.indexOf(key);
+    if (at >= 0) state.favKeys.splice(at, 1);
+    else state.favKeys.unshift(key);
+    saveStations();
+    renderSuggestions();
+    renderSettings();
+    scheduleRotation();
+  }
+
+  function rememberStation(key) {
+    if (!state.settings.fav || !key) return;
+    state.recentKeys = [key].concat(state.recentKeys.filter((k) => k !== key)).slice(0, 8);
+    saveStations();
+  }
+
+  function favorites() {
+    return state.favKeys.map(stationByKey).filter(Boolean);
+  }
+
+  /* ---------------- střídání oblíbených stanic ---------------- */
+  let rotateTimer = null;
+
+  function rotationActive() {
+    return !!(state.settings.fav && state.settings.rotate && state.key &&
+      !isMenuMode() && favorites().length >= 2);
+  }
+
+  /* zapíná se v menu a běží jen tam, kde je opravdu vidět tabule */
+  function scheduleRotation() {
+    if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+    if (!rotationActive()) { renderSettings(); return; }
+    rotateTimer = setInterval(rotateNext, Math.max(10, state.settings.rotateSec) * 1000);
+    renderSettings();
+  }
+
+  function rotateNext() {
+    if (!rotationActive() || pickerOpen() || document.visibilityState === 'hidden') return;
+    const list = favorites();
+    if (list.length < 2) return;
+    const at = list.map((s) => s.key).indexOf(state.key);
+    const next = list[(at + 1) % list.length];
+    if (!next || next.key === state.key) return;
+    showBoard(next.key, state.mode, next.name);
+  }
+
+  /* ---------------- noční ztlumení podle času, který si uživatel nastaví ---------------- */
+  function minutesOfDay(hhmmValue) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmmValue || ''));
+    if (!m) return null;
+    const h = Number(m[1]);
+    const mi = Number(m[2]);
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+
+  /* okno přes půlnoc (22:00–06:00) i přes den (12:00–13:00) */
+  function inTimeWindow(from, to) {
+    const a = minutesOfDay(from);
+    const b = minutesOfDay(to);
+    if (a == null || b == null || a === b) return false;
+    const n = pragueNow();
+    const t = n.h * 60 + n.mi;
+    return a < b ? (t >= a && t < b) : (t >= a || t < b);
+  }
+
+  function applyDim() {
+    const on = !!(state.settings.dim && inTimeWindow(state.settings.dimFrom, state.settings.dimTo));
+    document.body.classList.toggle('is-dim', on);
+    const chip = $('dimChip');
+    if (chip) {
+      chip.textContent = !state.settings.dim ? 'vypnuto' : (on ? 'ztlumeno' : 'nesvítí');
+      chip.className = 'set-chip ' + (state.settings.dim ? 'is-on' : 'is-off');
+    }
+  }
+
+  /* nastavení v menu ukazuje vždy to, co je opravdu uložené */
+  function renderSettings() {
+    const s = state.settings;
+    const set = (id, prop, value) => {
+      const el = $(id);
+      if (el && el[prop] !== value) el[prop] = value;
+    };
+    set('optFav', 'checked', s.fav);
+    set('optRotate', 'checked', s.rotate);
+    set('optRotateEvery', 'value', String(s.rotateSec));
+    set('optDim', 'checked', s.dim);
+    set('optDimFrom', 'value', s.dimFrom);
+    set('optDimTo', 'value', s.dimTo);
+    const chip = $('favChip');
+    if (chip) {
+      chip.textContent = !s.fav ? 'vypnuto' : state.favKeys.length + ' oblíbených';
+      chip.className = 'set-chip ' + (s.fav ? 'is-on' : 'is-off');
+    }
+    const info = $('favState');
+    if (info) {
+      const count = favorites().length;
+      info.textContent = !s.fav
+        ? 'Oblíbené se neukládají – tabule si nic o stanicích nepamatuje.'
+        : (count < 2
+          ? 'Označte hvězdičkou aspoň dvě stanice, mezi kterými se má tabule střídat.'
+          : 'Střídání má ' + count + ' stanic. Musí být zapnuté i volbou výš.');
+    }
+    const box = $('rotateEveryBox');
+    if (box) box.hidden = !s.rotate;
+    applyDim();
   }
 
   /* ---------------- živé audio stanice ---------------- */
@@ -995,6 +1210,8 @@
         renderSuggestions();
         /* stanice převzatá z panelu má konečně jméno */
         updateMenuHint();
+        renderSettings();
+        scheduleRotation();
       })
       .catch(() => {
         $('pickerHint').textContent = 'Seznam stanic se nepodařilo načíst. Spusťte prosím aplikaci přes server (node server.mjs).';
@@ -1018,10 +1235,34 @@
     return starts.concat(contains).slice(0, 9);
   }
 
+  /* nabídka stanic: při zapnutých oblíbených jdou nahoru oblíbené a nedávné */
+  function suggestionList(query) {
+    const q = fold(query);
+    const base = searchStations(query);
+    if (!q && state.settings.fav) {
+      const out = [];
+      const seen = new Set();
+      const push = (station, kind) => {
+        if (!station || seen.has(station.key)) return;
+        seen.add(station.key);
+        out.push({ key: station.key, name: station.name, kind });
+      };
+      state.favKeys.forEach((key) => push(stationByKey(key), 'fav'));
+      state.recentKeys.forEach((key) => push(stationByKey(key), 'recent'));
+      base.forEach((station) => push(station, ''));
+      return out.slice(0, 9);
+    }
+    return base.map((station) => ({
+      key: station.key,
+      name: station.name,
+      kind: state.settings.fav && isFav(station.key) ? 'fav' : ''
+    }));
+  }
+
   function renderSuggestions() {
     const list = $('stationSuggest');
     const hint = $('pickerHint');
-    state.results = searchStations($('stationSearch').value);
+    state.results = suggestionList($('stationSearch').value);
     if (!state.results.length) {
       list.innerHTML = '<li class="empty">Stanici jsme nenašli. Zkuste jiný začátek názvu.</li>';
       state.active = -1;
@@ -1029,13 +1270,24 @@
       return;
     }
     if (state.active < 0 || state.active >= state.results.length) state.active = 0;
-    list.innerHTML = state.results.map((s, i) =>
-      '<li role="presentation"><button type="button" role="option" aria-selected="' + (i === state.active) + '"' +
-      ' class="' + (i === state.active ? 'active' : '') + '" data-key="' + esc(s.key) + '" data-name="' + esc(s.name) + '">' +
-      '<span>' + esc(s.name) + '</span>' +
-      (state.key === s.key ? '<span class="pill">aktuální</span>' : '') +
-      '</button></li>'
-    ).join('');
+    list.innerHTML = state.results.map((s, i) => {
+      const fav = isFav(s.key);
+      const tags = (s.kind === 'fav' ? '<span class="pill pill-fav">oblíbená</span>' : '') +
+        (s.kind === 'recent' ? '<span class="pill pill-recent">nedávná</span>' : '') +
+        (state.key === s.key ? '<span class="pill">aktuální</span>' : '');
+      return '<li role="presentation">' +
+        '<button type="button" role="option" aria-selected="' + (i === state.active) + '"' +
+        ' class="' + (i === state.active ? 'active' : '') + '" data-key="' + esc(s.key) + '" data-name="' + esc(s.name) + '">' +
+        '<span>' + esc(s.name) + '</span>' +
+        (tags ? '<span class="pick-tags">' + tags + '</span>' : '') +
+        '</button>' +
+        (state.settings.fav
+          ? '<button type="button" class="fav' + (fav ? ' is-on' : '') + '"' +
+            ' data-fav-key="' + esc(s.key) + '" aria-pressed="' + fav + '"' +
+            ' aria-label="Oblíbená stanice: ' + esc(s.name) + '" title="Přidat mezi oblíbené">★</button>'
+          : '') +
+        '</li>';
+    }).join('');
     hint.textContent = state.stations.length
       ? 'Nalezeno ' + state.results.length + ' z ' + state.stations.length + ' stanic. Šipkami vybíráte, Enter potvrdí.'
       : 'Načítám seznam stanic…';
@@ -1054,7 +1306,7 @@
       '<span>' + main + '</span>' +
       '<span><kbd>Enter</kbd> potvrdit</span>' +
       '<span><kbd>Esc</kbd> zavřít</span>' +
-      '<span><kbd>S</kbd> menu · <kbd>F</kbd> celá obrazovka</span>';
+      '<span><kbd>S</kbd> menu · <kbd>M</kbd> odjezdy/příjezdy · <kbd>F</kbd> celá obrazovka</span>';
   }
 
   function modeButtons() {
@@ -1164,6 +1416,7 @@
   /* jedno místo, kde se stanice opravdu přepne – používá ho menu i panel */
   function showBoard(key, mode, name) {
     if (!key) return;
+    rememberStation(String(key));
     /* přechod na jinou tabuli: nejdřív fade-out, pak výměna a fade-in */
     const switching = !!state.key && (String(key) !== state.key || (mode === 'arr' ? 'arr' : 'dep') !== state.mode);
     const apply = () => {
@@ -1175,6 +1428,8 @@
       state.large = false;
       state.loaded = false;
       state.failAt = 0;
+      state.lastOkAt = 0;
+      state.drift = false;
       setMode(state.mode);
       syncAudio();
       renderRows();
@@ -1182,6 +1437,7 @@
       revealBoard();
       setStatus('', 'Načítám data ze Správy železnic…');
       startPolling();
+      scheduleRotation();
     };
     if (switching && !systemStill()) {
       const el = document.querySelector('.kiosk');
@@ -1238,6 +1494,7 @@
 
   function chooseStation(key, name) {
     if (!key) return;
+    rememberStation(String(key));
     if (isMenuMode()) {
       /* menu tabuli nezobrazuje – jen si zapamatuje volbu a pošle ji panelu */
       state.key = String(key);
@@ -1279,7 +1536,8 @@
   /* výpadek se v patičce objeví až po minutě bez čerstvých dat;
      dokud tabule nemá co zobrazit, zůstane u ní „Načítám…“ */
   function setOutageStatus(text) {
-    const age = state.lastOkAt ? Date.now() - state.lastOkAt : Infinity;
+    const since = state.lastOkAt || state.startedAt;
+    const age = since ? Date.now() - since : Infinity;
     if (age < QUIET_MS) {
       if (!state.rows.length) setStatus('', 'Načítám data ze Správy železnic…');
       else setStatus('', '');
@@ -1315,6 +1573,7 @@
     /* stav vysílání (běží / ticho / chyba) a panelu se v otevřeném menu obnovuje každou vteřinu */
     renderAudio();
     renderPanelSetup();
+    applyDim();
     const online = navigator.onLine !== false && !state.dataFromCache;
     let data = 'zatím žádná';
     if (state.loaded && state.lastOkAt) {
@@ -1322,15 +1581,165 @@
       data = hhmmss(new Date(state.lastOkAt)) + ' · ' + (sec < 3 ? 'právě teď' : 'před ' + ageText(sec));
     }
     el.innerHTML =
-      '<span class="st-item"><b>Verze</b> v' + esc(APP_RELEASE) + '</span>' +
+      '<span class="st-item"><b>Verze</b> v' + esc(APP_RELEASE) + ' · ' + esc(APP_BUILD) + '</span>' +
       '<span class="st-item"><b>Poslední data</b> ' + esc(data) + '</span>' +
       '<span class="st-item' + (online ? '' : ' st-off') + '"><i class="st-dot"></i>' +
-      (online ? 'Online' : (state.dataFromCache ? 'Offline · data z paměti' : 'Offline')) + '</span>';
+      (online ? 'Online' : (state.dataFromCache ? 'Offline · data z paměti' : 'Offline')) + '</span>' +
+      '<span class="st-item"><b>Řádků</b> ' + state.rows.length + '</span>';
+    renderDiagnostics();
+    renderUpdate();
+    renderQr();
+    loadHealth();
+  }
+
+  /* diagnostika: odkud data jdou, jak jsou stará a jestli se nerozešly hodiny */
+  function renderDiagnostics() {
+    const diag = $('appDiag');
+    if (!diag) return;
+    const health = state.health;
+    const source = health && health.source;
+    const items = [];
+    items.push('<span class="st-line"><b>Odezva serveru</b> ' +
+      (state.lastLatency ? state.lastLatency + ' ms' : '—') + '</span>');
+    items.push('<span class="st-line"><b>Hodiny</b> ' +
+      (state.skew === 0
+        ? 'v souladu se serverem'
+        : 'srovnáno o ' + Math.round(state.skew / 1000) + ' s') + '</span>');
+    items.push('<span class="st-line"><b>Zdroj dat</b> ' + (source
+      ? (health.ok
+        ? 'v pořádku · ' + (source.rows == null ? '?' : source.rows) + ' spojů' +
+          (source.ms == null ? '' : ' · ' + source.ms + ' ms')
+        : 'chyba' + (source.drift
+          ? ' · tabule SŽ změnila vzhled'
+          : source.error ? ' · ' + esc(source.error) : ''))
+      : 'nezjištěno') + '</span>');
+    items.push('<span class="st-line"><b>Offline kopie</b> ' +
+      (navigator.serviceWorker && navigator.serviceWorker.controller ? 'aktivní' : 'neaktivní') + '</span>');
+    if (state.drift) items.push('<span class="st-line st-warn"><b>Pozor</b> data ze SŽ nejdou přečíst</span>');
+    if (source && source.empty && health.ok) {
+      items.push('<span class="st-line st-warn"><b>Pozor</b> zdroj vrací 0 spojů</span>');
+    }
+    diag.innerHTML = items.join('');
+  }
+
+  /* zdraví zdroje se ptáme jen v otevřeném nastavení a nejvýš jednou za 15 s */
+  function loadHealth() {
+    if (state.healthAt && Date.now() - state.healthAt < 15000) return;
+    state.healthAt = Date.now();
+    fetch('/api/health', { cache: 'no-store' })
+      .then((r) => r.json().then((body) => ({ ok: r.ok, body })))
+      .then((res) => {
+        state.health = res.body || null;
+        state.healthAt = Date.now();
+        renderAppStatus();
+      })
+      .catch(() => {
+        state.health = null;
+        state.healthAt = Date.now();
+      });
+  }
+
+  /* ---------------- nová verze na serveru ---------------- */
+  /* kiosk může běžet celé dny; bez téhle kontroly by zůstal na starém buildu */
+  function checkVersion() {
+    fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info || !info.release) return;
+        const newer = info.release !== APP_RELEASE || (info.build && info.build !== APP_BUILD);
+        const before = !!state.update;
+        state.update = newer ? info : null;
+        /* když už novější verze není (rollback), zrušíme i čekající obnovení */
+        if (!newer && autoReloadTimer) {
+          clearTimeout(autoReloadTimer);
+          autoReloadTimer = null;
+        }
+        if (newer !== before) renderVersionNote();
+      })
+      .catch(() => { /* verzi teď nezjistíme – zkusí se příště */ });
+  }
+
+  function renderUpdate() {
+    const box = $('updateBox');
+    const msg = $('updateMsg');
+    if (!box) return;
+    box.hidden = !state.update;
+    if (state.update && msg) {
+      msg.textContent = 'Na serveru je novější verze v' + state.update.release +
+        '. Obnovením stránky se načte.';
+    }
+  }
+
+  /* na tabuli v patičce, v menu tlačítko; kiosk se stanicí v adrese se obnoví sám */
+  function renderVersionNote() {
+    renderUpdate();
+    const el = $('kUpdate');
+    if (el) {
+      el.hidden = !state.update;
+      el.textContent = state.update ? 'Nová verze v' + state.update.release + ' – stiskněte R' : '';
+    }
+    if (state.update) autoReloadOnce();
+  }
+
+  let autoReloadTimer = null;
+
+  function autoReloadOnce() {
+    /* kiosk, který má stanici v adrese, se po nasazení sám přepne na novou verzi;
+       bez stanice v adrese by po obnovení zčernal, proto ho obnoví až obsluha */
+    if (!state.kiosk || state.panel || !state.urlKey || autoReloadTimer) return;
+    let done = '';
+    try { done = sessionStorage.getItem(UPDATE_RELOAD_KEY) || ''; } catch (e) { done = ''; }
+    if (done === state.update.release) return;
+    try { sessionStorage.setItem(UPDATE_RELOAD_KEY, state.update.release); } catch (e) { /* ignore */ }
+    autoReloadTimer = setTimeout(() => {
+      autoReloadTimer = null;
+      location.reload();
+    }, 30000);
+  }
+
+  function reloadForUpdate() {
+    if (autoReloadTimer) { clearTimeout(autoReloadTimer); autoReloadTimer = null; }
+    location.reload();
+  }
+
+  /* ---------------- QR kód s adresou tabule ---------------- */
+  /* kreslí ho veřejná služba, proto se načítá až když je nastavení otevřené */
+  let qrValue = '';
+  function renderQr() {
+    const img = $('qrImg');
+    if (!img || !state.key) return;
+    const url = location.origin + location.pathname + '?key=' +
+      encodeURIComponent(state.key) + '&mode=' + state.mode;
+    const link = $('qrLink');
+    if (link) {
+      link.href = url;
+      link.textContent = location.host;
+    }
+    if (url === qrValue) return;
+    qrValue = url;
+    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=8&data=' +
+      encodeURIComponent(url);
+  }
+
+  /* Jedna klávesa přepne odjezdy a příjezdy – bez chození do menu. */
+  function switchMode() {
+    setMode(state.mode === 'arr' ? 'dep' : 'arr');
+    state.rows = [];
+    state.signature = '';
+    state.loaded = false;
+    state.drift = false;
+    renderRows();
+    announce(state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy');
+    if (state.key && !isMenuMode()) {
+      setStatus('', 'Načítám data ze Správy železnic…');
+      startPolling();
+    }
   }
 
   /* ---------------- načítání dat ---------------- */
   function loadBoard() {
     if (!state.key || isMenuMode()) return;
+    const requestedAt = Date.now();
     /* kiosk se hlásí serveru (kiosk=1), aby /api/health ukázalo, že tabule opravdu běží;
        jede to po stejných požadavcích jako data, takže to nestojí žádný dotaz navíc */
     fetch('/api/board?key=' + encodeURIComponent(state.key) + '&mode=' + state.mode +
@@ -1344,12 +1753,22 @@
       .then((result) => {
         const data = result.data;
         state.dataFromCache = result.offline;
+        state.lastLatency = Date.now() - requestedAt;
+        /* hodiny tabule srovnáme podle serveru – data nesou čas, kdy je stáhl;
+           malé rozdíly (do 2 s) jsou jen zpoždění sítě, ty neřešíme */
+        if (!result.offline && !data.error && Number.isFinite(data.fetchedAt)) {
+          const skew = data.fetchedAt - Date.now();
+          state.skew = Math.abs(skew) >= 2000 ? skew : 0;
+        }
+        /* 200 + prázdno + nerozpoznaná stránka = SŽ změnila vzhled, ne prázdná stanice */
+        state.drift = !!data.drift;
         if (data.station && data.station !== state.name) {
           state.name = data.station;
           document.title = (state.mode === 'arr' ? 'Příjezdy' : 'Odjezdy') + ' · ' + data.station;
+          updateTableLabel();
         }
         const rows = data.rows || [];
-        if (!data.error) state.loaded = true;
+        if (!data.error && !data.drift) state.loaded = true;
         const sig = JSON.stringify(rows);
         if (sig !== state.signature) {
           state.signature = sig;
@@ -1360,10 +1779,13 @@
           renderEmpty();
         }
         /* za dobrá data se počítají jen čerstvá, ne ta vrácená z cache */
-        if (!result.offline && !data.error) state.lastOkAt = Date.now();
+        if (!result.offline && !data.error && !data.drift) state.lastOkAt = Date.now();
         /* běžně patička nic nehlásí – jen když data vypadnou nebo jsme offline */
         if (result.offline) {
           setOutageStatus('Offline – poslední načtená data · ' + hhmmss(new Date()));
+        } else if (data.drift) {
+          setStatus('err', 'Tabule SŽ změnila vzhled – data nejdou přečíst');
+          announce('Data ze Správy železnic nejdou přečíst, tabule změnila vzhled.');
         } else if (data.error) {
           setOutageStatus('Výpadek dat – zobrazen poslední stav · ' + hhmmss(new Date(data.fetchedAt || Date.now())));
         } else {
@@ -1380,13 +1802,18 @@
         /* panel mohl mezitím zčernat nebo se okno změnilo na menu – pak už žádné dotazy */
         if (!state.key || isMenuMode()) return;
         if (state.pollTimer) clearTimeout(state.pollTimer);
+        /* skrytá karta (přepnuté okno, uspaný notebook) nic nestahuje;
+           po návratu se data načtou hned, ne až v dalším cyklu */
+        if (state.hidden) { state.pollTimer = null; return; }
         state.pollTimer = setTimeout(loadBoard, POLL_MS);
       });
   }
 
   function startPolling() {
     if (state.pollTimer) clearTimeout(state.pollTimer);
-    state.lastOkAt = Date.now();
+    /* lastOkAt se nastaví až prvním čerstvým datem – jinak by se výpadek
+       po startu hlásil pozdě a „načítám“ by se tvářilo jako dobrá data */
+    state.startedAt = Date.now();
     loadBoard();
   }
 
@@ -1415,7 +1842,7 @@
       const late = !!row.expected && row.expected !== row.time;
       /* bliká čas, který platí: při zpoždění očekávaný, jinak pravidelný */
       const blinkMs = msToDeparture(late ? row.expected : row.time);
-      const blinkAttr = blinkMs == null ? '' : ' data-blink="' + (Date.now() + blinkMs) + '"';
+      const blinkAttr = blinkMs == null ? '' : ' data-blink="' + (now() + blinkMs) + '"';
       const timeCell = '<div class="k-time" role="cell"' + (late ? '' : blinkAttr) + '>' + esc(row.time) + '</div>';
       const expCell = '<div class="k-exp' + (late ? ' late' : '') + '" role="cell"' + (late ? blinkAttr : '') + '>' + (late ? esc(row.expected) : '') + '</div>';
       const where = arrival ? row.origin : row.dest;
@@ -1492,10 +1919,14 @@
     const box = $('rows');
     const arrival = state.mode === 'arr';
     const what = arrival ? 'příjezdy' : 'odjezdy';
-    const age = state.lastOkAt ? Date.now() - state.lastOkAt : Infinity;
+    const since = state.lastOkAt || state.startedAt;
+    const age = since ? Date.now() - since : Infinity;
     let html;
     if (!state.key) {
       html = '<b>Vyberte stanici pro zobrazení tabule.</b>';
+    } else if (state.drift) {
+      html = '<b>Tabule SŽ změnila vzhled</b>' +
+        '<span class="k-empty-sub">Data nejdou přečíst – aplikace potřebuje úpravu. Tabule zkouší dál.</span>';
     } else if (!state.loaded && age < QUIET_MS) {
       html = '<b>Načítám ' + what + '…</b>';
     } else if (!state.loaded) {
@@ -1650,6 +2081,9 @@
     });
 
     $('stationSuggest').addEventListener('click', (e) => {
+      /* hvězdička je vedle tlačítka stanice – nesmí se splést s výběrem */
+      const fav = e.target.closest('button[data-fav-key]');
+      if (fav) { toggleFav(fav.dataset.favKey); return; }
       const btn = e.target.closest('button[data-key]');
       if (btn) chooseStation(btn.dataset.key, btn.dataset.name);
     });
@@ -1659,6 +2093,52 @@
     $('pickerBack').addEventListener('click', showModeStep);
     /* nastavení v menu: vypínač animace posunu (ovládá se Tabem a mezerníkem) */
     $('optFlip').addEventListener('change', (e) => setFlip(e.target.checked));
+
+    /* nová nastavení: oblíbené stanice, střídání a noční ztlumení */
+    const on = (id, evt, fn) => {
+      const el = $(id);
+      if (el) el.addEventListener(evt, fn);
+    };
+    on('optFav', 'change', (e) => {
+      state.settings.fav = e.target.checked;
+      saveSettings();
+      readStations();
+      saveStations();
+      renderSettings();
+      renderSuggestions();
+      scheduleRotation();
+    });
+    on('optRotate', 'change', (e) => {
+      state.settings.rotate = e.target.checked;
+      saveSettings();
+      renderSettings();
+      scheduleRotation();
+    });
+    on('optRotateEvery', 'change', (e) => {
+      const sec = Number(e.target.value);
+      state.settings.rotateSec = [30, 60, 300].indexOf(sec) >= 0 ? sec : 60;
+      saveSettings();
+      renderSettings();
+      scheduleRotation();
+    });
+    on('optDim', 'change', (e) => {
+      state.settings.dim = e.target.checked;
+      saveSettings();
+      renderSettings();
+    });
+    on('optDimFrom', 'change', (e) => {
+      if (minutesOfDay(e.target.value) == null) return renderSettings();
+      state.settings.dimFrom = e.target.value;
+      saveSettings();
+      renderSettings();
+    });
+    on('optDimTo', 'change', (e) => {
+      if (minutesOfDay(e.target.value) == null) return renderSettings();
+      state.settings.dimTo = e.target.value;
+      saveSettings();
+      renderSettings();
+    });
+    on('updateBtn', 'click', reloadForUpdate);
     /* hlasitost jde z menu i přímo z tabule a mění se za chodu */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
     $('volSlider').addEventListener('input', (e) => setVolume(e.target.value));
@@ -1706,6 +2186,18 @@
         }
       }
       if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
+      /* jedna klávesa přepne odjezdy a příjezdy */
+      if (!isMenuMode() && !pickerOpen() && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        switchMode();
+        return;
+      }
+      /* R obnoví stránku, když je na serveru novější verze */
+      if ((e.key === 'r' || e.key === 'R') && state.update) {
+        e.preventDefault();
+        reloadForUpdate();
+        return;
+      }
       /* hlasitost jde měnit i na otevřené tabuli – V skočí na jezdec, +/− o 5 % */
       if (!pickerOpen() && !isMenuMode()) {
         if (e.key === 'v' || e.key === 'V') {
@@ -1739,9 +2231,17 @@
       document.addEventListener(evt, hideCursorSoon, { passive: true });
     });
 
-    /* po přepnutí okna zpátky na tabuli si znovu řekneme, ať obrazovka nesví */
+    /* skrytá karta nic nestahuje; po návratu na tabuli se data načtou hned
+       a znovu si řekneme, ať obrazovka nesví */
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') keepAwake();
+      state.hidden = document.visibilityState === 'hidden';
+      if (document.visibilityState !== 'visible') return;
+      keepAwake();
+      if (state.key && !isMenuMode()) {
+        if (state.pollTimer) clearTimeout(state.pollTimer);
+        state.pollTimer = null;
+        loadBoard();
+      }
     });
   }
 
@@ -1774,6 +2274,7 @@
     if (/^\d+$/.test(key)) {
       state.key = key;
       state.name = '';
+      state.urlKey = key;
     }
     if (mode === 'arr' || mode === 'dep') state.mode = mode;
     state.kiosk = /^(1|true|yes)$/i.test((params.get('kiosk') || '').trim());
@@ -1805,6 +2306,9 @@
     bindUI();
     readFlip();
     state.volume = readVolume();
+    readSettings();
+    renderSettings();
+    state.hidden = document.visibilityState === 'hidden';
 
     readParams();
     setMode(state.mode);
@@ -1812,6 +2316,10 @@
     loadAudioConfig();
     setInterval(audioWatchdog, AUDIO_WATCH_MS);
     setInterval(reloadIfStale, 30000);
+    setInterval(applyDim, 30000);
+    /* jestli na serveru neběží novější build – kiosk tak nezůstane na staré verzi */
+    checkVersion();
+    setInterval(checkVersion, VERSION_CHECK_MS);
 
     if (state.panel) {
       /* panel nemá menu ani seznam stanic – jen tabuli a černou, když není co zobrazit */
@@ -1820,6 +2328,7 @@
       if (state.key) {
         setStatus('', 'Načítám data ze Správy železnic…');
         startPolling();
+        scheduleRotation();
       }
       keepAwake();
       hideCursorSoon();
@@ -1853,6 +2362,7 @@
     if (state.key) {
       setStatus('', 'Načítám data ze Správy železnic…');
       startPolling();
+      scheduleRotation();
     }
 
     loadStations();

@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
 
@@ -41,17 +41,19 @@
     <div class="k-clock" id="clock" aria-label="Aktuální čas">--:--</div>
   </header>
 
-  <div class="k-cols" id="cols" aria-hidden="true">
-    <div><b>Pravidelný</b><span>Time</span></div>
-    <div><b>Očekávaný</b><span>Estimated</span></div>
-    <div><b>Vlak</b><span>Train</span></div>
-    <div><b>Linka</b><span>Line</span></div>
-    <div><b>Cíl</b><span>Destination</span></div>
-    <div><b>přes</b><span>Via</span></div>
-    <div><b>Kolej</b><span>Platform</span></div>
-  </div>
+  <div class="k-table" id="boardTable" role="table" aria-label="Odjezdy, tabule Správy železnic">
+    <div class="k-cols" id="cols" role="row">
+      <div role="columnheader"><b>Pravidelný</b><span>Time</span></div>
+      <div role="columnheader"><b>Očekávaný</b><span>Estimated</span></div>
+      <div role="columnheader"><b>Vlak</b><span>Train</span></div>
+      <div role="columnheader"><b>Linka</b><span>Line</span></div>
+      <div role="columnheader"><b>Cíl</b><span>Destination</span></div>
+      <div role="columnheader"><b>přes</b><span>Via</span></div>
+      <div role="columnheader"><b>Kolej</b><span>Platform</span></div>
+    </div>
 
-  <main class="k-rows" id="rows" role="table" aria-live="polite"></main>
+    <main class="k-rows" id="rows" role="rowgroup" aria-label="Spoje"></main>
+  </div>
 
   <footer class="k-foot">
     <div class="k-vol" id="boardVolume" hidden aria-label="Hlasitost živého vysílání">
@@ -60,6 +62,7 @@
       <button type="button" class="k-vol-btn" id="volUp" aria-label="Zvýšit hlasitost">+</button>
       <output id="volOut" for="volSlider">100 %</output>
     </div>
+    <span class="k-upd" id="kUpdate" hidden></span>
     <span id="kStatus">Načítám data ze Správy železnic…</span>
   </footer>
 </div>
@@ -196,6 +199,44 @@
 
           <section class="set-card">
             <div class="set-card-head">
+              <b>Stanice</b>
+              <span class="set-chip is-off" id="favChip">vypnuto</span>
+            </div>
+            <div class="picker-opt">
+              <label for="optFav">
+                <input type="checkbox" id="optFav">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Oblíbené a nedávné stanice</b>
+                  <span>Uloží se jen v tomhle prohlížeči. Hvězdičkou v nabídce označíte oblíbenou stanici, naposledy zobrazené se nabídnou samy.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-opt">
+              <label for="optRotate">
+                <input type="checkbox" id="optRotate">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Střídat oblíbené stanice</b>
+                  <span>Tabule se sama po chvíli přepne na další oblíbenou stanici. Potřeba jsou aspoň dvě.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-set" id="rotateEveryBox" hidden>
+              <div class="set-head">
+                <label for="optRotateEvery">Jak často střídat</label>
+              </div>
+              <select id="optRotateEvery">
+                <option value="30">každých 30 s</option>
+                <option value="60">každou minutu</option>
+                <option value="300">každých 5 minut</option>
+              </select>
+              <span class="set-state" id="favState"></span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head">
               <b>Zvuk</b>
               <span class="set-chip" id="audioChip">ticho</span>
             </div>
@@ -211,8 +252,50 @@
           </section>
 
           <section class="set-card">
+            <div class="set-card-head">
+              <b>Noční ztlumení</b>
+              <span class="set-chip is-off" id="dimChip">vypnuto</span>
+            </div>
+            <div class="picker-opt">
+              <label for="optDim">
+                <input type="checkbox" id="optDim">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>V noci ztlumit tabuli</b>
+                  <span>V nastaveném čase se tabule ztlumí – na spaní i proti vypálení obrazovky.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-set">
+              <div class="set-head"><span class="set-label">Ztlumit od–do</span></div>
+              <div class="set-times">
+                <label>od <input type="time" id="optDimFrom" value="22:00"></label>
+                <label>do <input type="time" id="optDimTo" value="06:00"></label>
+              </div>
+              <span class="set-hint">Čas se bere ze serveru, ne z hodin zařízení.</span>
+            </div>
+          </section>
+
+          <section class="set-card">
             <div class="set-card-head"><b>Stav</b></div>
             <div class="picker-status" id="appStatus" aria-live="polite"></div>
+            <div class="picker-diag" id="appDiag"></div>
+            <div class="picker-set" id="updateBox" hidden>
+              <span class="set-state" id="updateMsg"></span>
+              <div class="set-actions">
+                <button type="button" class="btn primary" id="updateBtn">Obnovit na novou verzi</button>
+              </div>
+            </div>
+            <div class="picker-set">
+              <div class="set-head"><span class="set-label">Otevřít na telefonu</span></div>
+              <div class="qr-wrap">
+                <img id="qrImg" alt="QR kód s adresou tabule" width="120" height="120" loading="lazy">
+                <div class="qr-text">
+                  <span class="set-hint">Naskenujte a tabule se otevře na telefonu.</span>
+                  <a class="set-link" id="qrLink" href="#" target="_blank" rel="noopener noreferrer">Adresa tabule</a>
+                </div>
+              </div>
+            </div>
             <div class="picker-source">Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a></div>
           </section>
         </div>
@@ -260,6 +343,8 @@
   </div>
 </div>
 
-<script src="app.js?v=28"></script>
+<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=29"></script>
 </body>
 </html>

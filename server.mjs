@@ -3,17 +3,17 @@
    - servíruje statické soubory
    - /api/board?key=... stahuje a parsuje tabuli Správy železnic
    - /api/stations vrací seznam stanic (klíč -> název)
+   Logika API je společná s Cloudflare Workerem (api-core.js).
    ============================================================ */
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBoard } from './board-parser.js';
+import { createBoardApi } from './api-core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const SZ_BASE = 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=';
 const STATIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'stations.json'), 'utf8'));
 
 const TYPES = {
@@ -53,7 +53,7 @@ function getText(url, insecure = false) {
   });
 }
 
-async function fetchPage(url) {
+async function fetchText(url) {
   try {
     return await getText(url);
   } catch (err) {
@@ -65,88 +65,7 @@ async function fetchPage(url) {
   }
 }
 
-/* ---------------- cache (max 1 dotaz za vteřinu na stanici) ---------------- */
-const cache = new Map();
-
-async function boardFor(key, mode) {
-  const cacheKey = key + ':' + mode;
-  const hit = cache.get(cacheKey);
-  const now = Date.now();
-  if (hit && now - hit.at < 950) return hit.data;
-
-  try {
-    const html = await fetchPage(SZ_BASE + encodeURIComponent(key) + (mode === 'arr' ? '&Arr=1' : ''));
-    const parsed = parseBoard(html, mode);
-    const data = {
-      key,
-      station: parsed.station || STATIONS[key] || '',
-      rows: parsed.rows,
-      fetchedAt: Date.now(),
-      stale: false
-    };
-    cache.set(cacheKey, { at: Date.now(), data });
-    return data;
-  } catch (err) {
-    if (hit) {
-      const data = { ...hit.data, stale: true, error: String(err.message || err) };
-      cache.set(cacheKey, { at: Date.now(), data });
-      return data;
-    }
-    throw err;
-  }
-}
-
-/* ---------------- monitoring ---------------- */
-/* health kontroluje jednu stálou stanici, aby výsledek nezávisel na tom,
-   kdo se zrovna dívá; stačí jednou za 30 s, ať se SŽ nezatěžuje */
-const HEALTH_KEY = '3444';
-const HEALTH_CACHE_MS = 30000;
-let healthCache = null;
-/* poslední oznámení z kiosku (pozná se podle parametru kiosk=1) */
-let kioskPing = null;
-
-const KIOSK_AUDIO = ['playing', 'starting', 'retrying', 'failed', 'blocked', 'off'];
-
-function noteKiosk(params, agent) {
-  if (!/^(1|true|yes)$/i.test((params.get('kiosk') || '').trim())) return;
-  const audio = (params.get('audio') || '').trim();
-  kioskPing = {
-    at: Date.now(),
-    key: params.get('key') || '',
-    mode: params.get('mode') === 'arr' ? 'arr' : 'dep',
-    audio: KIOSK_AUDIO.indexOf(audio) >= 0 ? audio : '',
-    agent: String(agent || '').slice(0, 90)
-  };
-}
-
-function kioskState() {
-  if (!kioskPing) return null;
-  return { ...kioskPing, ageSec: Math.round((Date.now() - kioskPing.at) / 1000) };
-}
-
-async function healthCheck() {
-  if (healthCache && Date.now() - healthCache.at < HEALTH_CACHE_MS) {
-    return { ...healthCache.data, kiosk: kioskState() };
-  }
-  const started = Date.now();
-  let source;
-  try {
-    const data = await boardFor(HEALTH_KEY, 'dep');
-    source = {
-      ok: !data.stale,
-      ms: Date.now() - started,
-      station: data.station || '',
-      rows: (data.rows || []).length
-    };
-    if (data.error) source.error = data.error;
-  } catch (err) {
-    source = { ok: false, ms: Date.now() - started, error: String(err.message || err) };
-  }
-  const payload = { ok: source.ok, stations: Object.keys(STATIONS).length, source };
-  healthCache = { at: Date.now(), data: payload };
-  if (!source.ok) console.error('[health] data ze Správy železnic se nenačítají:', source.error);
-  return { ...payload, kiosk: kioskState() };
-}
+const api = createBoardApi({ stations: STATIONS, fetchText });
 
 /* ---------------- HTTP ---------------- */
 function sendJson(res, status, obj) {
@@ -180,8 +99,9 @@ const server = http.createServer(async (req, res) => {
       const key = url.searchParams.get('key') || '';
       const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
       if (!/^\d+$/.test(key)) { sendJson(res, 400, { error: 'Neplatný klíč stanice' }); return; }
-      noteKiosk(url.searchParams, req.headers['user-agent']);
-      sendJson(res, 200, await boardFor(key, mode));
+      api.noteKiosk(url.searchParams, req.headers['user-agent']);
+      api.pruneCache();
+      sendJson(res, 200, await api.boardFor(key, mode));
       return;
     }
     if (url.pathname === '/api/stations') {
@@ -189,7 +109,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/health') {
-      const health = await healthCheck();
+      const health = await api.healthCheck();
       sendJson(res, health.ok ? 200 : 503, health);
       return;
     }

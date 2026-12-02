@@ -27,6 +27,10 @@ export function parseBoard(html, mode) {
   const station = title ? decodeEntities(title[1]).trim() : '';
   const rows = [];
   const rowRe = /<tr id="[^"]*DXDataRow\d+"[^>]*>([\s\S]*?)<\/tr>/g;
+  /* kolik řádků stránka vůbec nabídla – prázdná tabule není chyba,
+     ale když zmizí i mřížka nebo název stanice, web SŽ změnil vzhled */
+  const matched = (String(html).match(/<tr id="[^"]*DXDataRow\d+"/g) || []).length;
+  const grid = /DXMainTable/.test(String(html));
   let m;
   while ((m = rowRe.exec(html)) !== null) {
     const cells = [...m[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map((c) => ({ attrs: c[1], html: c[2] }));
@@ -66,5 +70,11 @@ export function parseBoard(html, mode) {
     }
     rows.push(row);
   }
-  return { station, rows };
+  return {
+    station,
+    rows,
+    matched,
+    grid,
+    drift: !grid || !station
+  };
 }

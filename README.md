@@ -203,11 +203,13 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | `↑` `↓` | ve druhém kroku pohyb v nabídce stanic; `Enter` potvrdí |
 | `Esc` | zavře výběr bez změny (z kteréhokoli kroku) |
 | `F` | celá obrazovka zapnout/vypnout |
+| `M` | přepne odjezdy ↔ příjezdy jednou klávesou |
+| `R` | obnoví stránku, když menu hlásí novější verzi |
 | `V` | hlasitost vysílání (jen u stanice, která hraje) |
 | `+` `−` | hlasitost o 5 % nahoru / dolů |
 | `Tab` | pohyb po prvcích menu, `mezerník` přepíná vypínač v „Stav a nastavení“ |
 
-Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese. Z výběru stanice vede tlačítko **Zpět na režim** zpátky k volbě odjezdů a příjezdů.
+Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese. Výjimkou jsou **oblíbené a nedávné stanice**, které se ukládají jen tehdy, když si to v „Stav a nastavení“ sami zapnete. Z výběru stanice vede tlačítko **Zpět na režim** zpátky k volbě odjezdů a příjezdů.
 
 Menu se při startu neotevírá, pokud jde o kiosk s přednastavenou stanicí (`?key=…&kiosk=1`).
 
@@ -231,7 +233,45 @@ Pod stavem je vypínač **Animace posunu řádků**. Zapnutý (výchozí) znamen
 
 Dokud si v menu nic nevyberete, řídí se posun **systémovým nastavením „omezit pohyb“** (`prefers-reduced-motion`). Kdo ho má v počítači nebo telefonu zapnuté, dostane tabuli bez animací rovnou a nemusí nic hledat.
 
+### Diagnostika
+
+Pod štítky stavu je ještě několik řádků, které se hodí, když se tabule chová divně:
+
+| Údaj | Význam |
+| --- | --- |
+| **Odezva serveru** | jak dlouho trvalo poslední načtení dat |
+| **Hodiny** | jestli se hodiny zařízení rozcházejí se serverem a o kolik se tabule srovnala |
+| **Zdroj dat** | co vrátila kontrola `/api/health` – počet spojů a doba odezvy, nebo chyba |
+| **Offline kopie** | jestli je aktivní service worker, který drží poslední data pro výpadek sítě |
+| **Řádků** | kolik spojů má tabule právě v paměti |
+
+### Oblíbené a nedávné stanice
+
+Vypínač **Oblíbené a nedávné stanice** je výchozně vypnutý – dokud ho nezapnete, tabule si o vybraných stanicích nic nepamatuje. Po zapnutí:
+
+- hvězdička v nabídce stanici přidá mezi oblíbené (a zase odebere),
+- naposledy zobrazené stanice se nabídnou nahoře v seznamu,
+- seznam se ukládá jen v tomto prohlížeči (`cdTabule.stations.v1`), nikam se neposílá.
+
+### Střídání stanic
+
+Když máte aspoň dvě oblíbené stanice, jde zapnout **Střídat oblíbené stanice** a zvolit, po jak dlouhé době se má tabule přepnout na další (30 s, minuta, 5 minut). Hodí se na kiosk, který má střídat víc nádraží; volba je jen v menu a kdykoli se dá vypnout.
+
+### Noční ztlumení
+
+Vypínač **V noci ztlumit tabuli** ztmaví tabuli v čase, který si sami nastavíte (výchozí 22:00–06:00). Okno může přesahovat půlnoc i být přes den. Čas se počítá podle serveru, ne podle hodin zařízení, takže ztlumení začne správně i na kiosku s rozbitým časem. Volba i časy se pamatují (`cdTabule.settings.v2`).
+
+### Nová verze
+
+Tabule se každých 5 minut ptá na `version.json`. Když je na serveru novější vydání, objeví se v patičce „Nová verze … – stiskněte R“ a v „Stav a nastavení“ tlačítko **Obnovit na novou verzi**. Kiosk, který má stanici v adrese (`?key=…&kiosk=1`), se po nasazení obnoví sám po 30 vteřinách – jinak by na zdi mohl běžet starý build celé dny.
+
+### Otevřít na telefonu
+
+QR kód v „Stav a nastavení“ vede na právě zobrazenou tabuli. Obrázek kreslí veřejná služba `api.qrserver.com`, proto se načítá až po rozbalení nastavení; bez internetu se prostě neukáže a adresa je pod ním jako odkaz.
+
 ---
+
+Vypínač **Oblíbené a nedávné stanice** je výchozně vypnutý – dokud ho nezapnete, tabule si o vybraných stanicích nic nepamatuje. Po zapnutí:\n\n- hvězdička v nabídce stanici přidá mezi oblíbené (a zase odebere),\n- naposledy zobrazené stanice se nabídnou nahoře v seznamu,\n- seznam se ukládá jen v tomto prohlížeči (`cdTabule.stations.v1`), nikam se neposílá.\n\n### Střídání stanic\n\nKdyž máte aspoň dvě oblíbené stanice, jde zapnout **Střídat oblíbené stanice** a zvolit, po jak dlouhé době se má tabule přepnout na další (30 s, minuta, 5 minut). Hodí se na kiosk, který má střídat víc nádraží; volba je jen v menu a kdykoli se dá vypnout.\n\n### Noční ztlumení\n\nVypínač **V noci ztlumit tabuli** ztmaví tabuli v čase, který si sami nastavíte (výchozí 22:00–06:00). Okno může přesahovat půlnoc i být přes den. Čas se počítá podle serveru, ne podle hodin zařízení, takže ztlumení začne správně i na kiosku s rozbitým časem. Volba i časy se pamatují (`cdTabule.settings.v2`).\n\n### Nová verze\n\nTabule se každých 5 minut ptá na `version.json`. Když je na serveru novější vydání, objeví se v patičce „Nová verze … – stiskněte R“ a v „Stav a nastavení“ tlačítko **Obnovit na novou verzi**. Kiosk, který má stanici v adrese (`?key=…&kiosk=1`), se po nasazení obnoví sám po 30 vteřinách – jinak by mohl na zdi běžet starý build celé dny.\n\n### Otevřít na telefonu\n\nQR kód v „Stav a nastavení“ vede na právě zobrazenou tabuli. Obrázek kreslí veřejná služba `api.qrserver.com`, proto se načítá až po rozbalení nastavení; bez internetu se prostě neukáže a adresa je pod ním jako odkaz.\n\n---
 
 ## 🔗 Adresa tabule (parametry v URL)
 
@@ -457,9 +497,11 @@ Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba
 
 | Cesta | Odpověď |
 | --- | --- |
-| `GET /api/board?key=3444&mode=dep` | `{ key, station, rows: [...], fetchedAt, stale }` |
+| `GET /api/board?key=3444&mode=dep` | `{ key, station, rows: [...], fetchedAt, stale, drift }` |
 | `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
 | `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
+
+`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.0", "build": "v29" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
 
 ### `/api/board`
 
@@ -490,13 +532,16 @@ Příklad odpovědi:
     }
   ],
   "fetchedAt": 1732700000000,
-  "stale": false
+  "stale": false,
+  "drift": false
 }
 ```
 
 Pole řádku: `time`, `expected`, `train`, `carrier`, `line`, `platform`, `note` a podle režimu `dest` + `via` (odjezdy) nebo `origin` (příjezdy). Prázdný řádek s výlukou má jen `note`.
 
 Když se stahování nepodaří a existuje předchozí odpověď, vrátí se stejná data s `stale: true` a `error`; když není co vrátit, přijde `502` s chybou.
+
+`drift: true` znamená, že stránka ze SŽ dorazila, ale parser v ní nenašel mřížku ani název stanice – web SŽ nejspíš změnil vzhled. Rozdíl je důležitý: prázdná tabule je platný stav (v noci žádné spoje), kdežto drift znamená, že data nejdou přečíst a parser se musí upravit. Tabule to napíše do patičky i do menu a `/api/health` vrátí `503`.
 
 ### `/api/health`
 
@@ -517,6 +562,8 @@ Nedělá jen „žiju“ – jednou za 30 vteřin opravdu zkusí stáhnout tabul
 | `stations` | počet stanic v seznamu |
 | `source.ok`, `source.ms` | výsledek a doba poslední kontroly |
 | `source.station`, `source.rows` | co se podařilo stáhnout |
+| `source.empty` | zdroj vrátil 0 spojů – může to být noc, ale i změna vzhledu |
+| `source.drift` | parser v odpovědi nenašel mřížku SŽ; tehdy je `ok: false` |
 | `source.error` | chyba, když kontrola selhala |
 | `kiosk` | poslední tep kiosku, nebo `null` |
 | `kiosk.audio` | stav zvuku na kiosku (`playing`, `starting`, `retrying`, `failed`, `blocked`, `off`) – podle něj poznáte ticho, které by jinak nikdo neviděl |
@@ -554,9 +601,11 @@ npm test
 
 Testy běží nad uloženými stránkami z reálného webu SŽ (`tests/fixtures/praha-dep.html`, `praha-arr.html`, `prestice-dep.html`) a nad několika ručně sestavenými případy, které v živých datech nejsou vždy – výluka pod vlakem, výluka před prvním vlakem, neplatný čas, málo buněk, entity, dlouhá pomlčka. Ověřují se názvy stanic, pořadí sloupců u odjezdů a příjezdů, zpoždění i to, že v datech nezůstane kus HTML.
 
+Kromě parseru se testuje i společné API (`tests/api.test.mjs`, `api-core.js`): čtení stanice a spojů, cache 950 ms, vrácení posledních dat při výpadku, rozpoznání změny vzhledu stránky, tep kiosku a `/api/health`. Testy tak hlídají i to, co dělá server a Cloudflare Worker, ne jen samotný parser.
+
 Každý push na `main` (a každý pull request) navíc projde **GitHub Actions** (`.github/workflows/ci.yml`): syntaxe frontendu, kontrola verzí a testy. Když se rozbije parser nebo se rozejde `?v=` s `VERSION`, pozná to CI, ne až prázdná tabule na zdi. Lokálně totéž spustí `npm run check && npm test`.
 
-Součástí `npm run check` je i kontrola `public/audio.json` (`scripts/check-audio.mjs`): každý klíč musí existovat ve `stations.json` a každý odkaz musí být YouTube video. Ověření přímo u YouTube (`npm run check:audio:online`) je samostatné – datacentra YouTube občas omezuje, takže do CI nepatří.
+Součástí `npm run check` je i kontrola `public/audio.json` (`scripts/check-audio.mjs`): každý klíč musí existovat ve `stations.json` a každý odkaz musí být YouTube video. Ověření přímo u YouTube (`npm run check:audio:online`) je samostatné – datacentra YouTube občas omezuje, takže nepatří do každého běhu CI. Ověřuje se ale **jednou týdně** pracovním postupem `.github/workflows/audio-online.yml` (a jde spustit ručně), aby odkazy na streamy tiše neumíraly.
 
 Když se změní web SŽ, nejdřív se aktualizují vzorky a pak se podle nich opraví parser:
 
@@ -577,7 +626,9 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 .
 ├── README.md               tato dokumentace
 ├── .github/workflows/      CI na GitHub Actions
-│   └── ci.yml              syntaxe frontendu, kontrola verzí, testy parseru
+│   ├── ci.yml              syntaxe frontendu, kontrola verzí, testy parseru
+│   └── audio-online.yml    týdenní kontrola odkazů na živé vysílání u YouTube
+├── api-core.js             společné jádro API pro Node i Worker (board, health, tep kiosku)
 ├── board-parser.js         parser HTML tabule SŽ – používá ho server i testy
 ├── stations-data.js        seznam stanic jako ES modul (pro server)
 ├── stations.json           stejný seznam jako JSON (server a kontrola klíčů)
@@ -599,12 +650,14 @@ Na strojích, kde chybí kořenový certifikát, jde `curl` spustit s `-k`; lok�
 │   ├── audio.json          odkazy na živé vysílání stanic (klíč → stream)
 │   ├── styles.css          vzhled odjezdů (modrá) a příjezdů (zelená)
 │   ├── sw.js               service worker – offline cache
+│   ├── version.json        aktuální vydání a build (pro upozornění na novou verzi)
 │   ├── manifest.webmanifest PWA manifest (ikona na plochu, celoobrazovkový režim)
 │   ├── favicon.svg         vektorová ikona (prohlížeče)
 │   ├── favicon-32.png      32px ikona pro kartu prohlížeče
 │   └── favicon-180.png     180px ikona pro přidání na plochu (iOS)
-├── tests/                  testy parseru
-│   ├── parse.test.mjs      testy nad reálnými i ručně sestavenými vzorky
+├── tests/                  testy
+│   ├── parse.test.mjs      testy parseru nad reálnými i ručně sestavenými vzorky
+│   ├── api.test.mjs        testy společného API (cache, výpadek, drift, health)
 │   └── fixtures/           uložené stránky ze SŽ
 │       ├── praha-dep.html  Praha hl.n., odjezdy
 │       ├── praha-arr.html  Praha hl.n., příjezdy
@@ -816,7 +869,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.2.0** – aktuální vydání: přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
+- **v1.3.0** – aktuální vydání: rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
+- **v1.2.0** – přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
 
 Vydání jsou na [GitHub Releases](https://github.com/matyaskiss1258/tabule/releases) a každé má vlastní tag (`v1.0.0`, `v1.1.0`, …). Tag označuje commit, který je zrovna na `main`, takže vydání vždy odpovídá tomu, co běží na https://tabule-two.vercel.app/.
 

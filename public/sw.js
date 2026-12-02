@@ -4,20 +4,36 @@
    - /api/board a /api/stations: nejdřív síť, při chybě poslední data z cache
    - offline odpověď nese hlavičku X-Tabule-Offline, aby to tabule přiznala
    ============================================================ */
-const VERSION = 'v28';
+const VERSION = 'v29';
 const SHELL_CACHE = 'tabule-shell-' + VERSION;
 const DATA_CACHE = 'tabule-data-' + VERSION;
 
 const SHELL = [
   './',
   'index.html',
-  'styles.css?v=28',
-  'app.js?v=28',
+  'styles.css?v=29',
+  'app.js?v=29',
+  'version.json',
   'favicon.svg',
   'favicon-32.png',
   'favicon-180.png',
   'manifest.webmanifest'
 ];
+
+/* adresa do cache: parametry, kterými se kiosk hlásí (kiosk=1, audio=…), do klíče
+   nepatří – jinak by se offline kopie ukládala pod jinou adresou, než pod jakou
+   by se hledala, a tabule by po výpadku sítě zůstala prázdná */
+function cacheKeyFor(request) {
+  const url = new URL(request.url);
+  if (url.pathname === '/api/board') {
+    const key = url.searchParams.get('key') || '';
+    const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
+    return new Request(
+      url.origin + '/api/board?key=' + encodeURIComponent(key) + '&mode=' + mode
+    );
+  }
+  return request;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -70,12 +86,13 @@ async function pageFirst(request) {
 
 async function dataFirst(request) {
   const cache = await caches.open(DATA_CACHE);
+  const key = cacheKeyFor(request);
   try {
     const res = await fetch(request);
-    if (res && res.ok) cache.put(request, res.clone());
+    if (res && res.ok) cache.put(key, res.clone());
     return res;
   } catch (err) {
-    const hit = await cache.match(request);
+    const hit = await cache.match(key);
     if (!hit) throw err;
     const body = await hit.text();
     return new Response(body, {
