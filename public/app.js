@@ -21,7 +21,7 @@
   /* číslo vydání na GitHubu – musí sedět s tagem release */
   const APP_RELEASE = '1.3.1';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v31';
+  const APP_BUILD = 'v32';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;

@@ -501,7 +501,7 @@ Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba
 | `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
 | `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
 
-`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.1", "build": "v31" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
+`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.1", "build": "v32" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
 
 ### `/api/board`
 
