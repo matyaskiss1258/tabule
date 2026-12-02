@@ -513,6 +513,26 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 .picker-set .set-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .picker-set .set-actions .btn{padding:7px 12px;font-size:12px}
 
+/* výběr stanic, mezi kterými se střídá */
+.rotate-list{
+  display:flex;flex-direction:column;gap:2px;
+  max-height:170px;overflow:auto;margin:1px 0;
+}
+.rotate-list label{
+  display:flex;align-items:center;gap:9px;min-height:30px;padding:4px 6px;
+  border-radius:8px;font-size:12px;font-weight:500;color:#c6d6e4;cursor:pointer;
+}
+.rotate-list label:hover{background:rgba(255,255,255,.06)}
+.rotate-list input{
+  flex:0 0 auto;width:15px;height:15px;margin:0;
+  accent-color:#ffd21e;cursor:pointer;
+}
+.rotate-list input:focus-visible{outline:2px solid #ffd21e;outline-offset:2px}
+.rotate-list span{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.rotate-list .rotate-empty{font-size:11.5px;color:#7f97ab;padding:2px 0}
+
 /* hlasitost – vlastní jezdec, ať sedí k tmavé kartě */
 .picker-set input[type=range]{
   -webkit-appearance:none;appearance:none;width:100%;height:20px;margin:2px 0;

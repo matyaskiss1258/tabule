@@ -254,7 +254,7 @@ Vypínač **Oblíbené a nedávné stanice** je výchozně vypnutý – dokud ho
 
 ### Střídání stanic
 
-Když máte aspoň dvě oblíbené stanice, jde zapnout **Střídat oblíbené stanice** a zvolit, po jak dlouhé době se má tabule přepnout na další (30 s, minuta, 5 minut). Hodí se na kiosk, který má střídat víc nádraží; volba je jen v menu a kdykoli se dá vypnout.
+Když máte aspoň dvě oblíbené stanice, jde zapnout **Střídat oblíbené stanice**. Pod vypínačem se objeví seznam oblíbených stanic se zaškrtávacími políčky – střídají se jen zaškrtnuté, ostatní zůstanou v nabídce, ale tabule je sama nepřepne. Nově označená oblíbená stanice se zaškrtne rovnou, po odebrání z oblíbených ze střídání zmizí. Pod seznamem se volí, po jak dlouhé době se má tabule přepnout na další (30 s, minuta, 5 minut). Hodí se na kiosk, který má střídat víc nádraží; volba je jen v menu a kdykoli se dá vypnout.
 
 ### Noční ztlumení
 
@@ -777,7 +777,7 @@ Data jsou z veřejné tabule SŽ, která se sama obnovuje později než ta na n�
 Nic. Vercel v tomto rozsahu stačí zdarma a zdroj dat je veřejný. Nejsou potřeba žádné klíče ani platby.
 
 **Ukládá aplikace moje data?**
-Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje hlasitost zvuku, vypínač animací posunu a v rámci jedné relace to, že okno slouží jako menu; stanici ani režim ne. Panel si drží jen to, co právě zobrazuje, dokud je otevřený.
+Ne. Nemá přihlašování, databázi ani cookies pro sledování. V prohlížeči si pamatuje hlasitost zvuku, vypínač animací posunu (a pokud si zapnete oblíbené stanice, tak jejich seznam včetně výběru pro střídání) a v rámci jedné relace to, že okno slouží jako menu; stanici ani režim ne. Panel si drží jen to, co právě zobrazuje, dokud je otevřený.
 
 **Proč tabule po chvíli ztmavne nebo se vypne?**
 To dělá operační systém nebo spořič, ne aplikace. V kiosk režimu na HTTPS se obrazovka drží probuzená, ale i to může prohlížeč odmítnout.
@@ -862,7 +862,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.3.3** – aktuální vydání: ovládání hlasitosti je jen v menu, tabule už nemá jezdec ani tlačítka `−`/`+` v patičce; hlasitost jde na tabuli dál měnit klávesami `+` a `−` o 5 % a hodnota se na chvíli ukáže ve stavovém řádku.
+- **v1.3.4** – aktuální vydání: pod vypínačem „Střídat oblíbené stanice“ jde zaškrtnout, které oblíbené stanice se mají opravdu střídat; ostatní zůstanou jen v nabídce. Volba se pamatuje v prohlížeči a nová oblíbená stanice se zařadí rovnou.
+- **v1.3.3** – ovládání hlasitosti je jen v menu, tabule už nemá jezdec ani tlačítka `−`/`+` v patičce; hlasitost jde na tabuli dál měnit klávesami `+` a `−` o 5 % a hodnota se na chvíli ukáže ve stavovém řádku.
 - **v1.3.2** – odebrán QR kód z „Stav a nastavení“ (nepotřebný), opravena duplicitní sekce v README, prázdná tabule při prvním spuštění už nehlásí načítání, ale vyzve k výběru stanice, a fokus v menu už neposune celou kartu i s hlavičkou (karta se jen ořezává, není posuvná).
 - **v1.3.1** – doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
 - **v1.3.0** – rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.

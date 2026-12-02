@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.3';
+  const APP_RELEASE = '1.3.4';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v36';
+  const APP_BUILD = 'v37';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -77,6 +77,7 @@
     settings: {
       fav: false, /* oblíbené a nedávné stanice (opt-in, jinak se nic neukládá) */
       rotate: false, /* střídání oblíbených stanic */
+      rotateKeys: [], /* které oblíbené stanice se mají střídat (klíče) */
       rotateSec: 60,
       dim: false, /* noční ztlumení */
       dimFrom: '22:00',
@@ -253,6 +254,7 @@
   function readSettings() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
+    let hasRotateKeys = false;
     if (saved && typeof saved === 'object') {
       const s = state.settings;
       s.fav = saved.fav === true;
@@ -261,8 +263,14 @@
       s.dim = saved.dim === true;
       s.dimFrom = /^\d{2}:\d{2}$/.test(String(saved.dimFrom)) ? saved.dimFrom : '22:00';
       s.dimTo = /^\d{2}:\d{2}$/.test(String(saved.dimTo)) ? saved.dimTo : '06:00';
+      if (Array.isArray(saved.rotateKeys)) {
+        hasRotateKeys = true;
+        s.rotateKeys = saved.rotateKeys.map((k) => String(k)).filter((k) => /^\d+$/.test(k)).slice(0, 12);
+      }
     }
     readStations();
+    /* uložené nastavení bez výběru (starší verze) střídá přes všechny oblíbené */
+    if (!hasRotateKeys) state.settings.rotateKeys = state.favKeys.slice();
   }
 
   function saveSettings() {
@@ -309,8 +317,15 @@
 
   function toggleFav(key) {
     const at = state.favKeys.indexOf(key);
-    if (at >= 0) state.favKeys.splice(at, 1);
-    else state.favKeys.unshift(key);
+    if (at >= 0) {
+      state.favKeys.splice(at, 1);
+      state.settings.rotateKeys = rotateSelected().filter((k) => k !== key);
+    } else {
+      state.favKeys.unshift(key);
+      /* nová oblíbená stanice se rovnou zařadí do střídání */
+      state.settings.rotateKeys = [key].concat(rotateSelected());
+    }
+    saveSettings();
     saveStations();
     renderSuggestions();
     renderSettings();
@@ -327,12 +342,23 @@
     return state.favKeys.map(stationByKey).filter(Boolean);
   }
 
+  /* které oblíbené stanice se mají střídat – vybírá se pod vypínačem střídání;
+     klíč, který už není oblíbený, se do střídání nepočítá */
+  function rotateSelected() {
+    const sel = Array.isArray(state.settings.rotateKeys) ? state.settings.rotateKeys : [];
+    return state.favKeys.filter((k) => sel.indexOf(k) >= 0);
+  }
+
+  function rotationStations() {
+    return rotateSelected().map(stationByKey).filter(Boolean);
+  }
+
   /* ---------------- střídání oblíbených stanic ---------------- */
   let rotateTimer = null;
 
   function rotationActive() {
     return !!(state.settings.fav && state.settings.rotate && state.key &&
-      !isMenuMode() && favorites().length >= 2);
+      !isMenuMode() && rotationStations().length >= 2);
   }
 
   /* zapíná se v menu a běží jen tam, kde je opravdu vidět tabule */
@@ -345,7 +371,7 @@
 
   function rotateNext() {
     if (!rotationActive() || pickerOpen() || document.visibilityState === 'hidden') return;
-    const list = favorites();
+    const list = rotationStations();
     if (list.length < 2) return;
     const at = list.map((s) => s.key).indexOf(state.key);
     const next = list[(at + 1) % list.length];
@@ -403,16 +429,42 @@
     }
     const info = $('favState');
     if (info) {
-      const count = favorites().length;
+      const count = rotationStations().length;
       info.textContent = !s.fav
         ? 'Oblíbené se neukládají – tabule si nic o stanicích nepamatuje.'
-        : (count < 2
+        : (state.favKeys.length < 2
           ? 'Označte hvězdičkou aspoň dvě stanice, mezi kterými se má tabule střídat.'
-          : 'Střídání má ' + count + ' stanic. Musí být zapnuté i volbou výš.');
+          : (count < 2
+            ? 'Vyberte výš aspoň dvě stanice, mezi kterými se má tabule střídat.'
+            : 'Střídání má ' + count + (count >= 5 ? ' stanic.' : (count === 1 ? ' stanici.' : ' stanice.'))));
     }
+    const pickBox = $('rotatePickBox');
+    if (pickBox) pickBox.hidden = !s.rotate || !favorites().length;
+    const pickChip = $('rotatePickChip');
+    if (pickChip) {
+      const n = rotationStations().length;
+      pickChip.textContent = n + ' z ' + favorites().length;
+      pickChip.className = 'set-chip ' + (n >= 2 ? 'is-on' : 'is-off');
+    }
+    renderRotateList();
     const box = $('rotateEveryBox');
     if (box) box.hidden = !s.rotate;
     applyDim();
+  }
+
+  /* seznam oblíbených stanic s zaškrtávacími políčky pro střídání */
+  function renderRotateList() {
+    const box = $('rotateList');
+    if (!box) return;
+    const selected = rotateSelected();
+    const html = state.favKeys.map((key) => {
+      const st = stationByKey(key);
+      if (!st) return '';
+      return '<label><input type="checkbox" data-rotate-key="' + esc(key) + '"' +
+        (selected.indexOf(key) >= 0 ? ' checked' : '') + '>' +
+        '<span>' + esc(st.name) + '</span></label>';
+    }).join('');
+    box.innerHTML = html || '<span class="rotate-empty">Zatím nemáte žádné oblíbené stanice.</span>';
   }
 
   /* ---------------- živé audio stanice ---------------- */
@@ -2108,6 +2160,8 @@
       state.settings.fav = e.target.checked;
       saveSettings();
       readStations();
+      if (!rotateSelected().length) state.settings.rotateKeys = state.favKeys.slice();
+      saveSettings();
       saveStations();
       renderSettings();
       renderSuggestions();
@@ -2115,6 +2169,24 @@
     });
     on('optRotate', 'change', (e) => {
       state.settings.rotate = e.target.checked;
+      /* zapnutí střídání bez výběru bere všechny oblíbené stanice */
+      if (state.settings.rotate && !rotateSelected().length) {
+        state.settings.rotateKeys = state.favKeys.slice();
+      }
+      saveSettings();
+      renderSettings();
+      scheduleRotation();
+    });
+    on('rotateList', 'change', (e) => {
+      const input = e.target.closest('input[data-rotate-key]');
+      if (!input) return;
+      const key = input.getAttribute('data-rotate-key');
+      const sel = rotateSelected();
+      const at = sel.indexOf(key);
+      if (input.checked && at < 0) sel.push(key);
+      else if (!input.checked && at >= 0) sel.splice(at, 1);
+      /* pořadí střídání drží pořadí oblíbených, ne pořadí klikání */
+      state.settings.rotateKeys = state.favKeys.filter((k) => sel.indexOf(k) >= 0);
       saveSettings();
       renderSettings();
       scheduleRotation();

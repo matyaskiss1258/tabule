@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=36">
+<link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
 
@@ -216,6 +216,14 @@
                 </span>
               </label>
             </div>
+            <div class="picker-set" id="rotatePickBox" hidden>
+              <div class="set-head">
+                <span class="set-label">Které stanice střídat</span>
+                <span class="set-chip is-off" id="rotatePickChip">0 z 0</span>
+              </div>
+              <div class="rotate-list" id="rotateList"></div>
+              <span class="set-hint">Zaškrtnuté stanice se střídají. Ostatní oblíbené zůstanou v nabídce, ale tabule je sama nepřepne.</span>
+            </div>
             <div class="picker-set" id="rotateEveryBox" hidden>
               <div class="set-head">
                 <label for="optRotateEvery">Jak často střídat</label>
@@ -329,6 +337,6 @@
 
 <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
