@@ -272,7 +272,10 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   background:linear-gradient(180deg,#0e283d 0%,#0a1d2e 52%,#081624 100%);
   border:1px solid rgba(255,255,255,.13);border-radius:20px;
   box-shadow:0 44px 100px rgba(0,0,0,.72),0 2px 0 rgba(255,255,255,.06) inset;
+  /* `clip` kartu jen ořízne – na rozdíl od `hidden` z ní nedělá posuvník,
+     který se při fokusu posune i s hlavičkou a dole zůstane prázdno */
   overflow:hidden;
+  overflow:clip;
   transform:translateY(24px) scale(.975);opacity:0;
   transition:transform .38s cubic-bezier(.2,.85,.25,1),opacity .3s ease;
 }

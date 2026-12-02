@@ -21,7 +21,7 @@
   /* číslo vydání na GitHubu – musí sedět s tagem release */
   const APP_RELEASE = '1.3.2';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v34';
+  const APP_BUILD = 'v35';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -1387,6 +1387,8 @@
     const box = $('stationPicker');
     box.classList.add('open');
     box.setAttribute('aria-hidden', 'false');
+    const card = box.querySelector('.picker-card');
+    if (card) card.scrollTop = 0;
     const body = box.querySelector('.picker-body');
     if (body) body.scrollTop = 0;
     $('stationSearch').value = '';
