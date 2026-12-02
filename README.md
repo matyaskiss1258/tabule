@@ -495,7 +495,7 @@ Všechno vrací JSON s `Cache-Control: no-store`. CORS hlavičky nejsou potřeba
 | `GET /api/stations` | mapa klíč → název stanice (2 689 položek) |
 | `GET /api/health` | stav tabule, `200` když data tečou, `503` když ne |
 
-`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.2", "build": "v33" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
+`GET /version.json` není API, ale statický soubor s aktuálním vydáním (`{ "release": "1.3.2", "build": "v34" }`). Podle něj tabule pozná, že na serveru běží novější build, a nabídne obnovení.
 
 ### `/api/board`
 
@@ -863,7 +863,7 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.3.2** – aktuální vydání: odebrán QR kód z „Stav a nastavení“ (nepotřebný) a opravena duplicitní sekce v README.
+- **v1.3.2** – aktuální vydání: odebrán QR kód z „Stav a nastavení“ (nepotřebný), opravena duplicitní sekce v README a prázdná tabule při prvním spuštění už nehlásí načítání, ale vyzve k výběru stanice.
 - **v1.3.1** – doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
 - **v1.3.0** – rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
 - **v1.2.0** – přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.

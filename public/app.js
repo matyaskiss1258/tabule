@@ -21,7 +21,7 @@
   /* číslo vydání na GitHubu – musí sedět s tagem release */
   const APP_RELEASE = '1.3.2';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v33';
+  const APP_BUILD = 'v34';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -2376,6 +2376,11 @@
     keepAwake();
     hideCursorSoon();
     registerServiceWorker();
+    /* bez zvolené stanice se nic nenačítá – tabule to musí říct, ne hlásit načítání */
+    if (!state.key) {
+      renderRows();
+      setStatus('', 'Vyberte stanici – menu otevřete klávesou S.');
+    }
     /* v kiosku s přednastavenou stanicí se výběr při startu neotevírá */
     if (!state.key || !state.kiosk) openPicker();
   }
