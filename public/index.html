@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
 
@@ -56,12 +56,6 @@
   </div>
 
   <footer class="k-foot">
-    <div class="k-vol" id="boardVolume" hidden aria-label="Hlasitost živého vysílání">
-      <button type="button" class="k-vol-btn" id="volDown" aria-label="Snížit hlasitost">−</button>
-      <input type="range" id="volSlider" min="0" max="100" step="1" value="100" aria-label="Hlasitost vysílání">
-      <button type="button" class="k-vol-btn" id="volUp" aria-label="Zvýšit hlasitost">+</button>
-      <output id="volOut" for="volSlider">100 %</output>
-    </div>
     <span class="k-upd" id="kUpdate" hidden></span>
     <span id="kStatus">Načítám data ze Správy železnic…</span>
   </footer>
@@ -246,7 +240,7 @@
                 <output id="volValue" for="optVolume">100 %</output>
               </div>
               <input type="range" id="optVolume" min="0" max="100" step="1" value="100">
-              <span class="set-hint">Na tabuli <kbd>V</kbd>, <kbd>+</kbd>/<kbd>−</kbd>. Nula = ticho.</span>
+              <span class="set-hint">Na tabuli jen klávesami <kbd>+</kbd>/<kbd>−</kbd> o 5 %. Nula = ticho.</span>
               <span class="set-state" id="audioState" aria-live="polite"></span>
             </div>
           </section>
@@ -335,6 +329,6 @@
 
 <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

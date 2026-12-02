@@ -160,58 +160,6 @@ html.blink-off .k-exp.blink{opacity:.12}
 .k-foot .err{color:#ff8a8a}
 .k-foot .ok{color:#7f97ad}
 
-/* ---------- hlasitost přímo na tabuli ---------- */
-/* ovládání je vidět u stanic s vysíláním, i když je tabule otevřená –
-   v panelu na druhé obrazovce i na jedné obrazovce; na kiosku se neplete */
-.k-vol{
-  display:flex;align-items:center;gap:8px;margin-right:auto;
-  padding:3px 8px 3px 4px;border-radius:999px;
-  background:rgba(3,12,20,.45);border:1px solid rgba(255,255,255,.16);
-  color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);
-  opacity:.72;transition:opacity .2s ease,border-color .2s ease;
-}
-.k-vol:hover,.k-vol:focus-within{opacity:1;border-color:rgba(255,255,255,.3)}
-body.is-arrival .k-vol{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.22)}
-.k-vol[hidden]{display:none}
-body.is-menu .k-vol,body.is-kiosk .k-vol,body.is-blank .k-vol{display:none}
-.k-vol-btn{
-  width:22px;height:22px;flex:0 0 auto;display:grid;place-items:center;padding:0;
-  border-radius:50%;border:1px solid rgba(255,255,255,.18);
-  background:rgba(255,255,255,.08);color:#fff;
-  font-size:15px;line-height:1;cursor:pointer;
-  transition:background .15s ease,border-color .15s ease;
-}
-.k-vol-btn:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.34)}
-.k-vol-btn:focus-visible{outline:2px solid #ffd21e;outline-offset:2px}
-.k-vol input[type=range]{
-  -webkit-appearance:none;appearance:none;width:clamp(84px,9vw,132px);height:18px;
-  margin:0;background:transparent;cursor:pointer;
-}
-.k-vol input[type=range]::-webkit-slider-runnable-track{
-  height:5px;border-radius:99px;
-  background:linear-gradient(90deg,#ffd21e var(--fill,0%),rgba(255,255,255,.22) var(--fill,0%));
-}
-.k-vol input[type=range]::-moz-range-track{height:5px;border-radius:99px;background:rgba(255,255,255,.22)}
-.k-vol input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:#ffd21e}
-.k-vol input[type=range]::-webkit-slider-thumb{
-  -webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border-radius:50%;
-  background:#ffd21e;border:3px solid #0b2134;
-  box-shadow:0 0 0 1px rgba(255,210,30,.7),0 3px 8px rgba(0,0,0,.45);
-  transition:transform .12s ease;
-}
-.k-vol input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
-.k-vol input[type=range]::-moz-range-thumb{
-  width:11px;height:11px;border-radius:50%;background:#ffd21e;border:3px solid #0b2134;
-}
-.k-vol input[type=range]:focus-visible{outline:none}
-.k-vol input[type=range]:focus-visible::-webkit-slider-thumb{
-  box-shadow:0 0 0 4px rgba(255,210,30,.28),0 0 0 1px #ffd21e;
-}
-.k-vol output{
-  min-width:38px;text-align:right;font-size:11.5px;font-weight:600;
-  font-variant-numeric:tabular-nums;color:#e8f1f8;
-}
-
 /* ---------- živé audio stanice ---------- */
 /* přehrávač je mimo obraz: slyšet má být stream, ne video */
 .k-audio-frame{position:fixed;left:-10000px;top:0;width:320px;height:180px;pointer-events:none}

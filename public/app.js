@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.2';
+  const APP_RELEASE = '1.3.3';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v35';
+  const APP_BUILD = 'v36';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -539,18 +539,40 @@
     renderAudioSoon();
   }
 
-  /* menu i tabule mají vlastní jezdec – oba musí ukazovat stejnou hodnotu */
+  /* jezdec je jen v menu; na tabuli se hodnota mění klávesami, takže se musí
+     po každé změně promítnout i do menu */
   function applyVolumeUI() {
-    const fill = state.volume + '%';
-    [['optVolume', 'volValue'], ['volSlider', 'volOut']].forEach((pair) => {
-      const slider = $(pair[0]);
-      if (slider) {
-        if (slider.value !== String(state.volume)) slider.value = String(state.volume);
-        slider.style.setProperty('--fill', fill);
-      }
-      const out = $(pair[1]);
-      if (out) out.textContent = state.volume + ' %';
-    });
+    const slider = $('optVolume');
+    if (slider) {
+      if (slider.value !== String(state.volume)) slider.value = String(state.volume);
+      slider.style.setProperty('--fill', state.volume + '%');
+    }
+    const out = $('volValue');
+    if (out) out.textContent = state.volume + ' %';
+  }
+
+  /* klávesy +/− nemají na tabuli žádné tlačítko, takže se nová hlasitost
+     na chvíli ukáže ve stavovém řádku patičky a pak se vrátí původní text */
+  let volHintTimer = null;
+  let volHintPrev = null;
+  let volHintText = '';
+
+  function flashVolume() {
+    const el = $('kStatus');
+    if (!el) return;
+    if (!volHintTimer) volHintPrev = { text: el.textContent, cls: el.className };
+    volHintText = 'Hlasitost ' + state.volume + ' %';
+    setStatus('', volHintText);
+    clearTimeout(volHintTimer);
+    volHintTimer = setTimeout(() => {
+      volHintTimer = null;
+      const cur = $('kStatus');
+      const prev = volHintPrev;
+      volHintPrev = null;
+      if (!cur || !prev || cur.textContent !== volHintText) return;
+      cur.textContent = prev.text;
+      cur.className = prev.cls;
+    }, 1800);
   }
 
   /* překreslení stavu zvuku nejvýš jednou za snímek, ať je tažení jezdce plynulé */
@@ -571,9 +593,6 @@
     const box = $('audioSetup');
     if (!box) return;
     applyVolumeUI();
-    /* hlasitost jde ovládat přímo na tabuli jen tam, kde opravdu něco hraje */
-    const boardVol = $('boardVolume');
-    if (boardVol) boardVol.hidden = !(cfg && audioAllowed() && !state.kiosk);
     const chip = $('audioChip');
     const setChip = (cls, text) => {
       if (!chip) return;
@@ -2125,11 +2144,8 @@
       renderSettings();
     });
     on('updateBtn', 'click', reloadForUpdate);
-    /* hlasitost jde z menu i přímo z tabule a mění se za chodu */
+    /* hlasitost jde z menu a na tabuli klávesami +/−, mění se za chodu */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
-    $('volSlider').addEventListener('input', (e) => setVolume(e.target.value));
-    $('volDown').addEventListener('click', () => setVolume(state.volume - 5));
-    $('volUp').addEventListener('click', () => setVolume(state.volume + 5));
     /* panel na druhé obrazovce: otevření a zavření z menu */
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
@@ -2207,18 +2223,14 @@
         reloadForUpdate();
         return;
       }
-      /* hlasitost jde měnit i na otevřené tabuli – V skočí na jezdec, +/− o 5 % */
+      /* hlasitost jde měnit i na otevřené tabuli – jen klávesami +/− o 5 %;
+         jezdce má jen menu, tady se hodnota na chvíli ukáže v patičce */
       if (!pickerOpen() && !isMenuMode()) {
-        if (e.key === 'v' || e.key === 'V') {
-          const box = $('boardVolume');
-          const slider = $('volSlider');
-          if (box && !box.hidden && slider) { e.preventDefault(); slider.focus(); }
-          return;
-        }
         if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
-          if (!$('boardVolume') || $('boardVolume').hidden) return;
+          if (!audioFor(state.key) || !audioAllowed()) return;
           e.preventDefault();
           setVolume(state.volume + (e.key === '+' || e.key === '=' ? 5 : -5));
+          flashVolume();
           return;
         }
       }

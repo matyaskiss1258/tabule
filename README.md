@@ -95,7 +95,7 @@ Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha
 * **Přežije výpadek:** Service worker drží poslední data i celou aplikaci v cache, tabule to v patičce přizná a dál se ptá, dokud data zase netečou.
 * **Kiosk režim:** Probuzená obrazovka, skrytý kurzor, žádné vyskakovací okno při startu a tep pro monitoring. Když kiosk 10 minut nedostane čerstvá data, sám se reloadne.
 * **Dvě obrazovky (menu + panel):** menu zůstane na monitoru počítače a tabule běží v samostatném okně na rozšířené obrazovce. Panel se ovládá z menu bez reloadu, nová stanice se v něm plynule rozsvítí, po zavření menu zčerná a po jeho otevření se s ním zase spáruje. Viz [Dva monitory](#️-dva-monitory-menu-a-panel).
-* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, plynule zesílí na uloženou hlasitost a když stream spadne, tabule ho zkusí sama obnovit. Hlasitost jde měnit v menu i **přímo na tabuli** a stav vysílání je vidět v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
+* **Živé audio stanice:** ke stanici jde připojit odkaz na YouTube stream a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští sám při otevření tabule stanice, plynule zesílí na uloženou hlasitost a když stream spadne, tabule ho zkusí sama obnovit. Hlasitost se nastavuje v menu, na tabuli ji mění jen klávesy `+` a `−`, a stav vysílání je vidět v menu. Viz [Živé audio stanice](#-živé-audio-stanice).
 * **Všechno jde z klávesnice:** `S`, `↑` `↓`, `Enter`, `Esc`, `F` a nastavení v menu ovladatelné `Tab`em a mezerníkem.
 
 ---
@@ -205,8 +205,7 @@ Tabule nemá žádný ovládací pult, vše jde i z klávesnice — přehled kl�
 | `F` | celá obrazovka zapnout/vypnout |
 | `M` | přepne odjezdy ↔ příjezdy jednou klávesou |
 | `R` | obnoví stránku, když menu hlásí novější verzi |
-| `V` | hlasitost vysílání (jen u stanice, která hraje) |
-| `+` `−` | hlasitost o 5 % nahoru / dolů |
+| `+` `−` | hlasitost vysílání o 5 % nahoru / dolů (jen u stanice, která hraje) |
 | `Tab` | pohyb po prvcích menu, `mezerník` přepíná vypínač v „Stav a nastavení“ |
 
 Po vybrání stanice se tabule rovnou zkusí přepnout do celé obrazovky (prohlížeč to může odmítnout, pokud nebyl klik nebo stisk klávesy). Volbu stanice ani režimu si tabule nepamatuje – po zavření se otevře znovu výběr stanice a pro kiosk se stanice předává v adrese. Výjimkou jsou **oblíbené a nedávné stanice**, které se ukládají jen tehdy, když si to v „Stav a nastavení“ sami zapnete. Z výběru stanice vede tlačítko **Zpět na režim** zpátky k volbě odjezdů a příjezdů.
@@ -391,7 +390,7 @@ Odkazy jsou v `public/audio.json` – ne v kódu. Klíč je klíč stanice, hodn
 - Zvuk se spouští **sám při otevření tabule stanice** – u odjezdové i příjezdové tabule. Na tabuli ani v menu není žádné tlačítko pro jeho zapínání; u stanic bez odkazu se nehraje nic.
 - Vysílání se vybírá **podle otevřené tabule**: přechod na jinou stanici staré vysílání zastaví a spustí její. Když má stanice jiné vysílání pro odjezdy a příjezdy, stačí místo `stream` použít klíče `dep` a `arr`.
 - Zvuk nezačne rázem: při vstupu na tabuli **plynule zesílí z ticha** na nastavenou hlasitost (zhruba 2,5 vteřiny), takže kiosk nepráskne do ticha.
-- **Hlasitost** se nastavuje v menu i **přímo na tabuli** – u stanice s vysíláním je v patičce jezdec `−` / `+` s procenty (klávesa `V` na něj skočí, `+` a `−` mění po 5 %). Jezdce mají krok 1 %, takže se zvuk mění plynule a za běhu, bez obnovení stránky. Nastavení platí pro každou stanici se streamem a tabule si ji pamatuje v prohlížeči; nula znamená ticho. V režimu dvou obrazovek se hodnota sdílí mezi menu a panelem.
+- **Hlasitost** se nastavuje jen v menu („Stav a nastavení“) jezdcem s krokem 1 %, takže se zvuk mění plynule a za běhu, bez obnovení stránky. Na tabuli žádné ovládání zvuku není – kdo chce měnit hlasitost bez otevírání menu, stiskne `+` nebo `−` (po 5 %); nová hodnota se na chvíli ukáže v patičce. Nastavení platí pro každou stanici se streamem a tabule si ji pamatuje v prohlížeči; nula znamená ticho. V režimu dvou obrazovek se hodnota sdílí mezi menu a panelem.
 - **Když stream přestane hrát** (spadlý přenos, zaseknuté načítání, konec vysílání), tabule se ho pokusí **sama obnovit**: kontroluje stav každých 10 vteřin, dělá tři pokusy v řadě a po nich dá minutu klidu a zkusí to znovu. Stav je vidět v menu – „Vysílání běží“, „Vysílání se obnovuje (pokus 2/3)“, nebo chyba s důvodem.
 - Když zvuk zablokuje prohlížeč, tabule ho zkusí spustit znovu při prvním kliknutí nebo stisku klávesy.
 - Stream musí být veřejný a mít povolené vkládání (embed).
@@ -863,7 +862,8 @@ Server stahuje stránku stanice nejvýš jednou za vteřinu (`CACHE_MS = 950`) a
 
 ## 🚦 Vydání
 
-- **v1.3.2** – aktuální vydání: odebrán QR kód z „Stav a nastavení“ (nepotřebný), opravena duplicitní sekce v README prázdná tabule při prvním spuštění už nehlásí načítání, ale vyzve k výběru stanice, a fokus v menu už neposune celou kartu i s hlavičkou (karta se jen ořezává, není posuvná).
+- **v1.3.3** – aktuální vydání: ovládání hlasitosti je jen v menu, tabule už nemá jezdec ani tlačítka `−`/`+` v patičce; hlasitost jde na tabuli dál měnit klávesami `+` a `−` o 5 % a hodnota se na chvíli ukáže ve stavovém řádku.
+- **v1.3.2** – odebrán QR kód z „Stav a nastavení“ (nepotřebný), opravena duplicitní sekce v README, prázdná tabule při prvním spuštění už nehlásí načítání, ale vyzve k výběru stanice, a fokus v menu už neposune celou kartu i s hlavičkou (karta se jen ořezává, není posuvná).
 - **v1.3.1** – doladění hlavního menu – hvězdička oblíbené stanice je vycentrovaná v celém řádku, sjednocené zarovnání nastavení (časy, select, karty), nastavení se po rozbalení posune na začátek a posouvá se kolečkem i mimo seznam a šipky v něm už nepřeskakují na výběr režimu.
 - **v1.3.0** – rozpoznání změny vzhledu stránky SŽ (místo tiché prázdné tabule), oprava offline cache pro kiosk, upozornění na novější verzi a samoobnovení kiosku, pozastavení dotazů při skrytém okně, oblíbené a nedávné stanice (opt-in), střídání oblíbených stanic, přepnutí odjezdy/příjezdy klávesou `M`, čas z serveru místo hodin zařízení, diagnostika ve „Stav a nastavení“, noční ztlumení s vlastním časem, přístupnější tabulka pro čtečky, společné API jádro pro Node i Worker s testy, týdenní kontrola streamů a QR kód s adresou tabule.
 - **v1.2.0** – přechod mezi tabulemi fade-out/fade-in, zastavení vysílání na panel, po výběru stanice zobrazení aktuální tabule v menu, výběr režimu šipkami doleva/doprava, měkčí zelená u příjezdů, barevné logo Instagramu při najetí myší, zjednodušené nastavení, verze release v menu, zdroj dat ve stavu.
