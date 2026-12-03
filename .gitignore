@@ -2,3 +2,5 @@ node_modules/
 artifacts/
 .wrangler/
 /freebuff-sites-build/
+
+.env

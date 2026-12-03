@@ -42,6 +42,7 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
 const BOARD_URL = process.env.BOARD_URL || '';
+const BOARD_SECRET = process.env.BOARD_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
@@ -102,6 +103,7 @@ async function readJson(file) {
   let data = [];
   try { data = JSON.parse(fs.readFileSync(file, 'utf-8')); } catch { data = []; }
   if (Array.isArray(data) && data.length > 0) return data;
+  if (data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0) return data;
   // Seed z commited souboru (např. výchozí admin účet) – jen pro registrace
   if (key === 'registrations') {
     const seedPath = path.join(__dirname, 'seed', 'registrations.json');
@@ -113,7 +115,8 @@ async function readJson(file) {
       }
     } catch {}
   }
-  return Array.isArray(data) ? data : [];
+  if (data && typeof data === 'object') return data;
+  return [];
 }
 
 async function writeJson(file, data) {
@@ -196,6 +199,7 @@ function proxyToBoard(req, res, targetPath) {
   const headers = { ...req.headers };
   delete headers.host;
   delete headers.connection;
+  if (BOARD_SECRET) headers['x-board-secret'] = BOARD_SECRET;
   const proxyReq = mod.request(target, { method: req.method, headers }, (proxyRes) => {
     res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
     proxyRes.pipe(res);

@@ -13,7 +13,22 @@ import { fileURLToPath } from 'node:url';
 import { createBoardApi } from './api-core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+// Načtení .env (vlastní parser, bez závislostí)
+try {
+  const envContent = fs.readFileSync(path.join(ROOT, '.env'), 'utf-8');
+  for (const line of envContent.split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const i = t.indexOf('=');
+    if (i === -1) continue;
+    const k = t.slice(0, i).trim();
+    let v = t.slice(i + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+} catch {}
 const PORT = Number(process.env.PORT || 3000);
+const BOARD_SECRET = process.env.BOARD_SECRET || '';
 const STATIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'stations.json'), 'utf8'));
 
 const TYPES = {
@@ -94,6 +109,12 @@ function serveStatic(res, urlPath) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  // Ochrana proti přímému přístupu (board je dostupná jen přes prezentaci s platnou session)
+  if (BOARD_SECRET && req.headers['x-board-secret'] !== BOARD_SECRET) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
   try {
     if (url.pathname === '/api/board') {
       const key = url.searchParams.get('key') || '';
