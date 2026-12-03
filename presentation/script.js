@@ -306,6 +306,200 @@ async function handleNewsletter(e) {
   setTimeout(type, 1500);
 })();
 
+// ---------- Auth Modal ----------
+function openAuthModal(tab) {
+  const modal = document.getElementById('authModal');
+  if (modal) {
+    modal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+    if (tab) switchAuthTab(tab);
+  }
+}
+
+function closeAuthModal() {
+  const modal = document.getElementById('authModal');
+  if (modal) {
+    modal.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAuthModal();
+});
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tab);
+  });
+  document.querySelectorAll('.auth-form').forEach(f => {
+    f.classList.toggle('active', f.id === tab + 'Form');
+  });
+  const status = document.getElementById('authStatus');
+  if (status) { status.style.display = 'none'; status.className = 'auth-status'; }
+}
+
+function togglePw(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁';
+  }
+}
+
+function checkPasswordStrength(pw) {
+  const container = document.getElementById('pwStrength');
+  const fill = document.getElementById('strengthFill');
+  const text = document.getElementById('strengthText');
+  if (!container || !fill || !text) return;
+  if (!pw) { container.style.display = 'none'; return; }
+  container.style.display = 'block';
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const levels = [
+    { w: '25%', c: '#dc3545', t: 'Slabé' },
+    { w: '50%', c: '#ffc107', t: 'Střední' },
+    { w: '75%', c: '#17a2b8', t: 'Dobré' },
+    { w: '100%', c: '#28a745', t: 'Silné' }
+  ];
+  const lvl = levels[Math.max(0, score - 1)] || levels[0];
+  fill.style.width = lvl.w;
+  fill.style.background = lvl.c;
+  text.textContent = lvl.t;
+  text.style.color = lvl.c;
+}
+
+function showAuthStatus(msg, type) {
+  const el = document.getElementById('authStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'auth-status ' + type;
+  el.style.display = 'block';
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const btnText = btn.querySelector('.btn-text');
+  const btnLoader = btn.querySelector('.btn-loader');
+  btnText.style.display = 'none';
+  btnLoader.style.display = 'inline';
+  btn.disabled = true;
+
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAuthStatus('✓ Přihlášení úspěšné!', 'success');
+      localStorage.setItem('tabule_token', data.token);
+      localStorage.setItem('tabule_user', JSON.stringify(data.user));
+      setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 1000);
+    } else {
+      showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
+    }
+  } catch {
+    showAuthStatus('Chyba sítě.', 'error');
+  }
+  btnText.style.display = 'inline';
+  btnLoader.style.display = 'none';
+  btn.disabled = false;
+}
+
+async function handleAuthRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('registerBtn');
+  const btnText = btn.querySelector('.btn-text');
+  const btnLoader = btn.querySelector('.btn-loader');
+  btnText.style.display = 'none';
+  btnLoader.style.display = 'inline';
+  btn.disabled = true;
+
+  const firstName = document.getElementById('regFirstName').value;
+  const lastName = document.getElementById('regLastName').value;
+  const email = document.getElementById('regEmail').value;
+  const password = document.getElementById('regPassword').value;
+  const passwordConfirm = document.getElementById('regPasswordConfirm').value;
+  const role = document.getElementById('regRole').value;
+  const source = document.getElementById('regSource').value;
+  const message = document.getElementById('regMessage').value;
+
+  if (password !== passwordConfirm) {
+    showAuthStatus('Hesla se neshodují.', 'error');
+    btnText.style.display = 'inline';
+    btnLoader.style.display = 'none';
+    btn.disabled = false;
+    return;
+  }
+  if (password.length < 6) {
+    showAuthStatus('Heslo musí mít alespoň 6 znaků.', 'error');
+    btnText.style.display = 'inline';
+    btnLoader.style.display = 'none';
+    btn.disabled = false;
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firstName, lastName, email, source, role, message, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAuthStatus('✓ Registrace úspěšná! Můžete se přihlásit.', 'success');
+      document.getElementById('registerForm').reset();
+      setTimeout(() => switchAuthTab('login'), 2000);
+    } else {
+      showAuthStatus(data.error || 'Chyba registrace.', 'error');
+    }
+  } catch {
+    showAuthStatus('Chyba sítě.', 'error');
+  }
+  btnText.style.display = 'inline';
+  btnLoader.style.display = 'none';
+  btn.disabled = false;
+}
+
+function updateAuthUI() {
+  const token = localStorage.getItem('tabule_token');
+  const user = JSON.parse(localStorage.getItem('tabule_user') || 'null');
+  const loginBtn = document.querySelector('.cta-group button[onclick*="openAuthModal"]');
+  if (loginBtn) {
+    if (token && user) {
+      loginBtn.textContent = '👤 ' + user.firstName;
+      loginBtn.onclick = () => { if (confirm('Odhlásit se?')) { localStorage.removeItem('tabule_token'); localStorage.removeItem('tabule_user'); updateAuthUI(); } };
+    } else {
+      loginBtn.textContent = '🔐 Přihlásit se';
+      loginBtn.onclick = () => openAuthModal('login');
+    }
+  }
+}
+
+function socialLogin(provider) {
+  showAuthStatus('Přihlášení přes ' + provider + ' bude brzy dostupné.', 'error');
+}
+
+function showForgotPassword() {
+  showAuthStatus('Obnovení hesla bude brzy dostupné. Kontaktujte matyas.kiss@outlook.cz', 'error');
+}
+
+// Initialize auth UI
+document.addEventListener('DOMContentLoaded', updateAuthUI);
+if (document.readyState !== 'loading') updateAuthUI();
+
 // ---------- Parallax on hero (subtle) ----------
 const hero = document.querySelector('.hero');
 window.addEventListener('scroll', () => {

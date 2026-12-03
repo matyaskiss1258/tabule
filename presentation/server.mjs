@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -218,12 +219,17 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 400, { error: errors.join(', ') });
     }
 
-    const { firstName, lastName, email, source, role, message } = data;
+    const { firstName, lastName, email, source, role, message, password } = data;
 
     const registrations = await readJson(REGISTRATIONS_FILE);
+    // Check if email already exists
+    if (registrations.some(r => r.email === email)) {
+      return jsonResponse(res, 400, { error: 'Email je již registrován' });
+    }
     const entry = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       firstName, lastName, email, source, role, message,
+      passwordHash: password ? hashPassword(password) : null,
       createdAt: new Date().toISOString(),
       status: 'pending'
     };
@@ -256,6 +262,29 @@ const server = http.createServer(async (req, res) => {
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
     return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id });
+  }
+
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    const body = await parseBody(req);
+    const email = sanitize(body.email || '');
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email || !password) {
+      return jsonResponse(res, 400, { error: 'Chybí email nebo heslo' });
+    }
+
+    const registrations = await readJson(REGISTRATIONS_FILE);
+    const user = registrations.find(r => r.email === email);
+    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      return jsonResponse(res, 401, { error: 'Nesprávný email nebo heslo' });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    return jsonResponse(res, 200, {
+      success: true,
+      token,
+      user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role }
+    });
   }
 
   if (url.pathname === '/api/contact' && req.method === 'POST') {
@@ -305,6 +334,20 @@ const server = http.createServer(async (req, res) => {
     return token === ADMIN_TOKEN;
   }
 
+  // Password hashing
+  function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    return salt + ':' + hash;
+  }
+
+  function verifyPassword(password, stored) {
+    if (!stored) return false;
+    const [salt, hash] = stored.split(':');
+    const verifyHash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    return hash === verifyHash;
+  }
+
   // Server-side validace a sanitizace
   function sanitize(str) {
     if (typeof str !== 'string') return '';
@@ -323,6 +366,7 @@ const server = http.createServer(async (req, res) => {
     const source = sanitize(body.source || 'neuvedeno');
     const role = sanitize(body.role || 'neuvedeno');
     const message = sanitize(body.message || '');
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!firstName || firstName.length < 2) errors.push('Jméno musí mít alespoň 2 znaky');
     if (firstName.length > 50) errors.push('Jméno je příliš dlouhé');
@@ -333,8 +377,10 @@ const server = http.createServer(async (req, res) => {
     if (source.length > 50) errors.push('Zdroj je příliš dlouhý');
     if (role.length > 50) errors.push('Role je příliš dlouhá');
     if (message.length > 500) errors.push('Poznámka je příliš dlouhá (max 500 znaků)');
+    if (password && password.length < 6) errors.push('Heslo musí mít alespoň 6 znaků');
+    if (password && password.length > 100) errors.push('Heslo je příliš dlouhé');
 
-    return { errors, data: { firstName, lastName, email, source, role, message } };
+    return { errors, data: { firstName, lastName, email, source, role, message, password } };
   }
 
   function validateContact(body) {
@@ -355,7 +401,9 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/admin/registrations' && req.method === 'GET') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    return jsonResponse(res, 200, await readJson(REGISTRATIONS_FILE));
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const safe = regs.map(({ passwordHash, ...rest }) => rest);
+    return jsonResponse(res, 200, safe);
   }
 
   if (url.pathname === '/api/admin/contacts' && req.method === 'GET') {
