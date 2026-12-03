@@ -99,8 +99,21 @@ async function readJson(file) {
     const data = await kvGet(key);
     if (data !== null) return data;
   }
-  try { return JSON.parse(fs.readFileSync(file, 'utf-8')); }
-  catch { return []; }
+  let data = [];
+  try { data = JSON.parse(fs.readFileSync(file, 'utf-8')); } catch { data = []; }
+  if (Array.isArray(data) && data.length > 0) return data;
+  // Seed z commited souboru (např. výchozí admin účet) – jen pro registrace
+  if (key === 'registrations') {
+    const seedPath = path.join(__dirname, 'seed', 'registrations.json');
+    try {
+      const seed = JSON.parse(fs.readFileSync(seedPath, 'utf-8'));
+      if (Array.isArray(seed) && seed.length > 0) {
+        await writeJson(file, seed);
+        return seed;
+      }
+    } catch {}
+  }
+  return Array.isArray(data) ? data : [];
 }
 
 async function writeJson(file, data) {
