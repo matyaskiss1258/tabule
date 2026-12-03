@@ -86,9 +86,11 @@ async function submitForm(endpoint, data, statusEl, successMsg) {
   statusEl.textContent = 'Odesílám...';
 
   try {
+    const csrfToken = await getCsrfToken();
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      credentials: 'include',
       body: JSON.stringify(data)
     });
 
@@ -212,9 +214,11 @@ async function handleNewsletter(e) {
   status.style.color = 'var(--text-muted)';
   status.textContent = 'Přihlašuji...';
   try {
+    const csrfToken = await getCsrfToken();
     const res = await fetch('/api/contact', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      credentials: 'include',
       body: JSON.stringify({ name: 'Newsletter', email, message: 'Přihlášení k odběru novinek' })
     });
     if (res.ok) {
@@ -383,6 +387,14 @@ function showAuthStatus(msg, type) {
   el.style.display = 'block';
 }
 
+async function getCsrfToken() {
+  try {
+    const res = await fetch('/api/csrf-token', { credentials: 'include' });
+    const data = await res.json();
+    return data.csrfToken;
+  } catch { return null; }
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   const btn = document.getElementById('loginBtn');
@@ -394,18 +406,18 @@ async function handleLogin(e) {
 
   const email = document.getElementById('loginEmail').value;
   const password = document.getElementById('loginPassword').value;
+  const csrfToken = await getCsrfToken();
 
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      credentials: 'include',
       body: JSON.stringify({ email, password })
     });
     const data = await res.json();
     if (res.ok) {
       showAuthStatus('✓ Přihlášení úspěšné!', 'success');
-      localStorage.setItem('tabule_token', data.token);
-      localStorage.setItem('tabule_user', JSON.stringify(data.user));
       setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 1000);
     } else {
       showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
@@ -451,10 +463,12 @@ async function handleAuthRegister(e) {
     return;
   }
 
+  const csrfToken = await getCsrfToken();
   try {
     const res = await fetch('/api/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      credentials: 'include',
       body: JSON.stringify({ firstName, lastName, email, source, role, message, password })
     });
     const data = await res.json();
@@ -473,18 +487,29 @@ async function handleAuthRegister(e) {
   btn.disabled = false;
 }
 
-function updateAuthUI() {
-  const token = localStorage.getItem('tabule_token');
-  const user = JSON.parse(localStorage.getItem('tabule_user') || 'null');
+async function updateAuthUI() {
   const loginBtn = document.querySelector('.cta-group button[onclick*="openAuthModal"]');
-  if (loginBtn) {
-    if (token && user) {
+  if (!loginBtn) return;
+  try {
+    const res = await fetch('/api/me', { credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json();
+      const user = data.user;
       loginBtn.textContent = '👤 ' + user.firstName;
-      loginBtn.onclick = () => { if (confirm('Odhlásit se?')) { localStorage.removeItem('tabule_token'); localStorage.removeItem('tabule_user'); updateAuthUI(); } };
+      loginBtn.onclick = async () => {
+        if (confirm('Odhlásit se?')) {
+          const csrfToken = await getCsrfToken();
+          await fetch('/api/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, credentials: 'include' });
+          updateAuthUI();
+        }
+      };
     } else {
       loginBtn.textContent = '🔐 Přihlásit se';
       loginBtn.onclick = () => openAuthModal('login');
     }
+  } catch {
+    loginBtn.textContent = '🔐 Přihlásit se';
+    loginBtn.onclick = () => openAuthModal('login');
   }
 }
 

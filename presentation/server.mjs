@@ -47,6 +47,7 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -210,8 +211,18 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // CSRF token endpoint
+  if (url.pathname === '/api/csrf-token' && req.method === 'GET') {
+    const token = generateCsrfToken();
+    setCookie(res, 'csrf_token', token, { httpOnly: false, sameSite: 'Strict', maxAge: 3600 });
+    return jsonResponse(res, 200, { csrfToken: token });
+  }
+
   // API routes
   if (url.pathname === '/api/register' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
     const body = await parseBody(req);
     const { errors, data } = validateRegistration(body);
 
@@ -265,6 +276,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/login' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
     const body = await parseBody(req);
     const email = sanitize(body.email || '');
     const password = typeof body.password === 'string' ? body.password : '';
@@ -280,14 +294,53 @@ const server = http.createServer(async (req, res) => {
     }
 
     const token = crypto.randomBytes(32).toString('hex');
+    let sessions = await readJson(SESSIONS_FILE);
+    if (Array.isArray(sessions) || !sessions) sessions = {};
+    sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
+    await writeJson(SESSIONS_FILE, sessions);
+    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: false, sameSite: 'Strict', maxAge: 86400 * 7 });
     return jsonResponse(res, 200, {
       success: true,
-      token,
       user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role }
     });
   }
 
+  // Logout endpoint
+  if (url.pathname === '/api/logout' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const cookies = parseCookies(req);
+    const token = cookies.tabule_session;
+    if (token) {
+      let sessions = await readJson(SESSIONS_FILE);
+    if (Array.isArray(sessions) || !sessions) sessions = {};
+      delete sessions[token];
+      await writeJson(SESSIONS_FILE, sessions);
+    }
+    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: false, sameSite: 'Strict', maxAge: 0 });
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Current user endpoint
+  if (url.pathname === '/api/me' && req.method === 'GET') {
+    const cookies = parseCookies(req);
+    const token = cookies.tabule_session;
+    if (!token) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    let sessions = await readJson(SESSIONS_FILE);
+    if (Array.isArray(sessions) || !sessions) sessions = {};
+    const session = sessions[token];
+    if (!session) return jsonResponse(res, 401, { error: 'Neplatná session' });
+    const registrations = await readJson(REGISTRATIONS_FILE);
+    const user = registrations.find(r => r.email === session.email);
+    if (!user) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    return jsonResponse(res, 200, { user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role } });
+  }
+
   if (url.pathname === '/api/contact' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
     const body = await parseBody(req);
     const { errors, data } = validateContact(body);
 
@@ -337,15 +390,46 @@ const server = http.createServer(async (req, res) => {
   // Password hashing
   function hashPassword(password) {
     const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
     return salt + ':' + hash;
   }
 
   function verifyPassword(password, stored) {
     if (!stored) return false;
     const [salt, hash] = stored.split(':');
-    const verifyHash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    const verifyHash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
     return hash === verifyHash;
+  }
+
+  // Cookie helpers
+  function parseCookies(req) {
+    const cookies = {};
+    const header = req.headers.cookie || '';
+    header.split(';').forEach(pair => {
+      const [key, ...val] = pair.trim().split('=');
+      if (key) cookies[key] = decodeURIComponent(val.join('='));
+    });
+    return cookies;
+  }
+
+  function setCookie(res, name, value, options = {}) {
+    const parts = [`${name}=${encodeURIComponent(value)}`];
+    if (options.httpOnly) parts.push('HttpOnly');
+    if (options.secure) parts.push('Secure');
+    parts.push(`SameSite=${options.sameSite || 'Strict'}`);
+    parts.push(`Path=${options.path || '/'}`);
+    if (options.maxAge) parts.push(`Max-Age=${options.maxAge}`);
+    res.setHeader('Set-Cookie', parts.join('; '));
+  }
+
+  function generateCsrfToken() {
+    return crypto.randomBytes(32).toString('hex');
+  }
+
+  function validateCsrf(req) {
+    const cookies = parseCookies(req);
+    const headerToken = req.headers['x-csrf-token'];
+    return cookies.csrf_token && headerToken && cookies.csrf_token === headerToken;
   }
 
   // Server-side validace a sanitizace
