@@ -179,6 +179,133 @@ window.addEventListener('scroll', () => {
 // ---------- Tabule je veřejná pro všechny ----------
 // (přístupová kontrola odstraněna)
 
+// ---------- Scroll Progress Bar ----------
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const progress = (scrollTop / docHeight) * 100;
+  const bar = document.getElementById('scrollProgress');
+  if (bar) bar.style.width = progress + '%';
+
+  // Back to top button
+  const btn = document.getElementById('backToTop');
+  if (btn) {
+    if (scrollTop > 400) {
+      btn.style.opacity = '1';
+      btn.style.pointerEvents = 'auto';
+      btn.style.transform = 'translateY(0)';
+    } else {
+      btn.style.opacity = '0';
+      btn.style.pointerEvents = 'none';
+      btn.style.transform = 'translateY(10px)';
+    }
+  }
+});
+
+// ---------- Newsletter ----------
+async function handleNewsletter(e) {
+  e.preventDefault();
+  const form = e.target;
+  const email = form.querySelector('input[type="email"]').value;
+  const status = document.getElementById('newsletterStatus');
+  status.style.display = 'block';
+  status.style.color = 'var(--text-muted)';
+  status.textContent = 'Přihlašuji...';
+  try {
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Newsletter', email, message: 'Přihlášení k odběru novinek' })
+    });
+    if (res.ok) {
+      status.style.color = '#28a745';
+      status.textContent = '✓ Přihlášeno k odběru novinek!';
+      form.reset();
+    } else {
+      status.style.color = '#dc3545';
+      status.textContent = 'Chyba při přihlašování.';
+    }
+  } catch {
+    status.style.color = '#dc3545';
+    status.textContent = 'Chyba sítě.';
+  }
+}
+
+// ---------- Particle Background ----------
+(function() {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'particleCanvas';
+  canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.4;';
+  document.body.prepend(canvas);
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  for (let i = 0; i < 60; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      r: Math.random() * 2 + 1,
+      alpha: Math.random() * 0.5 + 0.1
+    });
+  }
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+      if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0, 51, 102, ${p.alpha})`;
+      ctx.fill();
+    });
+    // Draw connections
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(0, 51, 102, ${0.1 * (1 - dist / 120)})`;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+
+// ---------- Typewriter effect for hero subtitle ----------
+(function() {
+  const subtitle = document.querySelector('.hero .subtitle');
+  if (!subtitle) return;
+  const text = subtitle.textContent;
+  subtitle.textContent = '';
+  subtitle.style.borderRight = '2px solid var(--accent)';
+  let i = 0;
+  function type() {
+    if (i < text.length) {
+      subtitle.textContent += text.charAt(i);
+      i++;
+      setTimeout(type, 20);
+    } else {
+      setTimeout(() => { subtitle.style.borderRight = 'none'; }, 1000);
+    }
+  }
+  setTimeout(type, 1500);
+})();
+
 // ---------- Parallax on hero (subtle) ----------
 const hero = document.querySelector('.hero');
 window.addEventListener('scroll', () => {

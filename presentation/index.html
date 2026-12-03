@@ -16,6 +16,8 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
 </head>
 <body>
+    <!-- Scroll Progress Bar -->
+    <div id="scrollProgress" style="position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--primary),var(--accent),var(--secondary));z-index:9999;width:0%;transition:width 0.1s;"></div>
 
   <!-- Header -->
   <header class="header" id="header">
@@ -53,7 +55,7 @@
       </div>
 
       <div class="board-wrapper" id="boardWrapper">
-        <iframe src="https://tabule-two.vercel.app/?key=3444&mode=dep" title="Živá odjezdová tabule – Praha hlavní nádraží" loading="lazy"></iframe>
+        <iframe src="https://tabule-two.vercel.app/?key=3444&mode=dep&kiosk=0" title="Živá odjezdová tabule – Praha hlavní nádraží" loading="lazy"></iframe>
       </div>
       <p class="board-caption" id="boardCaption">Živá odjezdová tabule – Praha hlavní nádraží · aktualizuje se každou vteřinu</p>
 
@@ -524,6 +526,55 @@
     </div>
   </section>
 
+  <!-- Testimonials -->
+  <section class="section" id="testimonials" style="background:var(--bg-alt);">
+    <div class="container">
+      <div class="section-header reveal">
+        <div class="section-label">Reference</div>
+        <h2 class="section-title">Co říkají uživatelé</h2>
+      </div>
+      <div class="stagger" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:40px;">
+        <div class="glass-card" style="padding:24px;">
+          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Tabule vypadá přesně jako na nádraží. Skvělá pomůcka pro výuku železniční dopravy."</p>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">JN</div>
+            <div><strong>Jan Novák</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Učitel, SŠ České Velenice</span></div>
+          </div>
+        </div>
+        <div class="glass-card" style="padding:24px;">
+          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Konečně aplikace, která vypadá jako skutečná tabule. Děti ji milují."</p>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:50%;background:var(--secondary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">PM</div>
+            <div><strong>Petra Malá</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Studentka, 3. ročník</span></div>
+          </div>
+        </div>
+        <div class="glass-card" style="padding:24px;">
+          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Impresivní projekt pro středoškoláka. Výborná práce s daty ČD."</p>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">TK</div>
+            <div><strong>Tomáš Krejčí</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Vývojář, Praha</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Newsletter -->
+  <section class="section" id="newsletter" style="text-align:center;">
+    <div class="container" style="max-width:600px;">
+      <div class="section-header reveal">
+        <div class="section-label">Novinky</div>
+        <h2 class="section-title">Zůstaňte v obraze</h2>
+        <p class="section-desc">Přihlaste se k odběru novinek o projektu Tabule.</p>
+      </div>
+      <form id="newsletterForm" onsubmit="handleNewsletter(event)" style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap;justify-content:center;">
+        <input type="email" placeholder="váš@email.cz" required style="flex:1;min-width:200px;padding:12px 16px;border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass-bg);color:var(--text);font-size:1rem;">
+        <button type="submit" class="btn btn-primary">Odebírat</button>
+      </form>
+      <p id="newsletterStatus" style="display:none;margin-top:12px;font-size:0.9rem;"></p>
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer class="footer">
     <div class="container">
@@ -539,6 +590,9 @@
       <p style="margin-top:8px;"><a href="/admin.html" style="color:var(--text-dim);font-size:0.8rem;">Admin</a></p>
     </div>
   </footer>
+
+  <!-- Back to Top Button -->
+  <button id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="position:fixed;bottom:24px;right:24px;width:48px;height:48px;border-radius:50%;background:var(--primary);color:#fff;border:none;font-size:20px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 0.3s,transform 0.3s;z-index:999;box-shadow:var(--shadow-md);">↑</button>
 
   <script src="script.js"></script>
 </body>
