@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odjezdová tabule · Správa železnic</title>
+<meta name="theme-color" content="#0a2742">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="favicon-180.png">
+<link rel="stylesheet" href="styles.css?v=64">
+</head>
+<body>
+
+<div class="kiosk">
+  <header class="k-head">
+    <div class="k-icon" role="button" tabindex="0" title="Otevřít menu" onclick="openPicker()">
+      <svg viewBox="0 0 64 64" width="52" height="52">
+        <mask id="trainMaskHead" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <rect width="64" height="64" fill="#000"/>
+          <path fill="#fff" d="M12 5h13a7 7 0 0 1 7 7v6l18 8a8 8 0 0 1 5 7.4V40a5 5 0 0 1-5 5H12a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
+          <path fill="#fff" d="M3 47h54a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>
+          <rect fill="#000" x="10" y="10" width="17" height="12" rx="3"/>
+          <circle fill="#000" cx="14" cy="34" r="2.8"/>
+          <circle fill="#000" cx="25" cy="34" r="2.8"/>
+          <path fill="#000" d="M35 21l2.6 1.2v16L35 36.8z"/>
+          <path fill="#000" d="M40 22.8l2.6 1.2v14.5L40 37.1z"/>
+          <path fill="#000" d="M45 24.6l2.6 1.2v13L45 37.4z"/>
+          <path fill="#000" d="M50 26.4l2.4 1.1v11L50 37.2z"/>
+        </mask>
+        <rect width="64" height="64" fill="currentColor" mask="url(#trainMaskHead)"/>
+      </svg>
+    </div>
+    <div class="k-titles">
+      <h1 class="k-title" id="boardTitle">Odjezd <em>/ Departure</em></h1>
+      <div class="k-sub" id="boardSub"></div>
+    </div>
+    <div class="k-clock" id="clock" aria-label="Aktuální čas">--:--</div>
+  </header>
+
+  <div class="k-table" id="boardTable" role="table" aria-label="Odjezdy, tabule Správy železnic">
+    <div class="k-cols" id="cols" role="row">
+      <div role="columnheader"><b>Pravidelný</b><span>Time</span></div>
+      <div role="columnheader"><b>Očekávaný</b><span>Estimated</span></div>
+      <div role="columnheader"><b>Vlak</b><span>Train</span></div>
+      <div role="columnheader"><b>Linka</b><span>Line</span></div>
+      <div role="columnheader"><b>Cíl</b><span>Destination</span></div>
+      <div role="columnheader"><b>přes</b><span>Via</span></div>
+      <div role="columnheader"><b>Kolej</b><span>Platform</span></div>
+    </div>
+
+    <main class="k-rows" id="rows" role="rowgroup" aria-label="Spoje"></main>
+  </div>
+
+  <footer class="k-foot">
+    <span class="k-upd" id="kUpdate" hidden></span>
+    <span id="kStatus">Načítám data ze Správy železnic…</span>
+  </footer>
+</div>
+
+<div class="k-audio-frame" id="audioFrame" aria-hidden="true"></div>
+
+<div class="picker" id="stationPicker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" aria-hidden="true">
+  <div class="picker-card">
+    <header class="picker-head">
+      <div class="picker-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="34" height="34">
+          <mask id="trainMaskPicker" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+            <rect width="64" height="64" fill="#000"/>
+            <path fill="#fff" d="M12 5h13a7 7 0 0 1 7 7v6l18 8a8 8 0 0 1 5 7.4V40a5 5 0 0 1-5 5H12a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
+            <path fill="#fff" d="M3 47h54a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>
+            <rect fill="#000" x="10" y="10" width="17" height="12" rx="3"/>
+            <circle fill="#000" cx="14" cy="34" r="2.8"/>
+            <circle fill="#000" cx="25" cy="34" r="2.8"/>
+            <path fill="#000" d="M35 21l2.6 1.2v16L35 36.8z"/>
+            <path fill="#000" d="M40 22.8l2.6 1.2v14.5L40 37.1z"/>
+            <path fill="#000" d="M45 24.6l2.6 1.2v13L45 37.4z"/>
+            <path fill="#000" d="M50 26.4l2.4 1.1v11L50 37.2z"/>
+          </mask>
+          <rect width="64" height="64" fill="currentColor" mask="url(#trainMaskPicker)"/>
+        </svg>
+      </div>
+      <div class="picker-head-text">
+        <span class="picker-eyebrow">Tabule · Správa železnic</span>
+        <h2 id="pickerTitle">Co chcete zobrazit?</h2>
+      </div>
+      <span class="picker-count" id="stationCount" hidden></span>
+    </header>
+
+    <div class="picker-body">
+      <p class="picker-sub" id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
+
+      <div class="picker-modes" id="modeStep">
+        <button type="button" class="mode-btn mode-dep" data-mode="dep">
+          <span class="mode-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/></svg>
+          </span>
+          <span class="mode-text">
+            <b>Odjezdová tabule</b>
+            <span>Vlaky, které ze stanice odjíždějí</span>
+          </span>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="mode-btn mode-arr" data-mode="arr">
+          <span class="mode-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H7"/><path d="M11 6l-6 6 6 6"/></svg>
+          </span>
+          <span class="mode-text">
+            <b>Příjezdová tabule</b>
+            <span>Vlaky, které do stanice přijíždějí</span>
+          </span>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <div id="stationStep" hidden>
+        <div class="picker-stepbar">
+          <button type="button" class="picker-back" id="pickerBack">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            Zpět na režim
+          </button>
+          <span class="picker-step" id="pickerStepLabel">Odjezdy</span>
+        </div>
+
+        <div class="picker-search">
+          <span class="search-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          </span>
+          <input id="stationSearch" type="text" placeholder="Např. Uherské Hradiště, Plzeň, Praha…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="stationSuggest" aria-autocomplete="list">
+          <kbd class="search-enter" aria-hidden="true">Enter</kbd>
+        </div>
+
+        <ul class="picker-list" id="stationSuggest" role="listbox" aria-label="Nabídka stanic"></ul>
+
+        <div class="picker-foot">
+          <span class="hint" id="pickerHint">Šipkami vybíráte, Enter potvrdí.</span>
+          <button type="button" class="btn ghost" id="pickerSkip">Zavřít</button>
+          <button type="button" class="btn primary" id="pickerConfirm">Zobrazit tabuli</button>
+        </div>
+      </div>
+
+      <div id="currentStep" hidden>
+        <div class="picker-current">
+          <span class="picker-current-label">Na panelu běží</span>
+          <b id="currentBoardName">—</b>
+          <span class="picker-current-mode" id="currentBoardMode">odjezdy</span>
+        </div>
+        <div class="picker-actions">
+          <button type="button" class="btn primary" id="currentChange">Změnit tabuli</button>
+        </div>
+      </div>
+
+      <details class="picker-more" id="pickerMore">
+        <summary>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 8.88 4.6 1.6 1.6 0 0 0 9.85 3.13V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.09c0 .64.38 1.22.97 1.47.2.09.42.14.63.14H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51.97z"/></svg>
+          Stav a nastavení
+        </summary>
+        <div class="picker-more-body">
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Obrazovka</b>
+              <span class="set-chip" id="screenBadge">jedna obrazovka</span>
+            </div>
+            <div class="picker-opt">
+              <label for="optFlip">
+                <input type="checkbox" id="optFlip" checked>
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Animace posunu řádků</b>
+                  <span>Vypněte na slabším počítači – tabule pak řádky jen přeskládá.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-set">
+              <div class="set-head">
+                <span class="set-label">Panel na druhé obrazovce</span>
+                <span class="set-chip" id="panelState">zavřený</span>
+              </div>
+              <p class="set-hint">Panel je samostatné okno s tabulí. Menu v něm mění stanici i režim, hlasitost platí hned.</p>
+              <div class="set-actions">
+                <button type="button" class="btn primary" id="panelOpen">Otevřít panel</button>
+                <button type="button" class="btn" id="panelClose" hidden>Zavřít panel</button>
+                <button type="button" class="btn" id="panelBlank" hidden>Zastavit vysílání na panel</button>
+                <button type="button" class="btn ghost" id="panelReconnect" hidden>Obnovit připojení</button>
+                <button type="button" class="btn ghost" id="panelReset" hidden>Zpět na jednu obrazovku</button>
+              </div>
+              <span class="set-state" id="panelMsg" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Stanice</b>
+              <span class="set-chip is-off" id="favChip">vypnuto</span>
+            </div>
+            <div class="picker-opt">
+              <label for="optFav">
+                <input type="checkbox" id="optFav">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Oblíbené a nedávné stanice</b>
+                  <span>Uloží se jen v tomhle prohlížeči. Hvězdičkou v nabídce označíte oblíbenou stanici, naposledy zobrazené se nabídnou samy.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-opt">
+              <label for="optRotate">
+                <input type="checkbox" id="optRotate">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>Střídat oblíbené stanice</b>
+                  <span>Tabule se sama po chvíli přepne na další oblíbenou stanici. Potřeba jsou aspoň dvě.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-set" id="rotatePickBox" hidden>
+              <div class="set-head">
+                <span class="set-label">Které stanice střídat</span>
+                <span class="set-chip is-off" id="rotatePickChip">0 z 0</span>
+              </div>
+              <div class="rotate-list" id="rotateList"></div>
+              <span class="set-hint">Zaškrtnuté stanice se střídají. Ostatní oblíbené zůstanou v nabídce, ale tabule je sama nepřepne.</span>
+            </div>
+            <div class="picker-set" id="rotateEveryBox" hidden>
+              <div class="set-head">
+                <label for="optRotateEvery">Jak často střídat</label>
+              </div>
+              <select id="optRotateEvery">
+                <option value="30">každých 30 s</option>
+                <option value="60">každou minutu</option>
+                <option value="300">každých 5 minut</option>
+              </select>
+              <span class="set-state" id="favState"></span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Zvuk</b>
+              <span class="set-chip" id="audioChip">ticho</span>
+            </div>
+            <div class="picker-set" id="audioSetup">
+              <div class="set-head">
+                <label for="optVolume">Hlasitost živého vysílání</label>
+                <output id="volValue" for="optVolume">100 %</output>
+              </div>
+              <input type="range" id="optVolume" min="0" max="100" step="1" value="100">
+              <span class="set-hint">Na tabuli jen klávesami <kbd>+</kbd>/<kbd>−</kbd> o 5 %. Nula = ticho.</span>
+              <button type="button" id="audioUnlock" class="set-btn" hidden>Zapnout zvuk</button>
+              <span class="set-state" id="audioState" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head">
+              <b>Noční ztlumení</b>
+              <span class="set-chip is-off" id="dimChip">vypnuto</span>
+            </div>
+            <div class="picker-opt">
+              <label for="optDim">
+                <input type="checkbox" id="optDim">
+                <span class="opt-switch" aria-hidden="true"></span>
+                <span class="opt-text">
+                  <b>V noci ztlumit tabuli</b>
+                  <span>V nastaveném čase se tabule ztlumí – na spaní i proti vypálení obrazovky.</span>
+                </span>
+              </label>
+            </div>
+            <div class="picker-set">
+              <div class="set-head"><span class="set-label">Ztlumit od–do</span></div>
+              <div class="set-times">
+                <label>od <input type="time" id="optDimFrom" value="22:00"></label>
+                <label>do <input type="time" id="optDimTo" value="06:00"></label>
+              </div>
+              <span class="set-hint">Čas se bere ze serveru, ne z hodin zařízení.</span>
+            </div>
+          </section>
+
+          <section class="set-card">
+            <div class="set-card-head"><b>Stav</b></div>
+            <div class="picker-status" id="appStatus" aria-live="polite"></div>
+            <div class="picker-diag" id="appDiag"></div>
+            <div class="picker-set" id="updateBox" hidden>
+              <span class="set-state" id="updateMsg"></span>
+              <div class="set-actions">
+                <button type="button" class="btn primary" id="updateBtn">Obnovit na novou verzi</button>
+              </div>
+            </div>
+            <div class="picker-source">Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a></div>
+          </section>
+        </div>
+      </details>
+
+      <div class="picker-meta">
+        <div class="picker-meta-note" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
+      </div>
+    </div>
+
+    <footer class="picker-author" aria-label="Autor projektu">
+      <span>Vytvořil</span>
+      <b>Matyáš Kiss</b>
+      <span class="author-links">
+        <a class="author-ig" href="https://www.instagram.com/secrett.matyas" target="_blank" rel="noopener noreferrer"
+           aria-label="Instagram @secrett.matyas" title="Instagram @secrett.matyas">
+          <svg class="ig-mono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="17.15" cy="6.85" r="1.25" fill="currentColor"/>
+          </svg>
+          <svg class="ig-color" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="igGrad" x1="0" y1="24" x2="24" y2="0">
+                <stop offset="0%" stop-color="#feda75"/>
+                <stop offset="30%" stop-color="#fa7e1e"/>
+                <stop offset="60%" stop-color="#d62976"/>
+                <stop offset="80%" stop-color="#962fbf"/>
+                <stop offset="100%" stop-color="#4f5bd5"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="3" width="18" height="18" rx="5.4" fill="none" stroke="url(#igGrad)" stroke-width="2"/>
+            <circle cx="12" cy="12" r="4.1" fill="none" stroke="url(#igGrad)" stroke-width="2"/>
+            <circle cx="17.15" cy="6.85" r="1.25" fill="url(#igGrad)"/>
+          </svg>
+        </a>
+        <a class="author-ig author-gh" href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener noreferrer"
+           aria-label="GitHub – matyaskiss1258/tabule" title="GitHub – matyaskiss1258/tabule">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+        </a>
+      </span>
+    </footer>
+  </div>
+</div>
+
+<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=64"></script>
+</body>
+</html>

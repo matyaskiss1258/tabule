@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.6';
+  const APP_RELEASE = '1.3.7';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v63';
+  const APP_BUILD = 'v64';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -48,6 +48,7 @@
     active: 0,
     results: [],
     kiosk: false,
+    demo: false, /* demo režim: bez zvuku a klávesových zkratek, jen ukázka */
     panel: false, /* tohle okno je panel na druhé obrazovce (bez menu) */
     menu: false, /* tohle okno je ovládací menu – tabule v něm nikdy není */
     menuSeen: false, /* panel už někdy viděl menu (pak hlídá, jestli ještě žije) */
@@ -1290,6 +1291,7 @@
 
   /* zvuk smí hrát jen jedno okno – panel, pokud existuje */
   function audioAllowed() {
+    if (state.demo) return false;
     return state.panel || !isMenuMode();
   }
 
@@ -2305,6 +2307,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (state.demo) return; /* demo režim: žádné klávesové zkratky */
       /* Esc zavře hlavní menu v obou krocích, i když je fokus na tlačítku */
       if (e.key === 'Escape' && $('stationPicker').classList.contains('open')) {
         e.preventDefault();
@@ -2416,6 +2419,8 @@
     }
     if (mode === 'arr' || mode === 'dep') state.mode = mode;
     state.kiosk = /^(1|true|yes)$/i.test((params.get('kiosk') || '').trim());
+    state.demo = /^(1|true|yes)$/i.test((params.get('demo') || '').trim());
+    if (state.demo) { state.kiosk = true; document.body.classList.add('is-demo'); }
     if (state.kiosk) document.body.classList.add('is-kiosk');
     state.panel = /^(1|true|yes)$/i.test((params.get('panel') || '').trim());
     if (state.panel) {
@@ -2444,6 +2449,7 @@
     bindUI();
     readFlip();
     state.volume = readVolume();
+    if (state.demo) state.volume = 0;
     readSettings();
     renderSettings();
     state.hidden = document.visibilityState === 'hidden';
@@ -2516,6 +2522,7 @@
       /* na mobilech se spoleháme na click (touch se převede na click);
          pointerdown navíc pokryje případ, kdy prohlížeč click nepošle */
       const handleOpen = (e) => {
+        if (state.kiosk || state.demo) return; /* kiosk/demo: menu se neotevírá */
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (!pickerOpen()) openPicker();
       };

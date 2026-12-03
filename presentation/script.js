@@ -513,17 +513,118 @@ async function updateAuthUI() {
   }
 }
 
+// ---------- Social Login (Google / Apple) ----------
+let GOOGLE_CLIENT_ID = '';
+let googleBtnContainer = null;
+
+async function loadAuthConfig() {
+  try {
+    const res = await fetch('/api/auth/config');
+    const data = await res.json();
+    GOOGLE_CLIENT_ID = data.googleClientId || '';
+  } catch (e) {
+    console.warn('Auth config load failed', e);
+  }
+  // Init SDKs (may load async)
+  setTimeout(initSocialSDKs, 1000);
+}
+
+function initSocialSDKs() {
+  // Google
+  if (GOOGLE_CLIENT_ID && window.google && window.google.accounts && window.google.accounts.id && !googleBtnContainer) {
+    try {
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => handleGoogleCredential(response),
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      googleBtnContainer = document.createElement('div');
+      googleBtnContainer.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+      document.body.appendChild(googleBtnContainer);
+      window.google.accounts.id.renderButton(googleBtnContainer, { theme: 'outline', size: 'large', type: 'standard' });
+    } catch (e) {
+      console.warn('Google init failed', e);
+    }
+  }
+}
+
+async function handleGoogleCredential(response) {
+  await socialAuth('google', response.credential);
+}
+
+async function socialAuth(provider, credential) {
+  try {
+    const csrfToken = await getCsrfToken();
+    const body = { credential };
+    const res = await fetch('/api/auth/' + provider, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+      credentials: 'include',
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAuthStatus('✓ Přihlášení úspěšné!', 'success');
+      setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 800);
+    } else {
+      showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
+    }
+  } catch (err) {
+    console.error(err);
+    showAuthStatus('Chyba sítě.', 'error');
+  }
+}
+
 function socialLogin(provider) {
-  showAuthStatus('Přihlášení přes ' + provider + ' bude brzy dostupné.', 'error');
+  if (provider === 'google') {
+    if (!GOOGLE_CLIENT_ID) {
+      showAuthStatus('Google přihlášení není nakonfigurováno. Nastavte GOOGLE_CLIENT_ID v .env.', 'error');
+      return;
+    }
+    // Try clicking the rendered Google button
+    const btn = googleBtnContainer && googleBtnContainer.querySelector('div[role="button"]');
+    if (btn) {
+      btn.click();
+    } else if (window.google && window.google.accounts && window.google.accounts.id) {
+      window.google.accounts.id.prompt();
+    } else {
+      showAuthStatus('Google SDK se načítá, zkuste to za chvíli.', 'error');
+    }
+  } else {
+    showAuthStatus('Přihlášení přes ' + provider + ' bude brzy dostupné.', 'error');
+  }
 }
 
 function showForgotPassword() {
   showAuthStatus('Obnovení hesla bude brzy dostupné. Kontaktujte matyas.kiss@outlook.cz', 'error');
 }
 
+// ---------- Tabule (board) URL ----------
+// Změňte na subdoménu, kde běží živá tabule (např. https://tabule.vasedomena.cz/)
+const TABULE_URL = 'https://tabule-two.vercel.app/tabule/';
+
+function initTabuleLinks() {
+  const iframe = document.getElementById('boardFrame');
+  if (iframe) {
+    const base = TABULE_URL.endsWith('/') ? TABULE_URL.slice(0, -1) : TABULE_URL;
+    iframe.src = base + '/?key=3444&mode=dep&kiosk=1&demo=1';
+  }
+  document.querySelectorAll('.tabule-link').forEach(a => {
+    a.href = TABULE_URL;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initTabuleLinks);
+if (document.readyState !== 'loading') initTabuleLinks();
+
 // Initialize auth UI
 document.addEventListener('DOMContentLoaded', updateAuthUI);
 if (document.readyState !== 'loading') updateAuthUI();
+
+// Load social login config
+document.addEventListener('DOMContentLoaded', loadAuthConfig);
+if (document.readyState !== 'loading') loadAuthConfig();
 
 // ---------- Parallax on hero (subtle) ----------
 const hero = document.querySelector('.hero');

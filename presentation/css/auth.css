@@ -371,6 +371,15 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+.auth-social-btn.apple {
+  background: #000;
+  border-color: #333;
+}
+.auth-social-btn.apple:hover {
+  background: #1a1a1a;
+  border-color: #555;
+}
+
 .auth-footer-text {
   text-align: center;
   color: var(--text-dim);

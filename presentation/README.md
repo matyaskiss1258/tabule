@@ -77,6 +77,11 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `ADMIN_TOKEN` | admin123 | Token pro přístup do admin panelu |
 | `SMTP_USER` | matyas.kiss@outlook.cz | Email pro odesílání |
 | `SMTP_PASS` | (prázdné) | Heslo/app password pro SMTP (Outlook) |
+| `RESEND_API_KEY` | (prázdné) | Resend API key (doporučeno) |
+| `KV_REST_API_URL` | (prázdné) | Vercel KV / Upstash REST URL (povinné na Vercelu) |
+| `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
+| `GOOGLE_CLIENT_ID` | (prázdné) | Google OAuth client ID (volitelné) |
+
 
 ### Admin panel
 
@@ -119,10 +124,13 @@ Pokud není nastaveno ani jedno, data se ukládají, ale emaily se neposílají 
 2. Nahrajte projekt na GitHub (repo `presentation/` složka)
 3. Na Vercel klikněte "New Project" → importujte GitHub repo
 4. Vercel automaticky detekuje `vercel.json` a nasadí Node.js server
-5. V nastavení projektu (Settings → Environment Variables) přidejte:
+5. V nastavení projektu (Settings → Environment Variables) přidejte (POVINNÉ pro funkční formuláře na Vercelu):
    - `ADMIN_TOKEN` – váš admin token
-   - `WEB3FORMS_KEY` – access key z web3forms.com
+   - `RESEND_API_KEY` – API key z resend.com (pro emaily)
    - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
+   - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro perzistentní ukládání dat; bez toho formuláře na Vercelu vrátí chybu 500)
+   - (volitelné) `GOOGLE_CLIENT_ID` – pro přihlášení přes Google
+   - (volitelné) `TABULE_URL` – URL živé tabule (výchozí: /tabule na stejné doméně)
 6. Redeploy projektu
 
 ### Lokální vývoj

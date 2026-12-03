@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,11 +40,53 @@ const DATA_DIR = path.join(__dirname, 'data');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const SMTP_USER = process.env.SMTP_USER || 'matyas.kiss@outlook.cz';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
+
+// ---- Tabule (board) API ----
+import { createBoardApi } from './api-core.js';
+const TABULE_STATIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'stations.json'), 'utf-8'));
+
+function getText(url, insecure = false) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      rejectUnauthorized: !insecure,
+      timeout: 15000,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+        'Accept-Language': 'cs-CZ,cs;q=0.9'
+      }
+    }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+async function fetchText(url) {
+  try { return await getText(url); }
+  catch (err) {
+    if (/CERT|SSL|self.signed|unable to verify|UNABLE_TO_VERIFY/i.test(String(err.code || '') + err.message)) {
+      return getText(url, true);
+    }
+    throw err;
+  }
+}
+const tabuleApi = createBoardApi({ stations: TABULE_STATIONS, fetchText });
+const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const SMTP_PASS = process.env.SMTP_PASS || '';
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+// Ensure data directory exists (may fail on read-only filesystems like Vercel without KV)
+try {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+} catch (err) {
+  console.warn('[DATA] Cannot create data directory:', err.message, '- use Vercel KV for persistence');
+}
 
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
@@ -100,9 +143,15 @@ async function writeJson(file, data) {
   const key = path.basename(file, '.json');
   if (USE_KV) {
     const ok = await kvSet(key, data);
-    if (ok) return;
+    if (ok) return true;
   }
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+  try {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error('[DATA] Write failed for', file, ':', err.message);
+    return false;
+  }
 }
 
 // Email sending: Web3Forms (preferred) or SMTP (fallback)
@@ -177,7 +226,11 @@ function jsonResponse(res, status, data) {
 }
 
 function serveStatic(req, res) {
-  let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+  let urlPath = req.url.split('?')[0];
+  if (urlPath === '/' || urlPath.endsWith('/')) {
+    urlPath = urlPath + 'index.html';
+  }
+  let filePath = path.join(__dirname, urlPath.replace(/^\/+/, ''));
   // Security: prevent path traversal
   if (!filePath.startsWith(__dirname)) {
     res.writeHead(403); res.end('Forbidden'); return;
@@ -195,6 +248,83 @@ function serveStatic(req, res) {
     res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
     res.end(data);
   });
+}
+
+// ---------- OAuth / Social Login helpers ----------
+const jwksCache = {};
+async function fetchJwks(url) {
+  const now = Date.now();
+  if (jwksCache[url] && jwksCache[url].expires > now) return jwksCache[url].keys;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('JWKS fetch failed: ' + res.status);
+  const data = await res.json();
+  jwksCache[url] = { keys: data.keys || [], expires: now + 3600000 };
+  return jwksCache[url].keys;
+}
+
+function b64UrlDecode(str) {
+  let s = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Buffer.from(s, 'base64');
+}
+
+async function verifyIdToken(token, { jwksUrl, issuer, audience }) {
+  if (typeof token !== 'string') throw new Error('Token missing');
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('Invalid JWT');
+  const header = JSON.parse(b64UrlDecode(parts[0]).toString('utf8'));
+  const payload = JSON.parse(b64UrlDecode(parts[1]).toString('utf8'));
+  if (header.alg !== 'RS256') throw new Error('Unsupported alg');
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.exp && payload.exp < now - 60) throw new Error('Token expired');
+  if (payload.nbf && payload.nbf > now + 60) throw new Error('Token not yet valid');
+  const issuers = Array.isArray(issuer) ? issuer : [issuer];
+  if (!issuers.includes(payload.iss)) throw new Error('Invalid issuer: ' + payload.iss);
+  const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!auds.includes(audience)) throw new Error('Invalid audience');
+  const keys = await fetchJwks(jwksUrl);
+  const jwk = keys.find(k => k.kid === header.kid);
+  if (!jwk) throw new Error('Signing key not found');
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const data = Buffer.from(parts[0] + '.' + parts[1]);
+  const signature = b64UrlDecode(parts[2]);
+  const ok = crypto.verify('RSA-SHA256', data, publicKey, signature);
+  if (!ok) throw new Error('Invalid signature');
+  return payload;
+}
+
+async function findOrCreateSocialUser(provider, profile) {
+  const email = sanitize(profile.email || '');
+  if (!email || !isValidEmail(email)) throw new Error('Email chybí nebo je neplatný');
+  const registrations = await readJson(REGISTRATIONS_FILE);
+  let user = registrations.find(r => r.email === email);
+  if (!user) {
+    const firstName = sanitize(profile.firstName || profile.name || email.split('@')[0]);
+    const lastName = sanitize(profile.lastName || '');
+    user = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      firstName: firstName || email.split('@')[0],
+      lastName,
+      email,
+      source: provider,
+      role: 'zajemce',
+      message: '',
+      passwordHash: null,
+      provider,
+      providerId: profile.sub || '',
+      createdAt: new Date().toISOString(),
+      status: 'active'
+    };
+    registrations.push(user);
+    await writeJson(REGISTRATIONS_FILE, registrations);
+    // Welcome email
+    await sendEmail(email, `Vítejte – Tabule`,
+      `<h2>Vítejte!</h2><p>Dobrý den, ${user.firstName},</p><p>Váš účet byl vytvořen přes Google.</p><p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
+  } else {
+    // Update provider info if missing
+    if (!user.provider) { user.provider = provider; await writeJson(REGISTRATIONS_FILE, registrations); }
+  }
+  return user;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -245,7 +375,10 @@ const server = http.createServer(async (req, res) => {
       status: 'pending'
     };
     registrations.push(entry);
-    await writeJson(REGISTRATIONS_FILE, registrations);
+    const saved = await writeJson(REGISTRATIONS_FILE, registrations);
+    if (!saved) {
+      return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
+    }
 
     // Send email notification to admin
     await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
@@ -269,7 +402,7 @@ const server = http.createServer(async (req, res) => {
          <li>Role: ${role}</li>
          <li>Zdroj: ${source}</li>
        </ul>
-       <p>Živou tabuli si můžete vyzkoušet zde: <a href="https://tabule-two.vercel.app/">https://tabule-two.vercel.app/</a></p>
+       <p>Živou tabuli si můžete vyzkoušet zde: <a href="${TABULE_URL}">${TABULE_URL}</a></p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
     return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id });
@@ -298,7 +431,7 @@ const server = http.createServer(async (req, res) => {
     if (Array.isArray(sessions) || !sessions) sessions = {};
     sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
     await writeJson(SESSIONS_FILE, sessions);
-    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: false, sameSite: 'Strict', maxAge: 86400 * 7 });
+    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
     return jsonResponse(res, 200, {
       success: true,
       user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role }
@@ -318,7 +451,7 @@ const server = http.createServer(async (req, res) => {
       delete sessions[token];
       await writeJson(SESSIONS_FILE, sessions);
     }
-    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: false, sameSite: 'Strict', maxAge: 0 });
+    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 0 });
     return jsonResponse(res, 200, { success: true });
   }
 
@@ -335,6 +468,45 @@ const server = http.createServer(async (req, res) => {
     const user = registrations.find(r => r.email === session.email);
     if (!user) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
     return jsonResponse(res, 200, { user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role } });
+  }
+
+  // Auth config (client IDs for social login)
+  if (url.pathname === '/api/auth/config' && req.method === 'GET') {
+    return jsonResponse(res, 200, { googleClientId: GOOGLE_CLIENT_ID });
+  }
+
+  // Google social login
+  if (url.pathname === '/api/auth/google' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    if (!GOOGLE_CLIENT_ID) return jsonResponse(res, 503, { error: 'Google přihlášení není nakonfigurováno' });
+    const body = await parseBody(req);
+    try {
+      const payload = await verifyIdToken(body.credential, {
+        jwksUrl: 'https://www.googleapis.com/oauth2/v3/certs',
+        issuer: ['https://accounts.google.com', 'accounts.google.com'],
+        audience: GOOGLE_CLIENT_ID
+      });
+      if (payload.email_verified === false) {
+        return jsonResponse(res, 401, { error: 'Email není ověřen' });
+      }
+      const user = await findOrCreateSocialUser('google', {
+        email: payload.email,
+        firstName: payload.given_name,
+        lastName: payload.family_name,
+        name: payload.name,
+        sub: payload.sub
+      });
+      const token = crypto.randomBytes(32).toString('hex');
+      let sessions = await readJson(SESSIONS_FILE);
+      if (Array.isArray(sessions) || !sessions) sessions = {};
+      sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
+      await writeJson(SESSIONS_FILE, sessions);
+      setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
+      return jsonResponse(res, 200, { success: true, user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role } });
+    } catch (err) {
+      console.error('[AUTH] Google verify error:', err.message);
+      return jsonResponse(res, 401, { error: 'Neplatný Google token' });
+    }
   }
 
   if (url.pathname === '/api/contact' && req.method === 'POST') {
@@ -358,7 +530,10 @@ const server = http.createServer(async (req, res) => {
       status: 'unread'
     };
     contacts.push(entry);
-    await writeJson(CONTACTS_FILE, contacts);
+    const saved = await writeJson(CONTACTS_FILE, contacts);
+    if (!saved) {
+      return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
+    }
 
     // Send email notification to admin
     await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
@@ -532,7 +707,25 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true });
   }
 
-  // Static files
+  // Tabule (board) API endpoints
+  if (url.pathname === '/api/board') {
+    const key = url.searchParams.get('key') || '';
+    const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
+    if (!/^\d+$/.test(key)) { return jsonResponse(res, 400, { error: 'Neplatný klíč stanice' }); }
+    tabuleApi.noteKiosk(url.searchParams, req.headers['user-agent']);
+    tabuleApi.pruneCache();
+    try { return jsonResponse(res, 200, await tabuleApi.boardFor(key, mode)); }
+    catch (err) { return jsonResponse(res, 502, { error: 'Data ze Správy železnic se nepodařilo načíst: ' + String(err.message || err) }); }
+  }
+  if (url.pathname === '/api/stations') {
+    return jsonResponse(res, 200, TABULE_STATIONS);
+  }
+  if (url.pathname === '/api/health') {
+    const health = await tabuleApi.healthCheck();
+    return jsonResponse(res, health.ok ? 200 : 503, health);
+  }
+
+  // Static files (with directory index support)
   serveStatic(req, res);
 });
 
@@ -543,4 +736,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`SMTP fallback: ${SMTP_PASS ? 'configured' : 'not configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
+console.log(`Google OAuth: ${GOOGLE_CLIENT_ID ? 'configured' : 'NOT configured'}`);
 });
