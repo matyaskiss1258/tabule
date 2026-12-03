@@ -29,6 +29,7 @@ try {
 } catch {}
 const PORT = Number(process.env.PORT || 3000);
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
+const WEB_URL = process.env.WEB_URL || '';
 const STATIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'stations.json'), 'utf8'));
 
 const TYPES = {
@@ -99,11 +100,16 @@ function serveStatic(res, urlPath) {
   if (!file.startsWith(path.join(ROOT, 'public'))) { res.writeHead(403); res.end('Forbidden'); return; }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Nenalezeno'); return; }
+    let body = buf;
+    if (rel === 'index.html' && WEB_URL) {
+      const injected = '<script>window.WEB_URL=' + JSON.stringify(WEB_URL) + ';</script>';
+      body = Buffer.from(buf.toString('utf-8').replace('</head>', injected + '</head>'));
+    }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache'
     });
-    res.end(buf);
+    res.end(body);
   });
 }
 
