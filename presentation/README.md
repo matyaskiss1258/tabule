@@ -127,6 +127,8 @@ a teprve poté prezentaci s nastaveným `BOARD_URL` odkazujícím na tuto URL.
 Kdyby se nasadila prezentace dřív (nebo bez `BOARD_URL`), proxy vrátí 503 a náhled tabule se nenačte.
 Výchozí `BOARD_URL` je prázdná – chybějící konfigurace selže nahlas místo nekonečné smyčky.
 
+V produkci (Vercel) se `/tabule` a `/api/board|stations|health` přeposílají přes **Vercel rewrites** (env `BOARD_URL`, deklarovaná v `vercel.json` přes `env`). Lokální vývoj používá vestavěný Node proxy (`server.mjs`), takže náhled funguje i bez Vercelu.
+
 ## Nasazení na Vercel
 
 1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)

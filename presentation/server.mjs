@@ -118,7 +118,7 @@ async function writeJson(file, data) {
   }
 }
 
-// Email sending: Web3Forms (preferred) or SMTP (fallback)
+// Email sending via Resend (server-side)
 async function sendEmail(to, subject, html, replyTo) {
   // Try Resend first (server-side, free tier 3000 emails/month)
   if (RESEND_API_KEY) {
@@ -169,19 +169,16 @@ function jsonResponse(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+// Dev-only fallback proxy for /tabule and board API (production uses Vercel rewrites).
 function proxyToBoard(req, res, targetPath) {
   if (!BOARD_URL) {
     res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('BOARD_URL není nastavena – nasadte tabuli zvlášť a nastavte BOARD_URL.');
+    res.end('BOARD_URL není nastavena.');
     return;
   }
   let target;
   try { target = new URL(targetPath, BOARD_URL); }
-  catch (err) {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Neplatná cesta');
-    return;
-  }
+  catch { res.writeHead(400); res.end('Neplatná cesta'); return; }
   const mod = target.protocol === 'https:' ? https : http;
   const headers = { ...req.headers };
   delete headers.host;
@@ -702,4 +699,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
 console.log(`Google OAuth: ${GOOGLE_CLIENT_ID ? 'configured' : 'NOT configured'}`);
+console.log(`Board proxy: ${BOARD_URL || 'disabled (dev: set BOARD_URL, prod: Vercel rewrites)'}`);
 });
