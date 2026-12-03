@@ -77,19 +77,44 @@
   font-size: 0.9rem;
   padding: 8px 16px;
   border-radius: var(--radius-sm);
-  transition: all 0.2s var(--ease-out);
+  transition: all 0.3s var(--ease-out);
   position: relative;
+  overflow: hidden;
+}
+
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary-light), var(--accent));
+  border-radius: 2px;
+  transition: all 0.3s var(--ease-out);
+  transform: translateX(-50%);
 }
 
 .nav-links a:hover {
   color: var(--text);
   background: var(--glass-bg);
   text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.nav-links a:hover::after {
+  width: 60%;
 }
 
 .nav-links a.active {
   color: var(--accent);
-  background: rgba(255, 204, 0, 0.1);
+  background: rgba(255, 204, 0, 0.08);
+  font-weight: 600;
+}
+
+.nav-links a.active::after {
+  width: 60%;
+  background: var(--accent);
 }
 
 .nav-toggle {
@@ -773,13 +798,30 @@
     left: 0; right: 0;
     background: rgba(10, 14, 39, 0.98);
     backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     flex-direction: column;
-    padding: 16px 24px;
+    padding: 12px 24px 20px;
     border-bottom: 1px solid var(--glass-border);
-    gap: 4px;
+    gap: 2px;
+    transform: translateY(-10px);
+    opacity: 0;
+    transition: transform 0.3s var(--ease-out), opacity 0.3s var(--ease-out);
+    pointer-events: none;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   }
 
-  .nav-links.open { display: flex; }
+  .nav-links.open {
+    display: flex;
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+    animation: slideDown 0.3s var(--ease-out);
+  }
+
+  @keyframes slideDown {
+    from { transform: translateY(-10px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
 
   .nav-toggle { display: flex; align-items: center; justify-content: center; }
 
