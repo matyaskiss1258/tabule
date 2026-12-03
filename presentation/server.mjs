@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { createBoardApi } from './api-core.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,40 +41,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
-
-// ---- Tabule (board) API ----
-const TABULE_STATIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'stations.json'), 'utf-8'));
-
-function getText(url, insecure = false) {
-  return new Promise((resolve, reject) => {
-    const req = https.get(url, {
-      rejectUnauthorized: !insecure,
-      timeout: 15000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml',
-        'Accept-Language': 'cs-CZ,cs;q=0.9'
-      }
-    }, (res) => {
-      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    });
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', reject);
-  });
-}
-async function fetchText(url) {
-  try { return await getText(url); }
-  catch (err) {
-    if (/CERT|SSL|self.signed|unable to verify|UNABLE_TO_VERIFY/i.test(String(err.code || '') + err.message)) {
-      return getText(url, true);
-    }
-    throw err;
-  }
-}
-const tabuleApi = createBoardApi({ stations: TABULE_STATIONS, fetchText });
+const BOARD_URL = process.env.BOARD_URL || 'https://tabule-two.vercel.app';
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
@@ -201,6 +167,36 @@ function parseBody(req) {
 function jsonResponse(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(data));
+}
+
+function proxyToBoard(req, res, targetPath) {
+  if (!BOARD_URL) {
+    res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('BOARD_URL není nastavena – nasadte tabuli zvlášť a nastavte BOARD_URL.');
+    return;
+  }
+  let target;
+  try { target = new URL(targetPath, BOARD_URL); }
+  catch (err) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Neplatná cesta');
+    return;
+  }
+  const mod = target.protocol === 'https:' ? https : http;
+  const headers = { ...req.headers };
+  delete headers.host;
+  delete headers.connection;
+  const proxyReq = mod.request(target, { method: req.method, headers }, (proxyRes) => {
+    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    proxyRes.pipe(res);
+  });
+  proxyReq.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Proxy chyba: ' + err.message);
+    }
+  });
+  req.pipe(proxyReq);
 }
 
 function serveStatic(req, res) {
@@ -685,22 +681,14 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true });
   }
 
-  // Tabule (board) API endpoints
-  if (url.pathname === '/api/board') {
-    const key = url.searchParams.get('key') || '';
-    const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
-    if (!/^\d+$/.test(key)) { return jsonResponse(res, 400, { error: 'Neplatný klíč stanice' }); }
-    tabuleApi.noteKiosk(url.searchParams, req.headers['user-agent']);
-    tabuleApi.pruneCache();
-    try { return jsonResponse(res, 200, await tabuleApi.boardFor(key, mode)); }
-    catch (err) { return jsonResponse(res, 502, { error: 'Data ze Správy železnic se nepodařilo načíst: ' + String(err.message || err) }); }
+  // Proxy: /tabule/* a board API -> BOARD_URL (samostatně nasazená tabule)
+  if (url.pathname === '/tabule' || url.pathname.startsWith('/tabule/')) {
+    const targetPath = url.pathname === '/tabule' ? '/' : url.pathname.slice('/tabule'.length) || '/';
+    const full = targetPath + (url.search || '');
+    return proxyToBoard(req, res, full);
   }
-  if (url.pathname === '/api/stations') {
-    return jsonResponse(res, 200, TABULE_STATIONS);
-  }
-  if (url.pathname === '/api/health') {
-    const health = await tabuleApi.healthCheck();
-    return jsonResponse(res, health.ok ? 200 : 503, health);
+  if (url.pathname === '/api/board' || url.pathname === '/api/stations' || url.pathname === '/api/health') {
+    return proxyToBoard(req, res, url.pathname + (url.search || ''));
   }
 
   // Static files (with directory index support)

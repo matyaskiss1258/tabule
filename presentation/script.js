@@ -607,8 +607,7 @@ const TABULE_URL = 'https://tabule-two.vercel.app/tabule/';
 function initTabuleLinks() {
   const iframe = document.getElementById('boardFrame');
   if (iframe) {
-    const base = TABULE_URL.endsWith('/') ? TABULE_URL.slice(0, -1) : TABULE_URL;
-    iframe.src = base + '/?key=3444&mode=dep&kiosk=1&demo=1';
+    iframe.src = '/tabule/?key=3444&mode=dep&kiosk=1&demo=1';
   }
   document.querySelectorAll('.tabule-link').forEach(a => {
     a.href = TABULE_URL;

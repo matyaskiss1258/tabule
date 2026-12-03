@@ -75,12 +75,12 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | --- | --- | --- |
 | `PORT` | 3000 | Port serveru |
 | `ADMIN_TOKEN` | admin123 | Token pro přístup do admin panelu |
-| `SMTP_USER` | matyas.kiss@outlook.cz | Email pro odesílání |
-| `SMTP_PASS` | (prázdné) | Heslo/app password pro SMTP (Outlook) |
 | `RESEND_API_KEY` | (prázdné) | Resend API key (doporučeno) |
 | `KV_REST_API_URL` | (prázdné) | Vercel KV / Upstash REST URL (povinné na Vercelu) |
 | `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
 | `GOOGLE_CLIENT_ID` | (prázdné) | Google OAuth client ID (volitelné) |
+| `BOARD_URL` | https://tabule-two.vercel.app | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` (povinné při publikaci) |
+| `TABULE_URL` | (výchozí /tabule) | URL živé tabule pro odkazy a emaily |
 
 
 ### Admin panel
