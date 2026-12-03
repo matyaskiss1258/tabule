@@ -169,7 +169,7 @@ function jsonResponse(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-// Dev-only fallback proxy for /tabule and board API (production uses Vercel rewrites).
+// Proxy for /tabule and board API -> BOARD_URL (samostatně nasazená tabule).
 function proxyToBoard(req, res, targetPath) {
   if (!BOARD_URL) {
     res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -680,6 +680,18 @@ const server = http.createServer(async (req, res) => {
 
   // Proxy: /tabule/* a board API -> BOARD_URL (samostatně nasazená tabule)
   if (url.pathname === '/tabule' || url.pathname.startsWith('/tabule/')) {
+    // Živá tabule vyžaduje přihlášení (demo=1 je veřejná ukázka)
+    const isDemo = url.searchParams.get('demo') === '1';
+    if (!isDemo) {
+      const cookies = parseCookies(req);
+      const token = cookies.tabule_session;
+      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
+      if (!token || !sessions[token]) {
+        res.writeHead(302, { Location: '/' });
+        res.end();
+        return;
+      }
+    }
     const targetPath = url.pathname === '/tabule' ? '/' : url.pathname.slice('/tabule'.length) || '/';
     const full = targetPath + (url.search || '');
     return proxyToBoard(req, res, full);

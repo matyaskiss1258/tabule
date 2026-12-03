@@ -3,12 +3,7 @@
   "builds": [
     { "src": "server.mjs", "use": "@vercel/node" }
   ],
-  "rewrites": [
-    { "source": "/tabule", "destination": "$BOARD_URL/", "env": ["BOARD_URL"] },
-    { "source": "/tabule/:path*", "destination": "$BOARD_URL/:path*", "env": ["BOARD_URL"] },
-    { "source": "/api/board", "destination": "$BOARD_URL/api/board", "env": ["BOARD_URL"] },
-    { "source": "/api/stations", "destination": "$BOARD_URL/api/stations", "env": ["BOARD_URL"] },
-    { "source": "/api/health", "destination": "$BOARD_URL/api/health", "env": ["BOARD_URL"] },
-    { "source": "/(.*)", "destination": "/server.mjs" }
+  "routes": [
+    { "src": "/(.*)", "dest": "server.mjs" }
   ]
 }
