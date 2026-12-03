@@ -79,7 +79,7 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `KV_REST_API_URL` | (prázdné) | Vercel KV / Upstash REST URL (povinné na Vercelu) |
 | `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
 | `GOOGLE_CLIENT_ID` | (prázdné) | Google OAuth client ID (volitelné) |
-| `BOARD_URL` | https://tabule-two.vercel.app | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` (povinné při publikaci) |
+| `BOARD_URL` | (prázdné) | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` (povinné při publikaci; bez něj proxy vrací 503) |
 | `TABULE_URL` | (výchozí /tabule) | URL živé tabule pro odkazy a emaily |
 
 
@@ -118,20 +118,31 @@ Pokud není nastaveno ani jedno, data se ukládají, ale emaily se neposílají 
 
 **Poznámka:** Web3Forms nefunguje server-side (vyžaduje Pro plán). Proto byl přepnut na Resend, který podporuje server-side API volání.
 
+## Pořadí nasazení (důležité)
+
+Tabule se na prezentaci zobrazuje přes proxy (`/tabule` a `/api/board|stations|health`).
+Proto **nejdříve nasaďte samotnou tabuli** (root projekt, `public/` + `server.mjs`) na vlastní URL
+a teprve poté prezentaci s nastaveným `BOARD_URL` odkazujícím na tuto URL.
+
+Kdyby se nasadila prezentace dřív (nebo bez `BOARD_URL`), proxy vrátí 503 a náhled tabule se nenačte.
+Výchozí `BOARD_URL` je prázdná – chybějící konfigurace selže nahlas místo nekonečné smyčky.
+
 ## Nasazení na Vercel
 
 1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)
-2. Nahrajte projekt na GitHub (repo `presentation/` složka)
-3. Na Vercel klikněte "New Project" → importujte GitHub repo
-4. Vercel automaticky detekuje `vercel.json` a nasadí Node.js server
-5. V nastavení projektu (Settings → Environment Variables) přidejte (POVINNÉ pro funkční formuláře na Vercelu):
+2. Nahrajte projekt na GitHub
+3. **Nejdříve nasaďte tabuli** (root projekt) → získáte URL (např. `https://tabule-board.vercel.app`)
+4. Poté nasaďte prezentaci (`presentation/` složka)
+5. Vercel automaticky detekuje `vercel.json` a nasadí Node.js server
+6. V nastavení projektu (Settings → Environment Variables) prezentace přidejte:
    - `ADMIN_TOKEN` – váš admin token
    - `RESEND_API_KEY` – API key z resend.com (pro emaily)
    - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
    - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro perzistentní ukládání dat; bez toho formuláře na Vercelu vrátí chybu 500)
+   - `BOARD_URL` – URL z kroku 3 (např. `https://tabule-board.vercel.app`) – **povinné** pro funkční `/tabule`
    - (volitelné) `GOOGLE_CLIENT_ID` – pro přihlášení přes Google
-   - (volitelné) `TABULE_URL` – URL živé tabule (výchozí: /tabule na stejné doméně)
-6. Redeploy projektu
+   - (volitelné) `TABULE_URL` – URL živé tabule pro odkazy/emaily (výchozí: /tabule na stejné doméně)
+7. Redeploy projektu
 
 ### Lokální vývoj
 

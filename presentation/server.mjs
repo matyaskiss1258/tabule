@@ -41,7 +41,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
-const BOARD_URL = process.env.BOARD_URL || 'https://tabule-two.vercel.app';
+const BOARD_URL = process.env.BOARD_URL || '';
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
