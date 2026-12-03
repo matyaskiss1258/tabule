@@ -128,6 +128,22 @@ npm install
 node server.mjs
 ```
 
+### Perzistentní úložiště (Vercel KV / Upstash Redis)
+
+Na Vercelu JSON soubory nepřežijí redeploy. Server podporuje Vercel KV (Upstash Redis) pro perzistentní ukládání.
+
+**Nastavení:**
+1. Vercel Dashboard → váš projekt → Storage → Create Database → KV
+2. Vercel automaticky přidá env proměnné `KV_REST_API_URL` a `KV_REST_API_TOKEN`
+3. Nebo vytvořte účet na [console.upstash.com](https://console.upstash.com) a získejte REST URL a token
+4. Přidejte env proměnné:
+   - `KV_REST_API_URL` = vaše Upstash REST URL
+   - `KV_REST_API_TOKEN` = váš Upstash REST token
+
+Pokud nejsou nastaveny, server používá lokální JSON soubory (vhodné pro vývoj).
+
+**Alternativa:** [Upstash Redis](https://upstash.com) (zdarma tier, REST API)
+
 ## Autor
 
 Matyáš Kiss · matyas.kiss@outlook.cz · [GitHub](https://github.com/matyaskiss1258)

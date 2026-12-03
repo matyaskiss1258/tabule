@@ -18,12 +18,59 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
 
-function readJson(file) {
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const USE_KV = !!(KV_URL && KV_TOKEN);
+
+async function kvGet(key) {
+  if (!USE_KV) return null;
+  try {
+    const res = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${KV_TOKEN}` }
+    });
+    const data = await res.json();
+    if (data.result) {
+      return JSON.parse(data.result);
+    }
+    return null;
+  } catch (err) {
+    console.error('[KV] GET error:', err.message);
+    return null;
+  }
+}
+
+async function kvSet(key, value) {
+  if (!USE_KV) return false;
+  try {
+    const res = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(value)
+    });
+    const data = await res.json();
+    return data.result === 'OK';
+  } catch (err) {
+    console.error('[KV] SET error:', err.message);
+    return false;
+  }
+}
+
+async function readJson(file) {
+  const key = path.basename(file, '.json');
+  if (USE_KV) {
+    const data = await kvGet(key);
+    if (data !== null) return data;
+  }
   try { return JSON.parse(fs.readFileSync(file, 'utf-8')); }
   catch { return []; }
 }
 
-function writeJson(file, data) {
+async function writeJson(file, data) {
+  const key = path.basename(file, '.json');
+  if (USE_KV) {
+    const ok = await kvSet(key, data);
+    if (ok) return;
+  }
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
 }
 
@@ -141,7 +188,7 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 400, { error: 'Chybí povinná pole' });
     }
 
-    const registrations = readJson(REGISTRATIONS_FILE);
+    const registrations = await readJson(REGISTRATIONS_FILE);
     const entry = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       firstName, lastName, email, source: source || 'neuvedeno',
@@ -150,7 +197,7 @@ const server = http.createServer(async (req, res) => {
       status: 'pending'
     };
     registrations.push(entry);
-    writeJson(REGISTRATIONS_FILE, registrations);
+    await writeJson(REGISTRATIONS_FILE, registrations);
 
     // Send email notification
     await sendEmail(`Nová registrace: ${firstName} ${lastName}`,
@@ -173,7 +220,7 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 400, { error: 'Chybí povinná pole' });
     }
 
-    const contacts = readJson(CONTACTS_FILE);
+    const contacts = await readJson(CONTACTS_FILE);
     const entry = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name, email, message,
@@ -181,7 +228,7 @@ const server = http.createServer(async (req, res) => {
       status: 'unread'
     };
     contacts.push(entry);
-    writeJson(CONTACTS_FILE, contacts);
+    await writeJson(CONTACTS_FILE, contacts);
 
     await sendEmail(`Nová zpráva: ${name}`,
       `<h2>Nová zpráva z webu</h2>
@@ -203,18 +250,18 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/admin/registrations' && req.method === 'GET') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    return jsonResponse(res, 200, readJson(REGISTRATIONS_FILE));
+    return jsonResponse(res, 200, await readJson(REGISTRATIONS_FILE));
   }
 
   if (url.pathname === '/api/admin/contacts' && req.method === 'GET') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    return jsonResponse(res, 200, readJson(CONTACTS_FILE));
+    return jsonResponse(res, 200, await readJson(CONTACTS_FILE));
   }
 
   if (url.pathname === '/api/admin/stats' && req.method === 'GET') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    const regs = readJson(REGISTRATIONS_FILE);
-    const conts = readJson(CONTACTS_FILE);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const conts = await readJson(CONTACTS_FILE);
     return jsonResponse(res, 200, {
       totalRegistrations: regs.length,
       totalContacts: conts.length,
@@ -230,11 +277,11 @@ const server = http.createServer(async (req, res) => {
     const body = await parseBody(req);
     const { type, id, status } = body;
     const file = type === 'registration' ? REGISTRATIONS_FILE : CONTACTS_FILE;
-    const data = readJson(file);
+    const data = await readJson(file);
     const idx = data.findIndex(e => e.id === id);
     if (idx === -1) return jsonResponse(res, 404, { error: 'Nenalezeno' });
     data[idx].status = status;
-    writeJson(file, data);
+    await writeJson(file, data);
     return jsonResponse(res, 200, { success: true });
   }
 
@@ -243,8 +290,8 @@ const server = http.createServer(async (req, res) => {
     const body = await parseBody(req);
     const { type, id } = body;
     const file = type === 'registration' ? REGISTRATIONS_FILE : CONTACTS_FILE;
-    const data = readJson(file).filter(e => e.id !== id);
-    writeJson(file, data);
+    const data = (await readJson(file)).filter(e => e.id !== id);
+    await writeJson(file, data);
     return jsonResponse(res, 200, { success: true });
   }
 
@@ -257,5 +304,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`Admin token: ${ADMIN_TOKEN}`);
   console.log(`Web3Forms: ${WEB3FORMS_KEY ? 'configured' : 'NOT configured'}`);
   console.log(`SMTP fallback: ${SMTP_PASS ? 'configured' : 'not configured'}`);
+  console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
 });
