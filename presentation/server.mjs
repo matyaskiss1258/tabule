@@ -36,7 +36,7 @@ loadEnv();
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
-const WEB3FORMS_KEY = process.env.WEB3FORMS_KEY || '';
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const SMTP_USER = process.env.SMTP_USER || 'matyas.kiss@outlook.cz';
 const SMTP_PASS = process.env.SMTP_PASS || '';
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
@@ -104,31 +104,32 @@ async function writeJson(file, data) {
 }
 
 // Email sending: Web3Forms (preferred) or SMTP (fallback)
-async function sendEmail(subject, html, replyTo) {
-  // Try Web3Forms first
-  if (WEB3FORMS_KEY) {
+async function sendEmail(to, subject, html, replyTo) {
+  // Try Resend first (server-side, free tier 3000 emails/month)
+  if (RESEND_API_KEY) {
     try {
-      const res = await fetch('https://api.web3forms.com/submit', {
+      const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Authorization': `Bearer ${RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
         body: JSON.stringify({
-          access_key: WEB3FORMS_KEY,
+          from: 'Tabule <onboarding@resend.dev>',
+          to: [to || NOTIFY_EMAIL],
           subject: subject,
-          from_name: 'Tabule Web',
-          email: NOTIFY_EMAIL,
-          replyto: replyTo || NOTIFY_EMAIL,
-          message: html.replace(/<[^>]*>/g, ''),
-          html: html
+          html: html,
+          reply_to: replyTo || NOTIFY_EMAIL
         })
       });
       const data = await res.json();
-      if (data.success) {
-        console.log('[EMAIL] Web3Forms sent:', subject);
+      if (res.ok && data.id) {
+        console.log('[EMAIL] Resend sent:', subject, '->', to);
         return true;
       }
-      console.error('[EMAIL] Web3Forms error:', data.message);
+      console.error('[EMAIL] Resend error:', data.message || JSON.stringify(data));
     } catch (err) {
-      console.error('[EMAIL] Web3Forms fetch error:', err.message);
+      console.error('[EMAIL] Resend fetch error:', err.message);
     }
   }
 
@@ -144,7 +145,7 @@ async function sendEmail(subject, html, replyTo) {
         auth: { user: SMTP_USER, pass: SMTP_PASS },
         tls: { ciphers: 'SSLv3' }
       });
-      await transporter.sendMail({ from: SMTP_USER, to: NOTIFY_EMAIL, subject, html });
+      await transporter.sendMail({ from: SMTP_USER, to: to || NOTIFY_EMAIL, subject, html });
       console.log('[EMAIL] SMTP sent:', subject);
       return true;
     } catch (err) {
@@ -229,15 +230,30 @@ const server = http.createServer(async (req, res) => {
     registrations.push(entry);
     await writeJson(REGISTRATIONS_FILE, registrations);
 
-    // Send email notification
-    await sendEmail(`Nová registrace: ${firstName} ${lastName}`,
+    // Send email notification to admin
+    await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
       `<h2>Nová registrace</h2>
        <p><strong>Jméno:</strong> ${firstName} ${lastName}</p>
        <p><strong>Email:</strong> ${email}</p>
        <p><strong>Zdroj:</strong> ${source}</p>
        <p><strong>Role:</strong> ${role}</p>
        <p><strong>Poznámka:</strong> ${message || 'žádná'}</p>
-       <p><strong>Datum:</strong> ${entry.createdAt}</p>`);
+       <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
+
+    // Send confirmation email to user
+    await sendEmail(email, `Potvrzení registrace – Tabule`,
+      `<h2>Děkujeme za registraci!</h2>
+       <p>Dobrý den, ${firstName} ${lastName},</p>
+       <p>Vaše registrace byla úspěšně odeslána. Brzy se vám ozveme s přístupem k tabuli.</p>
+       <p><strong>Shrnutí:</strong></p>
+       <ul>
+         <li>Jméno: ${firstName} ${lastName}</li>
+         <li>Email: ${email}</li>
+         <li>Role: ${role}</li>
+         <li>Zdroj: ${source}</li>
+       </ul>
+       <p>Živou tabuli si můžete vyzkoušet zde: <a href="https://tabule-two.vercel.app/">https://tabule-two.vercel.app/</a></p>
+       <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
     return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id });
   }
@@ -262,13 +278,22 @@ const server = http.createServer(async (req, res) => {
     contacts.push(entry);
     await writeJson(CONTACTS_FILE, contacts);
 
-    await sendEmail(`Nová zpráva: ${name}`,
+    // Send email notification to admin
+    await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
       `<h2>Nová zpráva z webu</h2>
        <p><strong>Od:</strong> ${name} (${email})</p>
        <p><strong>Zpráva:</strong></p>
        <p>${message.replace(/\n/g, '<br>')}</p>
-       <p><strong>Datum:</strong> ${entry.createdAt}</p>`,
-      email);
+       <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
+
+    // Send confirmation email to user
+    await sendEmail(email, `Potvrzení zprávy – Tabule`,
+      `<h2>Vaše zpráva byla odeslána</h2>
+       <p>Dobrý den, ${name},</p>
+       <p>Děkujeme za vaši zprávu. Odpovím co nejdříve.</p>
+       <p><strong>Vaše zpráva:</strong></p>
+       <p>${message.replace(/\n/g, '<br>')}</p>
+       <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
     return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána' });
   }
@@ -382,7 +407,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server běží na http://0.0.0.0:${PORT}`);
   console.log(`Admin token: ${ADMIN_TOKEN}`);
-  console.log(`Web3Forms: ${WEB3FORMS_KEY ? 'configured' : 'NOT configured'}`);
+  console.log(`Resend: ${RESEND_API_KEY ? 'configured' : 'NOT configured'}`);
   console.log(`SMTP fallback: ${SMTP_PASS ? 'configured' : 'not configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);

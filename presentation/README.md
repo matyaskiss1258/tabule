@@ -98,16 +98,20 @@ Data se ukládají do JSON souborů ve složce `data/`:
 
 Server podporuje dva způsoby odesílání emailů:
 
-1. **Web3Forms (doporučeno)** – jednodušší, bez SMTP credentials.
-   - Vytvořte účet na [web3forms.com](https://web3forms.com)
-   - Získejte access key (spojuje se s vaším emailem)
-   - Nastavte `WEB3FORMS_KEY=your-access-key` v `.env` nebo jako env proměnnou
+1. **Resend (doporučeno)** – server-side API, free tier 3000 emailů/měsíc.
+   - Vytvořte účet na [resend.com](https://resend.com)
+   - Vytvořte API key (Dashboard → API Keys → Create API Key)
+   - Nastavte `RESEND_API_KEY=re_...` v `.env` nebo jako env proměnnou
+   - Emaily se odesílají z `onboarding@resend.dev` (nebo vlastní doména)
+   - Při registraci i kontaktu se odesílá email adminovi i uživateli
 
 2. **SMTP (Outlook)** – fallback, vyžaduje app password.
    - Nastavte `SMTP_USER` a `SMTP_PASS` (app password z https://account.microsoft.com/security)
    - Server použije nodemailer (nutno nainstalovat: `npm install nodemailer`)
 
 Pokud není nastaveno ani jedno, data se ukládají, ale emaily se neposílají (zobrazí se varování v konzoli).
+
+**Poznámka:** Web3Forms nefunguje server-side (vyžaduje Pro plán). Proto byl přepnut na Resend, který podporuje server-side API volání.
 
 ## Nasazení na Vercel
 
