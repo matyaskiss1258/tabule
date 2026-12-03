@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import { createBoardApi } from './api-core.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -39,12 +40,10 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const SMTP_USER = process.env.SMTP_USER || 'matyas.kiss@outlook.cz';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
 
 // ---- Tabule (board) API ----
-import { createBoardApi } from './api-core.js';
 const TABULE_STATIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'stations.json'), 'utf-8'));
 
 function getText(url, insecure = false) {
@@ -78,7 +77,6 @@ async function fetchText(url) {
 }
 const tabuleApi = createBoardApi({ stations: TABULE_STATIONS, fetchText });
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
-const SMTP_PASS = process.env.SMTP_PASS || '';
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
 // Ensure data directory exists (may fail on read-only filesystems like Vercel without KV)
@@ -181,26 +179,6 @@ async function sendEmail(to, subject, html, replyTo) {
       console.error('[EMAIL] Resend error:', data.message || JSON.stringify(data));
     } catch (err) {
       console.error('[EMAIL] Resend fetch error:', err.message);
-    }
-  }
-
-  // Fallback: SMTP via nodemailer (if available)
-  if (SMTP_PASS) {
-    try {
-      // Dynamic import to avoid hard dependency
-      const nodemailer = await import('nodemailer');
-      const transporter = nodemailer.default.createTransport({
-        host: 'smtp-mail.outlook.com',
-        port: 587,
-        secure: false,
-        auth: { user: SMTP_USER, pass: SMTP_PASS },
-        tls: { ciphers: 'SSLv3' }
-      });
-      await transporter.sendMail({ from: SMTP_USER, to: to || NOTIFY_EMAIL, subject, html });
-      console.log('[EMAIL] SMTP sent:', subject);
-      return true;
-    } catch (err) {
-      console.error('[EMAIL] SMTP error:', err.message);
     }
   }
 
@@ -427,8 +405,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const token = crypto.randomBytes(32).toString('hex');
-    let sessions = await readJson(SESSIONS_FILE);
-    if (Array.isArray(sessions) || !sessions) sessions = {};
+        const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
     sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
     await writeJson(SESSIONS_FILE, sessions);
     setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
@@ -446,8 +423,7 @@ const server = http.createServer(async (req, res) => {
     const cookies = parseCookies(req);
     const token = cookies.tabule_session;
     if (token) {
-      let sessions = await readJson(SESSIONS_FILE);
-    if (Array.isArray(sessions) || !sessions) sessions = {};
+      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
       delete sessions[token];
       await writeJson(SESSIONS_FILE, sessions);
     }
@@ -460,8 +436,7 @@ const server = http.createServer(async (req, res) => {
     const cookies = parseCookies(req);
     const token = cookies.tabule_session;
     if (!token) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
-    let sessions = await readJson(SESSIONS_FILE);
-    if (Array.isArray(sessions) || !sessions) sessions = {};
+    const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
     const session = sessions[token];
     if (!session) return jsonResponse(res, 401, { error: 'Neplatná session' });
     const registrations = await readJson(REGISTRATIONS_FILE);
@@ -497,8 +472,7 @@ const server = http.createServer(async (req, res) => {
         sub: payload.sub
       });
       const token = crypto.randomBytes(32).toString('hex');
-      let sessions = await readJson(SESSIONS_FILE);
-      if (Array.isArray(sessions) || !sessions) sessions = {};
+      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
       sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
       await writeJson(SESSIONS_FILE, sessions);
       setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
@@ -559,7 +533,8 @@ const server = http.createServer(async (req, res) => {
   function checkAdmin(req) {
     const auth = req.headers.authorization || '';
     const token = auth.replace('Bearer ', '');
-    return token === ADMIN_TOKEN;
+    if (token.length !== ADMIN_TOKEN.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(ADMIN_TOKEN));
   }
 
   // Password hashing
@@ -577,6 +552,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Cookie helpers
+  function normalizeSessions(sessions) {
+    return (sessions && !Array.isArray(sessions)) ? sessions : {};
+  }
   function parseCookies(req) {
     const cookies = {};
     const header = req.headers.cookie || '';
@@ -731,9 +709,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server běží na http://0.0.0.0:${PORT}`);
-  console.log(`Admin token: ${ADMIN_TOKEN}`);
+  console.log(`Admin token: ${ADMIN_TOKEN === 'admin123' ? 'DEFAULT (change in production)' : 'set'}`);
   console.log(`Resend: ${RESEND_API_KEY ? 'configured' : 'NOT configured'}`);
-  console.log(`SMTP fallback: ${SMTP_PASS ? 'configured' : 'not configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
 console.log(`Google OAuth: ${GOOGLE_CLIENT_ID ? 'configured' : 'NOT configured'}`);
