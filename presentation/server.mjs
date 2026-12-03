@@ -182,17 +182,18 @@ const server = http.createServer(async (req, res) => {
   // API routes
   if (url.pathname === '/api/register' && req.method === 'POST') {
     const body = await parseBody(req);
-    const { firstName, lastName, email, source, role, message } = body;
+    const { errors, data } = validateRegistration(body);
 
-    if (!firstName || !lastName || !email) {
-      return jsonResponse(res, 400, { error: 'Chybí povinná pole' });
+    if (errors.length > 0) {
+      return jsonResponse(res, 400, { error: errors.join(', ') });
     }
+
+    const { firstName, lastName, email, source, role, message } = data;
 
     const registrations = await readJson(REGISTRATIONS_FILE);
     const entry = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      firstName, lastName, email, source: source || 'neuvedeno',
-      role: role || 'neuvedeno', message: message || '',
+      firstName, lastName, email, source, role, message,
       createdAt: new Date().toISOString(),
       status: 'pending'
     };
@@ -204,8 +205,8 @@ const server = http.createServer(async (req, res) => {
       `<h2>Nová registrace</h2>
        <p><strong>Jméno:</strong> ${firstName} ${lastName}</p>
        <p><strong>Email:</strong> ${email}</p>
-       <p><strong>Zdroj:</strong> ${source || 'neuvedeno'}</p>
-       <p><strong>Role:</strong> ${role || 'neuvedeno'}</p>
+       <p><strong>Zdroj:</strong> ${source}</p>
+       <p><strong>Role:</strong> ${role}</p>
        <p><strong>Poznámka:</strong> ${message || 'žádná'}</p>
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`);
 
@@ -214,11 +215,13 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/contact' && req.method === 'POST') {
     const body = await parseBody(req);
-    const { name, email, message } = body;
+    const { errors, data } = validateContact(body);
 
-    if (!name || !email || !message) {
-      return jsonResponse(res, 400, { error: 'Chybí povinná pole' });
+    if (errors.length > 0) {
+      return jsonResponse(res, 400, { error: errors.join(', ') });
     }
+
+    const { name, email, message } = data;
 
     const contacts = await readJson(CONTACTS_FILE);
     const entry = {
@@ -246,6 +249,54 @@ const server = http.createServer(async (req, res) => {
     const auth = req.headers.authorization || '';
     const token = auth.replace('Bearer ', '');
     return token === ADMIN_TOKEN;
+  }
+
+  // Server-side validace a sanitizace
+  function sanitize(str) {
+    if (typeof str !== 'string') return '';
+    return str.trim().replace(/<[^>]*>/g, '').slice(0, 1000);
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  function validateRegistration(body) {
+    const errors = [];
+    const firstName = sanitize(body.firstName);
+    const lastName = sanitize(body.lastName);
+    const email = sanitize(body.email);
+    const source = sanitize(body.source || 'neuvedeno');
+    const role = sanitize(body.role || 'neuvedeno');
+    const message = sanitize(body.message || '');
+
+    if (!firstName || firstName.length < 2) errors.push('Jméno musí mít alespoň 2 znaky');
+    if (firstName.length > 50) errors.push('Jméno je příliš dlouhé');
+    if (!lastName || lastName.length < 2) errors.push('Příjmení musí mít alespoň 2 znaky');
+    if (lastName.length > 50) errors.push('Příjmení je příliš dlouhé');
+    if (!email) errors.push('Email je povinný');
+    if (!isValidEmail(email)) errors.push('Neplatný formát emailu');
+    if (source.length > 50) errors.push('Zdroj je příliš dlouhý');
+    if (role.length > 50) errors.push('Role je příliš dlouhá');
+    if (message.length > 500) errors.push('Poznámka je příliš dlouhá (max 500 znaků)');
+
+    return { errors, data: { firstName, lastName, email, source, role, message } };
+  }
+
+  function validateContact(body) {
+    const errors = [];
+    const name = sanitize(body.name);
+    const email = sanitize(body.email);
+    const message = sanitize(body.message);
+
+    if (!name || name.length < 2) errors.push('Jméno musí mít alespoň 2 znaky');
+    if (name.length > 100) errors.push('Jméno je příliš dlouhé');
+    if (!email) errors.push('Email je povinný');
+    if (!isValidEmail(email)) errors.push('Neplatný formát emailu');
+    if (!message || message.length < 5) errors.push('Zpráva musí mít alespoň 5 znaků');
+    if (message.length > 2000) errors.push('Zpráva je příliš dlouhá (max 2000 znaků)');
+
+    return { errors, data: { name, email, message } };
   }
 
   if (url.pathname === '/api/admin/registrations' && req.method === 'GET') {

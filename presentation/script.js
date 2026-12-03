@@ -123,13 +123,9 @@ async function handleRegistration(e) {
     role: form.role.value,
     message: form.message.value
   };
-  const success = await submitForm('/api/register', data, status, 'Registrace odeslána! Brzy se vám ozveme s přístupem k tabuli.');
+  const success = await submitForm('/api/register', data, status, 'Registrace odeslána! Děkujeme za zájem o projekt Tabule.');
   if (success) {
-    // Uložit email do localStorage po úspěšné registraci
-    localStorage.setItem('tabule_user_email', data.email);
-    localStorage.setItem('tabule_user_name', data.firstName + ' ' + data.lastName);
-    localStorage.setItem('tabule_registered_at', new Date().toISOString());
-    updateAccessUI();
+    form.reset();
   }
 }
 
@@ -180,95 +176,8 @@ window.addEventListener('scroll', () => {
   });
 });
 
-// ---------- Access Control ----------
-function isRegistered() {
-  return !!localStorage.getItem('tabule_user_email');
-}
-
-function getRegisteredUser() {
-  return {
-    email: localStorage.getItem('tabule_user_email'),
-    name: localStorage.getItem('tabule_user_name'),
-    registeredAt: localStorage.getItem('tabule_registered_at')
-  };
-}
-
-function updateAccessUI() {
-  const registered = isRegistered();
-  const user = getRegisteredUser();
-
-  // Hero CTA button
-  const heroCta = document.querySelector('.hero .cta-group');
-  if (heroCta) {
-    const tryBtn = heroCta.querySelector('a[href*="tabule-two.vercel.app"]');
-    if (tryBtn) {
-      if (registered) {
-        tryBtn.style.display = 'inline-flex';
-        tryBtn.innerHTML = '▶ Otevřít tabuli';
-        tryBtn.href = 'https://tabule-two.vercel.app/';
-        tryBtn.target = '_blank';
-      } else {
-        tryBtn.style.display = 'inline-flex';
-        tryBtn.innerHTML = '🔒 Registrovat se pro přístup';
-        tryBtn.href = '#registrace';
-        tryBtn.target = '_self';
-        tryBtn.classList.remove('btn-primary');
-        tryBtn.classList.add('btn-secondary');
-      }
-    }
-  }
-
-  // Board wrapper (live board preview)
-  const boardWrapper = document.getElementById('boardWrapper');
-  const boardCaption = document.getElementById('boardCaption');
-  const accessPrompt = document.getElementById('accessPrompt');
-  if (boardWrapper) {
-    if (registered) {
-      boardWrapper.style.display = 'block';
-      if (boardCaption) boardCaption.style.display = 'block';
-      if (accessPrompt) accessPrompt.style.display = 'none';
-    } else {
-      boardWrapper.style.display = 'none';
-      if (boardCaption) boardCaption.style.display = 'none';
-      if (accessPrompt) accessPrompt.style.display = 'block';
-    }
-  }
-
-  // Registration status badge in hero
-  let badge = document.getElementById('accessBadge');
-  if (!badge) {
-    badge = document.createElement('div');
-    badge.id = 'accessBadge';
-    badge.style.cssText = 'margin-top:16px;font-size:0.9rem;';
-    const heroContent = document.querySelector('.hero-content');
-    if (heroContent) heroContent.appendChild(badge);
-  }
-  if (registered) {
-    badge.innerHTML = '<span style="color:#28a745;font-weight:600;">✓ Registrováno jako ' + user.name + ' (' + user.email + ')</span> · <a href="#" onclick="logoutAccess();return false;" style="color:var(--text-dim);">Odhlásit</a>';
-  } else {
-    badge.innerHTML = '<span style="color:var(--accent);">⚠ Pro přístup k tabuli se registrujte níže</span>';
-  }
-
-  // Footer link
-  const footerTabuleLink = document.querySelector('.footer .links a[href*="tabule-two.vercel.app"]');
-  if (footerTabuleLink) {
-    footerTabuleLink.style.display = registered ? 'inline' : 'none';
-  }
-}
-
-function logoutAccess() {
-  if (confirm('Opravdu se odhlásit? Přístup k tabuli bude odebrán.')) {
-    localStorage.removeItem('tabule_user_email');
-    localStorage.removeItem('tabule_user_name');
-    localStorage.removeItem('tabule_registered_at');
-    updateAccessUI();
-  }
-}
-
-// Initialize access UI on page load
-document.addEventListener('DOMContentLoaded', updateAccessUI);
-// Also run immediately in case DOM is already loaded
-if (document.readyState !== 'loading') updateAccessUI();
+// ---------- Tabule je veřejná pro všechny ----------
+// (přístupová kontrola odstraněna)
 
 // ---------- Parallax on hero (subtle) ----------
 const hero = document.querySelector('.hero');

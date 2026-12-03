@@ -361,16 +361,18 @@ section {
   text-decoration: none;
 }
 
-/* ---------- Board Wrapper ---------- */
+/* ---------- Board Wrapper (Desktop monitor frame) ---------- */
 .board-wrapper {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-lg), 0 0 0 1px var(--glass-border);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--glass-border), 0 20px 60px rgba(0,0,0,0.3);
   position: relative;
   animation: fadeInUp 0.8s var(--ease-out) 0.8s both;
   transition: transform 0.4s var(--ease-out), box-shadow 0.4s;
+  background: #1a1a2e;
+  padding: 8px 8px 0 8px;
 }
 
 .board-wrapper:hover {
@@ -387,12 +389,21 @@ section {
   z-index: 10;
 }
 
+.board-wrapper::after {
+  content: '';
+  display: block;
+  height: 24px;
+  background: linear-gradient(180deg, #2a2a3e, #1a1a2e);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
 .board-wrapper iframe {
   width: 100%;
-  height: 520px;
+  height: 700px;
   border: none;
   display: block;
   background: #000;
+  border-radius: 4px 4px 0 0;
 }
 
 .board-caption {
