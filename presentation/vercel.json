@@ -5,10 +5,5 @@
   ],
   "routes": [
     { "src": "/(.*)", "dest": "server.mjs" }
-  ],
-  "env": {
-    "ADMIN_TOKEN": "@admin-token",
-    "WEB3FORMS_KEY": "@web3forms-key",
-    "NOTIFY_EMAIL": "matyas.kiss@outlook.cz"
-  }
+  ]
 }
