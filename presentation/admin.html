@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin – Tabule</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .admin-container { max-width: 1400px; margin: 0 auto; padding: 100px 32px 40px; }
+    .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; flex-wrap: wrap; gap: 16px; }
+    .admin-header h1 { font-size: 2rem; }
+    .admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .stat-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 24px; text-align: center; }
+    .stat-card .number { font-size: 2.5rem; font-weight: 800; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+    .stat-card .label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+    .admin-tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+    .admin-tab { padding: 10px 20px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-weight: 600; transition: all 0.2s; }
+    .admin-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .admin-tab:hover { background: var(--card-hover); }
+    .data-table { width: 100%; border-collapse: collapse; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); overflow: hidden; }
+    .data-table th, .data-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--glass-border); font-size: 0.9rem; }
+    .data-table th { background: rgba(255,255,255,0.05); font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
+    .data-table tr:hover { background: rgba(255,255,255,0.03); }
+    .data-table .actions { display: flex; gap: 8px; }
+    .btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-approve { background: #28a745; color: white; }
+    .btn-reject { background: #dc3545; color: white; }
+    .btn-delete { background: #6c757d; color: white; }
+    .status-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+    .status-pending { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
+    .status-approved { background: rgba(40, 167, 69, 0.2); color: #28a745; }
+    .status-rejected { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
+    .status-unread { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
+    .status-read { background: rgba(40, 167, 69, 0.2); color: #28a745; }
+    .login-box { max-width: 400px; margin: 200px auto; text-align: center; }
+    .login-box input { margin-bottom: 16px; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .chart-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .chart-bar .bar-label { min-width: 120px; font-size: 0.85rem; color: var(--text-muted); }
+    .chart-bar .bar-track { flex: 1; height: 24px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; }
+    .chart-bar .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 4px; transition: width 0.6s var(--ease-out); }
+    .chart-bar .bar-value { min-width: 40px; text-align: right; font-size: 0.85rem; color: var(--text); font-weight: 600; }
+    @media (max-width: 768px) {
+      .data-table { font-size: 0.8rem; }
+      .data-table th, .data-table td { padding: 8px; }
+      .admin-tabs { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="nav-logo"><span class="icon">🚆</span><span>Tabule Admin</span></a>
+    </nav>
+  </header>
+
+  <!-- Login -->
+  <div id="loginView" class="admin-container">
+    <div class="login-box glass">
+      <h2 style="margin-bottom:24px;">Přihlášení</h2>
+      <div class="form-group">
+        <input type="password" id="adminToken" placeholder="Admin token" style="width:100%;padding:14px 18px;border:1px solid var(--glass-border);border-radius:var(--radius-sm);background:rgba(255,255,255,0.05);color:var(--text);font-family:inherit;font-size:1rem;">
+      </div>
+      <button class="btn btn-primary" onclick="login()" style="width:100%;justify-content:center;">Přihlásit se</button>
+      <p id="loginError" style="color:#dc3545;margin-top:12px;display:none;">Nesprávný token</p>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboardView" class="admin-container" style="display:none;">
+    <div class="admin-header">
+      <h1>Admin panel</h1>
+      <button class="btn btn-secondary" onclick="logout()">Odhlásit se</button>
+    </div>
+
+    <div class="admin-stats" id="statsCards"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px;" class="charts-grid">
+      <div class="glass" style="padding:24px;">
+        <h3 style="margin-bottom:16px;">Registrace podle role</h3>
+        <div id="roleChart"></div>
+      </div>
+      <div class="glass" style="padding:24px;">
+        <h3 style="margin-bottom:16px;">Registrace podle zdroje</h3>
+        <div id="sourceChart"></div>
+      </div>
+    </div>
+
+    <div class="admin-tabs">
+      <button class="admin-tab active" onclick="showTab('registrations')">Registrace</button>
+      <button class="admin-tab" onclick="showTab('contacts')">Zprávy</button>
+    </div>
+
+    <div id="registrationsTab">
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="registrationsTable">
+          <thead><tr><th>Jméno</th><th>Email</th><th>Zdroj</th><th>Role</th><th>Poznámka</th><th>Datum</th><th>Status</th><th>Akce</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="contactsTab" style="display:none;">
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="contactsTable">
+          <thead><tr><th>Jméno</th><th>Email</th><th>Zpráva</th><th>Datum</th><th>Status</th><th>Akce</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+    let token = localStorage.getItem('adminToken') || '';
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function login() {
+      token = document.getElementById('adminToken').value;
+      fetch(API + '/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(() => { localStorage.setItem('adminToken', token); showDashboard(); })
+        .catch(() => { document.getElementById('loginError').style.display = 'block'; });
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('adminToken');
+      document.getElementById('dashboardView').style.display = 'none';
+      document.getElementById('loginView').style.display = 'block';
+    }
+
+    function showDashboard() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('dashboardView').style.display = 'block';
+      loadStats();
+      loadRegistrations();
+      loadContacts();
+    }
+
+    function authHeaders() { return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }; }
+
+    async function loadStats() {
+      const res = await fetch(API + '/api/admin/stats', { headers: authHeaders() });
+      const data = await res.json();
+      document.getElementById('statsCards').innerHTML = `
+        <div class="stat-card"><div class="number">${data.totalRegistrations}</div><div class="label">Registrace</div></div>
+        <div class="stat-card"><div class="number">${data.pendingRegistrations}</div><div class="label">Čekající</div></div>
+        <div class="stat-card"><div class="number">${data.totalContacts}</div><div class="label">Zprávy</div></div>
+        <div class="stat-card"><div class="number">${data.unreadContacts}</div><div class="label">Nepřečtené</div></div>
+      `;
+
+      // Role chart
+      const roles = data.roles || {};
+      const maxRole = Math.max(...Object.values(roles), 1);
+      document.getElementById('roleChart').innerHTML = Object.entries(roles).map(([k,v]) =>
+        `<div class="chart-bar"><span class="bar-label">${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/maxRole*100)}%"></div></div><span class="bar-value">${v}</span></div>`
+      ).join('') || '<p style="color:var(--text-muted);">Žádná data</p>';
+
+      // Source chart
+      const sources = data.sources || {};
+      const maxSrc = Math.max(...Object.values(sources), 1);
+      document.getElementById('sourceChart').innerHTML = Object.entries(sources).map(([k,v]) =>
+        `<div class="chart-bar"><span class="bar-label">${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/maxSrc*100)}%;background:linear-gradient(90deg,var(--secondary),var(--secondary-light));"></div></div><span class="bar-value">${v}</span></div>`
+      ).join('') || '<p style="color:var(--text-muted);">Žádná data</p>';
+    }
+
+    async function loadRegistrations() {
+      const res = await fetch(API + '/api/admin/registrations', { headers: authHeaders() });
+      const data = await res.json();
+      const tbody = document.querySelector('#registrationsTable tbody');
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Žádné registrace</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      data.forEach(r => {
+        const tr = document.createElement('tr');
+        const cells = [
+          esc(r.firstName) + ' ' + esc(r.lastName),
+          esc(r.email),
+          esc(r.source),
+          esc(r.role),
+          esc(r.message || '—'),
+          new Date(r.createdAt).toLocaleString('cs-CZ'),
+          '<span class="status-badge status-' + esc(r.status) + '">' + esc(r.status) + '</span>'
+        ];
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          td.innerHTML = c;
+          tr.appendChild(td);
+        });
+        const actionsTd = document.createElement('td');
+        actionsTd.className = 'actions';
+        const approveBtn = document.createElement('button');
+        approveBtn.className = 'btn-sm btn-approve';
+        approveBtn.textContent = '✓';
+        approveBtn.onclick = () => updateStatus('registration', r.id, 'approved');
+        const rejectBtn = document.createElement('button');
+        rejectBtn.className = 'btn-sm btn-reject';
+        rejectBtn.textContent = '✗';
+        rejectBtn.onclick = () => updateStatus('registration', r.id, 'rejected');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn-sm btn-delete';
+        deleteBtn.textContent = '🗑';
+        deleteBtn.onclick = () => deleteEntry('registration', r.id);
+        actionsTd.appendChild(approveBtn);
+        actionsTd.appendChild(rejectBtn);
+        actionsTd.appendChild(deleteBtn);
+        tr.appendChild(actionsTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadContacts() {
+      const res = await fetch(API + '/api/admin/contacts', { headers: authHeaders() });
+      const data = await res.json();
+      const tbody = document.querySelector('#contactsTable tbody');
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Žádné zprávy</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      data.forEach(c => {
+        const tr = document.createElement('tr');
+        const cells = [
+          esc(c.name),
+          esc(c.email),
+          esc(c.message),
+          new Date(c.createdAt).toLocaleString('cs-CZ'),
+          '<span class="status-badge status-' + esc(c.status) + '">' + esc(c.status) + '</span>'
+        ];
+        cells.forEach(cell => {
+          const td = document.createElement('td');
+          td.innerHTML = cell;
+          tr.appendChild(td);
+        });
+        const actionsTd = document.createElement('td');
+        actionsTd.className = 'actions';
+        const readBtn = document.createElement('button');
+        readBtn.className = 'btn-sm btn-approve';
+        readBtn.textContent = '✓';
+        readBtn.onclick = () => updateStatus('contact', c.id, 'read');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn-sm btn-delete';
+        deleteBtn.textContent = '🗑';
+        deleteBtn.onclick = () => deleteEntry('contact', c.id);
+        actionsTd.appendChild(readBtn);
+        actionsTd.appendChild(deleteBtn);
+        tr.appendChild(actionsTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function updateStatus(type, id, status) {
+      await fetch(API + '/api/admin/update-status', {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ type, id, status })
+      });
+      loadStats(); loadRegistrations(); loadContacts();
+    }
+
+    async function deleteEntry(type, id) {
+      if (!confirm('Opravdu smazat?')) return;
+      await fetch(API + '/api/admin/delete', {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ type, id })
+      });
+      loadStats(); loadRegistrations(); loadContacts();
+    }
+
+    function showTab(tab) {
+      document.getElementById('registrationsTab').style.display = tab === 'registrations' ? 'block' : 'none';
+      document.getElementById('contactsTab').style.display = tab === 'contacts' ? 'block' : 'none';
+      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+      event.target.classList.add('active');
+    }
+
+    // Auto-login if token exists
+    if (token) {
+      fetch(API + '/api/admin/stats', { headers: authHeaders() })
+        .then(r => { if (r.ok) showDashboard(); })
+        .catch(() => {});
+    }
+
+    // Enter key on login
+    document.getElementById('adminToken').addEventListener('keydown', e => {
+      if (e.key === 'Enter') login();
+    });
+  </script>
+</body>
+</html>

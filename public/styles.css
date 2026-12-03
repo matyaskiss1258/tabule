@@ -40,11 +40,14 @@ button{font-family:inherit}
 .k-head{
   display:flex;align-items:center;gap:clamp(12px,1.4vw,26px);
   padding:clamp(10px,1.5vh,20px) clamp(18px,2vw,34px) clamp(6px,1.2vh,16px);
+  position:relative;z-index:1;
 }
 .k-icon{
   width:clamp(48px,5.2vw,76px);height:clamp(48px,5.2vw,76px);
   border:clamp(3px,.28vw,4px) solid #fff;border-radius:clamp(9px,1vw,15px);
   display:grid;place-items:center;flex:0 0 auto;
+  cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  position:relative;z-index:2;
 }
 .k-icon svg{width:76%;height:76%}
 .k-titles{display:flex;flex-direction:column;gap:clamp(2px,.7vh,8px);min-width:0}
@@ -161,8 +164,14 @@ html.blink-off .k-exp.blink{opacity:.12}
 .k-foot .ok{color:#7f97ad}
 
 /* ---------- živé audio stanice ---------- */
-/* přehrávač je mimo obraz: slyšet má být stream, ne video */
-.k-audio-frame{position:fixed;left:-10000px;top:0;width:320px;height:180px;pointer-events:none}
+/* přehrávač je neviditelný, ale zůstává v obrazovce: YouTube blokuje
+   autoplay u prvku, který je mimo viewport (iOS), proto nesmí být
+   schovaný mimo okraj – jen průhledný a bez interakce */
+/* přehrávač zůstává v obrazovce (YouTube blokuje autoplay mimo viewport),
+   ale je jen 1×1 px v rohu – nesmí překrývat celou obrazovku a blokovat kliknutí,
+   zejména na mobilech, kde pointer-events:none někdy selže */
+.k-audio-frame{position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:0;overflow:hidden}
+.k-audio-host{position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:0;overflow:hidden}
 .k-audio-frame iframe{display:block;width:100%;height:100%;border:0}
 
 /* ============================================================
@@ -203,7 +212,7 @@ body.is-arrival .k-foot .err{color:#ffb35c}
 
 /* ---------- výběr stanice / hlavní menu ---------- */
 .picker{
-  position:fixed;inset:0;z-index:90;display:grid;place-items:center;
+  position:fixed;inset:0;z-index:2000;display:grid;place-items:center;
   padding:clamp(12px,2.4vw,28px);
   background:
     radial-gradient(80% 60% at 50% -10%,rgba(30,96,150,.36),transparent 70%),
@@ -636,6 +645,7 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   .picker-author{padding:11px 16px}
   .picker-count{display:none}
   .search-enter{display:none}
+  .picker-meta-note{display:none}
   .picker-modes{grid-template-columns:1fr}
   .picker-foot .hint{max-width:100%;flex-basis:100%;margin-right:0}
   .picker-foot .btn{flex:1}
@@ -647,6 +657,13 @@ body.is-arrival .k-foot .err{color:#ffb35c}
   .picker-status .st-dot,.picker-list button,.btn{transition:none!important;animation:none!important}
   .picker-card{opacity:1;transform:none}
   .picker.open .mode-btn{opacity:1;transform:none}
+}
+
+/* navigační hinty pro klávesnici nedávají na dotykových zařízeních smysl –
+   skrýt je bez ohledu na orientaci (na šířku by jinak vyskočily) */
+@media (hover:none), (pointer:coarse){
+  .picker-meta-note{display:none !important}
+  .search-enter{display:none !important}
 }
 
 /* užší okna (notebook, okno prohlížeče): řádek na dva řádky, ale stále čitelný */

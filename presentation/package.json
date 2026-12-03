@@ -1,0 +1,14 @@
+{
+  "name": "presentation",
+  "version": "1.0.0",
+  "description": "Samostatný web představující projekt **Tabule – odjezdy a příjezdy vlaků**.",
+  "main": "script.js",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module"
+}

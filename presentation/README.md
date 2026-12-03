@@ -1,0 +1,137 @@
+# Tabule – prezentace projektu
+
+Samostatný web představující projekt **Tabule – odjezdy a příjezdy vlaků**.
+
+## O projektu
+
+Tabule je webová aplikace simulující informační tabule Správy železnic v reálném čase. Tento web ji představuje učitelům, studentům i veřejnosti.
+
+## Spuštění
+
+Stačí otevřít `index.html` v prohlížeči. Žádné závislosti, žádný build.
+
+```bash
+# Nebo lokální server:
+npx serve .
+# nebo
+python3 -m http.server 8000
+```
+
+## Struktura
+
+```
+presentation/
+├── index.html    # hlavní stránka
+├── styles.css    # styling
+├── script.js     # interaktivita
+└── README.md     # tento soubor
+```
+
+## Sekce
+
+- **Hero** – úvod s živou interaktivní tabulí (Praha hl.n.)
+- **O projektu** – co to je, pro koho, čemu pomáhá
+- **Jak to funguje** – zjednodušené vysvětlení
+- **Historie vzniku** – od první myšlenky po současnost
+- **Pro školy** – jak projekt vznikl, proč, na jaký způsob
+- **Co se naučíte** – dovednosti, které projekt rozvíjí
+- **Budoucnost** – plány a vize
+- **FAQ** – 17 často kladených otázek
+- **Poděkování** – učitelům, komunitě, SŽ
+- **Kontakt** – formulář a email
+
+## Nastavení formulářů (Formspree)
+
+Formuláře používají službu [Formspree](https://formspree.io) pro odesílání emailů bez backendu.
+
+1. Vytvořte účet na [formspree.io](https://formspree.io)
+2. Vytvořte nový formulář (New Form)
+3. Zkopírujte ID formuláře (např. `xpwzabcd`)
+4. V souboru `script.js` nahraďte `YOUR_FORMSPREE_ID` vaším ID:
+   ```js
+   const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xpwzabcd';
+   ```
+5. Formuláře budou odesílat data na váš email bez přesměrování na emailovou schránku.
+
+## Spuštění s backendem
+
+Backend poskytuje funkční formuláře (registrace, kontakt) a admin panel.
+
+```bash
+# Instalace závislostí
+cd presentation
+npm install
+
+# Spuštění (výchozí port 3000)
+node server.mjs
+
+# Nebo s proměnnými prostředí:
+ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
+```
+
+### Proměnné prostředí
+
+| Proměnná | Výchozí | Popis |
+| --- | --- | --- |
+| `PORT` | 3000 | Port serveru |
+| `ADMIN_TOKEN` | admin123 | Token pro přístup do admin panelu |
+| `SMTP_USER` | matyas.kiss@outlook.cz | Email pro odesílání |
+| `SMTP_PASS` | (prázdné) | Heslo/app password pro SMTP (Outlook) |
+
+### Admin panel
+
+Admin panel je dostupný na `/admin.html`. Přihlaste se pomocí `ADMIN_TOKEN`.
+
+Funkce admin panelu:
+- Statistiky (počet registrací, zpráv, čekajících, nepřečtených)
+- Grafy (registrace podle role, podle zdroje)
+- Seznam registrací s možností změny statusu a mazání
+- Seznam zpráv s možností označení jako přečtené a mazání
+
+### Ukládání dat
+
+Data se ukládají do JSON souborů ve složce `data/`:
+- `data/registrations.json` – registrace
+- `data/contacts.json` – kontaktní zprávy
+
+### Emaily
+
+Server podporuje dva způsoby odesílání emailů:
+
+1. **Web3Forms (doporučeno)** – jednodušší, bez SMTP credentials.
+   - Vytvořte účet na [web3forms.com](https://web3forms.com)
+   - Získejte access key (spojuje se s vaším emailem)
+   - Nastavte `WEB3FORMS_KEY=your-access-key` v `.env` nebo jako env proměnnou
+
+2. **SMTP (Outlook)** – fallback, vyžaduje app password.
+   - Nastavte `SMTP_USER` a `SMTP_PASS` (app password z https://account.microsoft.com/security)
+   - Server použije nodemailer (nutno nainstalovat: `npm install nodemailer`)
+
+Pokud není nastaveno ani jedno, data se ukládají, ale emaily se neposílají (zobrazí se varování v konzoli).
+
+## Nasazení na Vercel
+
+1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)
+2. Nahrajte projekt na GitHub (repo `presentation/` složka)
+3. Na Vercel klikněte "New Project" → importujte GitHub repo
+4. Vercel automaticky detekuje `vercel.json` a nasadí Node.js server
+5. V nastavení projektu (Settings → Environment Variables) přidejte:
+   - `ADMIN_TOKEN` – váš admin token
+   - `WEB3FORMS_KEY` – access key z web3forms.com
+   - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
+6. Redeploy projektu
+
+### Lokální vývoj
+
+```bash
+npm install
+node server.mjs
+```
+
+## Autor
+
+Matyáš Kiss · matyas.kiss@outlook.cz · [GitHub](https://github.com/matyaskiss1258)
+
+## Licence
+
+MIT

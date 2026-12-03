@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-  const APP_RELEASE = '1.3.4';
+  const APP_RELEASE = '1.3.6';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-  const APP_BUILD = 'v37';
+  const APP_BUILD = 'v63';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -637,6 +637,10 @@
   }
 
   function renderAudio() {
+    const unlockBtn = $('audioUnlock');
+    if (unlockBtn) {
+      unlockBtn.hidden = !(audioRetryArmed || (state.audio && state.audioError && audioFor(state.key)));
+    }
     const cfg = audioFor(state.key);
     /* zvuk patří panelu – menu na PC mlčí, aby hrálo jen jedno zařízení */
     const muted = !audioAllowed();
@@ -714,7 +718,7 @@
       /* jiná tabule = nový přenos, počítadlo pokusů začíná od nuly */
       audioRetries = 0;
       audioRetryAt = 0;
-      startAudio();
+      setTimeout(startAudio, 500);
       return;
     }
     renderAudio();
@@ -730,6 +734,8 @@
     }
     const frame = $('audioFrame');
     if (frame) frame.innerHTML = '';
+    /* odstranit hostitele, které jsme vložili přímo do body */
+    document.querySelectorAll('.k-audio-host').forEach((el) => { try { el.remove(); } catch (e) { /* ignore */ } });
   }
 
   function stopAudio() {
@@ -828,7 +834,12 @@
     if (!cfg || !frame) return;
     destroyPlayer();
     const hostId = 'ytAudioHost' + (++audioHostSeq);
-    frame.innerHTML = '<div id="' + hostId + '"></div>';
+    /* přehrávač vkládáme do body, ne do audioFrame – YouTube na některých
+       zařízeních (iOS) blokuje přehrávání v prvku schovaném přes CSS */
+    const host = document.createElement('div');
+    host.id = hostId;
+    host.className = 'k-audio-host';
+    document.body.appendChild(host);
     state.audio = true;
     state.audioStream = youtubeId(cfg.stream);
     state.audioPlaying = false;
@@ -838,16 +849,21 @@
     audioProgressTime = -1;
     renderAudio();
     const key = state.key;
-    loadYouTubeApi().then((YT) => {
+    const vid = youtubeId(cfg.stream);
+    const origin = (location && location.origin) ? location.origin : '';
+    /* na mobilech (iOS) smí přehrávač se zvukem nastartovat jen v rámci
+       uživatelského gesta – proto se player vytváří synchronně, když je API
+       už načtené (načítáme ho předem při startu stránky), a playVideo() se
+       volá hned, ne až v asynchronním onReady */
+    const createPlayer = (YT) => {
       if (!state.audio || state.key !== key) return;
       ytPlayer = new YT.Player(hostId, {
-        videoId: youtubeId(cfg.stream),
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+        videoId: vid,
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, mute: 1, origin: location.origin },
         events: {
           onReady: (e) => {
             /* začínáme z ticha, zesílí se až když stream opravdu hraje */
-            e.target.setVolume(0);
-            e.target.playVideo();
+            try { e.target.setVolume(0); } catch (err) { /* ignore */ }
             /* když se stream do pár vteřin nerozjede (blokované přehrávání),
                menu to řekne místo věčného ticha */
             if (!audioRetries) {
@@ -875,10 +891,23 @@
               renderAudio();
             }
           },
-          onError: (e) => audioFailed(e.data)
+          onError: (e) => audioFailed(e.data),
+          onAutoplayBlocked: () => {
+            /* prohlížeč (typicky iOS) zablokoval autoplay se zvukem –
+               zkusíme to znovu při prvním kliknutí/klávese */
+            audioFailed('start');
+            armAudioRetry();
+          }
         }
       });
-    }).catch(() => audioFailed('iframe_api'));
+      /* synchronní pokus o spuštění – na mobilech může projít jen v rámci gesta */
+      try { if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo(); } catch (err) { /* ignore */ }
+    };
+    if (window.YT && window.YT.Player) {
+      createPlayer(window.YT);
+    } else {
+      loadYouTubeApi().then(createPlayer).catch(() => audioFailed('iframe_api'));
+    }
   }
 
   /* hlídač přehrávače: ticho ani zamrzlý obraz nesmí zůstat do rána.
@@ -2218,6 +2247,22 @@
     on('updateBtn', 'click', reloadForUpdate);
     /* hlasitost jde z menu a na tabuli klávesami +/−, mění se za chodu */
     $('optVolume').addEventListener('input', (e) => setVolume(e.target.value));
+    /* na mobilech, kde prohlížeč zablokoval autoplay se zvukem, uživatel zvuk
+       odemkne jedním kliknutím (synchronní playVideo/unMute v rámci gesta) */
+    const unlockBtn = $('audioUnlock');
+    if (unlockBtn) {
+      unlockBtn.addEventListener('click', () => {
+        if (ytPlayer) {
+          try { if (ytPlayer.unMute) ytPlayer.unMute(); } catch (e) { /* ignore */ }
+          try { if (ytPlayer.setVolume) ytPlayer.setVolume(state.volume); } catch (e) { /* ignore */ }
+          try { if (ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) { /* ignore */ }
+        }
+        state.audioError = '';
+        audioRetryArmed = false;
+        if (!state.audio && audioFor(state.key)) startAudio();
+        else renderAudio();
+      });
+    }
     /* panel na druhé obrazovce: otevření a zavření z menu */
     $('panelOpen').addEventListener('click', openPanel);
     $('panelClose').addEventListener('click', closePanelWindow);
@@ -2407,6 +2452,9 @@
     setMode(state.mode);
     /* odkazy na vysílání jsou v audio.json – až po jejich načtení má smysl spouštět zvuk */
     loadAudioConfig();
+    /* YouTube IFrame API načteme předem, aby byl přehrávač připravený v rámci
+       prvního uživatelského gesta (mobile autoplay se zvukem) */
+    loadYouTubeApi().catch(() => { /* ignorujeme – načte se znovu při startAudio */ });
     setInterval(audioWatchdog, AUDIO_WATCH_MS);
     setInterval(reloadIfStale, 30000);
     setInterval(applyDim, 30000);
@@ -2461,6 +2509,21 @@
     loadStations();
     keepAwake();
     hideCursorSoon();
+    /* logo otevírá menu – openPicker je globální pro inline onclick */
+    window.openPicker = openPicker;
+    const logo = document.querySelector('.k-icon');
+    if (logo) {
+      /* na mobilech se spoleháme na click (touch se převede na click);
+         pointerdown navíc pokryje případ, kdy prohlížeč click nepošle */
+      const handleOpen = (e) => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (!pickerOpen()) openPicker();
+      };
+      logo.addEventListener('click', handleOpen);
+      logo.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') handleOpen(e);
+      });
+    }
     registerServiceWorker();
     /* bez zvolené stanice se nic nenačítá – tabule to musí říct, ne hlásit načítání */
     if (!state.key) {
