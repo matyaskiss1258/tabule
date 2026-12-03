@@ -4,6 +4,35 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Načtení .env souboru (vlastní parser, bez závislostí)
+function loadEnv() {
+  const envPath = path.join(__dirname, '.env');
+  try {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      let value = trimmed.slice(eqIdx + 1).trim();
+      // Odstranění uvozovek
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      // Env proměnné mají přednost
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+      }
+    }
+    console.log('[ENV] Načten .env soubor');
+  } catch (err) {
+    // .env soubor neexistuje – OK, použijeme env proměnné
+  }
+}
+loadEnv();
+
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
