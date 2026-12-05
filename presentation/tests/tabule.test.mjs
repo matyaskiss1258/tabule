@@ -364,3 +364,65 @@ test('po odhlášení /api/me vrátí 401', async () => {
   const me = await client.req('/api/me');
   assert.equal(me.status, 401);
 });
+
+
+test('blokace účtu: 429 se zprávou a časem, odblokování a allowlist priorita', async () => {
+  const ip = '203.0.113.88';
+  const ipHeaders = { 'x-forwarded-for': ip };
+  const adminHeaders = { 'content-type': 'application/json', authorization: 'Bearer test-admin' };
+  const client = makeClient();
+  const email = ADMIN_EMAIL;
+
+  try {
+    // admin zablokuje účet
+    const blockRes = await fetch(base + '/api/admin/account-blocks', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ email, minutes: 15, message: 'Zablokovany ucet' })
+    });
+    assert.equal(blockRes.status, 200);
+    const blockData = await blockRes.json();
+    assert.ok(blockData.block && blockData.block.until, 'blok musí mít čas vypršení');
+
+    // /api/login vrátí 429 se zprávou a časem
+    const blocked = await client.login(email, ADMIN_PASSWORD, ipHeaders);
+    assert.equal(blocked.res.status, 429);
+    assert.equal(blocked.data.blocked, true);
+    assert.equal(blocked.data.message, 'Zablokovany ucet');
+    assert.ok(blocked.data.until, 'response musí obsahovat čas vypršení (until)');
+
+    // odblokování
+    const unblockRes = await fetch(base + '/api/admin/account-unblock', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ email })
+    });
+    assert.equal(unblockRes.status, 200);
+
+    const afterUnblock = await client.login(email, ADMIN_PASSWORD, ipHeaders);
+    assert.equal(afterUnblock.res.status, 200);
+    assert.equal(afterUnblock.data.success, true);
+
+    // allowlist priorita: znovu zablokovat účet, přidat IP do allowlistu -> login úspěšný
+    await fetch(base + '/api/admin/account-blocks', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ email, minutes: 15, message: 'Znovu' })
+    });
+    const allowRes = await fetch(base + '/api/admin/allowlist', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ ipHash: ip, note: 'test' })
+    });
+    assert.equal(allowRes.status, 200);
+
+    const allowed = await client.login(email, ADMIN_PASSWORD, ipHeaders);
+    assert.equal(allowed.res.status, 200);
+    assert.equal(allowed.data.success, true);
+  } finally {
+    await fetch(base + '/api/admin/allowlist', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ ipHash: ip, remove: true })
+    });
+    await fetch(base + '/api/admin/account-unblock', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ email })
+    });
+  }
+});

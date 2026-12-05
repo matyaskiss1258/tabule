@@ -479,7 +479,7 @@ const server = http.createServer(async (req, res) => {
 
     const { firstName, lastName, email, source, role, message, password } = data;
 
-    const regAccountBlock = await activeAccountBlock(email);
+    const regAccountBlock = registerAllowed ? null : await activeAccountBlock(email);
     if (regAccountBlock) return blockResponse(res, regAccountBlock, 'account');
 
     const registrations = await readJson(REGISTRATIONS_FILE);
@@ -557,7 +557,7 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 400, { error: 'Chybí email nebo heslo' });
     }
 
-    const accountBlock = await activeAccountBlock(email);
+    const accountBlock = loginAllowed ? null : await activeAccountBlock(email);
     if (accountBlock) {
       await logIpEvent(req, { event: 'login_blocked_account', email });
       return blockResponse(res, accountBlock, 'account');
