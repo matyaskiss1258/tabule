@@ -206,3 +206,31 @@ test('/tabule s platnou session vrátí 200', async () => {
   const hit = boardHits[boardHits.length - 1];
   assert.equal(hit.secret, BOARD_SECRET);
 });
+
+test('po přihlášení /api/me vrátí přihlášeného uživatele', async () => {
+  const client = makeClient();
+  const { res: loginRes } = await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  assert.equal(loginRes.status, 200);
+
+  const me = await client.req('/api/me');
+  assert.equal(me.status, 200);
+  const data = await me.json();
+  assert.equal(data.user.email, ADMIN_EMAIL);
+  assert.equal(data.user.role, 'admin');
+});
+
+test('po odhlášení /api/me vrátí 401', async () => {
+  const client = makeClient();
+  await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+
+  const csrfRes = await client.req('/api/csrf-token');
+  const { csrfToken } = await csrfRes.json();
+  const out = await client.req('/api/logout', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken }
+  });
+  assert.equal(out.status, 200);
+
+  const me = await client.req('/api/me');
+  assert.equal(me.status, 401);
+});

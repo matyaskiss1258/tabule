@@ -71,7 +71,7 @@ npm start                   # = node server.mjs → http://localhost:3000
 
 Otevřete `http://localhost:3000`, zvolte odjezdy/příjezdy, napište začátek názvu stanice a potvrďte. Pro běh stačí **Node.js 18+** a žádné závislosti – `npm install` není potřeba.
 
-**Živá adresa:** https://tabule-two.vercel.app/ – tenhle projekt už běží jako hotová webová aplikace, nemusíte nic instalovat ani vytvářet účet; stačí přejít, vybrat stanici a vidět odjezdy/příjezdy. Ta adresa se vyvíjí přímo z tohoto repozitáře – pokud do něj přivedete změny, zobrazí se tam také.
+**Živá adresa:** https://tabule-two.vercel.app/ – prezentace projektu. Samotná tabule běží samostatně na Freebuff Sites a do prezentace se načítá přes `/tabule`; přímý přístup na tabuli je chráněný. Prezentace se vyvíjí přímo z tohoto repozitáře – změny se tam zobrazí po pushi.
 
 Rovnou na konkrétní stanici: `http://localhost:3000/?key=3444&mode=dep` (Praha hlavní nádraží).
 

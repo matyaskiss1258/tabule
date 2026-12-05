@@ -38,10 +38,11 @@ loadEnv();
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('tabule-session:' + ADMIN_TOKEN).digest('hex');
+const SESSION_MAX_AGE = 86400 * 7;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
-const BOARD_URL = process.env.BOARD_URL || '';
+const BOARD_URL = process.env.BOARD_URL || 'https://tabule-yxdoxc.freebuff.site';
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
@@ -55,7 +56,6 @@ try {
 
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
-const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -131,6 +131,35 @@ async function writeJson(file, data) {
   } catch (err) {
     console.error('[DATA] Write failed for', file, ':', err.message);
     return false;
+  }
+}
+
+// ---------- Sessions (stateless, podepsaná cookie) ----------
+// Session se neukládá do souboru ani do KV; podepisuje se HMACem.
+// Přihlášení proto funguje i na Vercelu bez zapisovatelného úložiště.
+function signSession(email) {
+  const payload = Buffer.from(JSON.stringify({ email, exp: Date.now() + SESSION_MAX_AGE * 1000 }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return payload + '.' + sig;
+}
+
+function verifySession(token) {
+  if (typeof token !== 'string' || !token) return null;
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || typeof data.email !== 'string' || typeof data.exp !== 'number') return null;
+    if (data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
   }
 }
 
@@ -238,83 +267,6 @@ function serveStatic(req, res) {
   });
 }
 
-// ---------- OAuth / Social Login helpers ----------
-const jwksCache = {};
-async function fetchJwks(url) {
-  const now = Date.now();
-  if (jwksCache[url] && jwksCache[url].expires > now) return jwksCache[url].keys;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('JWKS fetch failed: ' + res.status);
-  const data = await res.json();
-  jwksCache[url] = { keys: data.keys || [], expires: now + 3600000 };
-  return jwksCache[url].keys;
-}
-
-function b64UrlDecode(str) {
-  let s = str.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return Buffer.from(s, 'base64');
-}
-
-async function verifyIdToken(token, { jwksUrl, issuer, audience }) {
-  if (typeof token !== 'string') throw new Error('Token missing');
-  const parts = token.split('.');
-  if (parts.length !== 3) throw new Error('Invalid JWT');
-  const header = JSON.parse(b64UrlDecode(parts[0]).toString('utf8'));
-  const payload = JSON.parse(b64UrlDecode(parts[1]).toString('utf8'));
-  if (header.alg !== 'RS256') throw new Error('Unsupported alg');
-  const now = Math.floor(Date.now() / 1000);
-  if (payload.exp && payload.exp < now - 60) throw new Error('Token expired');
-  if (payload.nbf && payload.nbf > now + 60) throw new Error('Token not yet valid');
-  const issuers = Array.isArray(issuer) ? issuer : [issuer];
-  if (!issuers.includes(payload.iss)) throw new Error('Invalid issuer: ' + payload.iss);
-  const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!auds.includes(audience)) throw new Error('Invalid audience');
-  const keys = await fetchJwks(jwksUrl);
-  const jwk = keys.find(k => k.kid === header.kid);
-  if (!jwk) throw new Error('Signing key not found');
-  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
-  const data = Buffer.from(parts[0] + '.' + parts[1]);
-  const signature = b64UrlDecode(parts[2]);
-  const ok = crypto.verify('RSA-SHA256', data, publicKey, signature);
-  if (!ok) throw new Error('Invalid signature');
-  return payload;
-}
-
-async function findOrCreateSocialUser(provider, profile) {
-  const email = sanitize(profile.email || '');
-  if (!email || !isValidEmail(email)) throw new Error('Email chybí nebo je neplatný');
-  const registrations = await readJson(REGISTRATIONS_FILE);
-  let user = registrations.find(r => r.email === email);
-  if (!user) {
-    const firstName = sanitize(profile.firstName || profile.name || email.split('@')[0]);
-    const lastName = sanitize(profile.lastName || '');
-    user = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      firstName: firstName || email.split('@')[0],
-      lastName,
-      email,
-      source: provider,
-      role: 'zajemce',
-      message: '',
-      passwordHash: null,
-      provider,
-      providerId: profile.sub || '',
-      createdAt: new Date().toISOString(),
-      status: 'active'
-    };
-    registrations.push(user);
-    await writeJson(REGISTRATIONS_FILE, registrations);
-    // Welcome email
-    await sendEmail(email, `Vítejte – Tabule`,
-      `<h2>Vítejte!</h2><p>Dobrý den, ${user.firstName},</p><p>Váš účet byl vytvořen přes Google.</p><p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
-  } else {
-    // Update provider info if missing
-    if (!user.provider) { user.provider = provider; await writeJson(REGISTRATIONS_FILE, registrations); }
-  }
-  return user;
-}
-
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
 
@@ -414,11 +366,8 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 401, { error: 'Nesprávný email nebo heslo' });
     }
 
-    const token = crypto.randomBytes(32).toString('hex');
-        const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
-    sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
-    await writeJson(SESSIONS_FILE, sessions);
-    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
+    const token = signSession(user.email);
+    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE });
     return jsonResponse(res, 200, {
       success: true,
       user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role }
@@ -430,13 +379,6 @@ const server = http.createServer(async (req, res) => {
     if (!validateCsrf(req)) {
       return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
     }
-    const cookies = parseCookies(req);
-    const token = cookies.tabule_session;
-    if (token) {
-      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
-      delete sessions[token];
-      await writeJson(SESSIONS_FILE, sessions);
-    }
     setCookie(res, 'tabule_session', '', { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 0 });
     return jsonResponse(res, 200, { success: true });
   }
@@ -444,53 +386,12 @@ const server = http.createServer(async (req, res) => {
   // Current user endpoint
   if (url.pathname === '/api/me' && req.method === 'GET') {
     const cookies = parseCookies(req);
-    const token = cookies.tabule_session;
-    if (!token) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
-    const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
-    const session = sessions[token];
-    if (!session) return jsonResponse(res, 401, { error: 'Neplatná session' });
+    const session = verifySession(cookies.tabule_session);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
     const registrations = await readJson(REGISTRATIONS_FILE);
     const user = registrations.find(r => r.email === session.email);
     if (!user) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
     return jsonResponse(res, 200, { user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role } });
-  }
-
-  // Auth config (client IDs for social login)
-  if (url.pathname === '/api/auth/config' && req.method === 'GET') {
-    return jsonResponse(res, 200, { googleClientId: GOOGLE_CLIENT_ID });
-  }
-
-  // Google social login
-  if (url.pathname === '/api/auth/google' && req.method === 'POST') {
-    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
-    if (!GOOGLE_CLIENT_ID) return jsonResponse(res, 503, { error: 'Google přihlášení není nakonfigurováno' });
-    const body = await parseBody(req);
-    try {
-      const payload = await verifyIdToken(body.credential, {
-        jwksUrl: 'https://www.googleapis.com/oauth2/v3/certs',
-        issuer: ['https://accounts.google.com', 'accounts.google.com'],
-        audience: GOOGLE_CLIENT_ID
-      });
-      if (payload.email_verified === false) {
-        return jsonResponse(res, 401, { error: 'Email není ověřen' });
-      }
-      const user = await findOrCreateSocialUser('google', {
-        email: payload.email,
-        firstName: payload.given_name,
-        lastName: payload.family_name,
-        name: payload.name,
-        sub: payload.sub
-      });
-      const token = crypto.randomBytes(32).toString('hex');
-      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
-      sessions[token] = { email: user.email, createdAt: new Date().toISOString() };
-      await writeJson(SESSIONS_FILE, sessions);
-      setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 86400 * 7 });
-      return jsonResponse(res, 200, { success: true, user: { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role } });
-    } catch (err) {
-      console.error('[AUTH] Google verify error:', err.message);
-      return jsonResponse(res, 401, { error: 'Neplatný Google token' });
-    }
   }
 
   if (url.pathname === '/api/contact' && req.method === 'POST') {
@@ -562,9 +463,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Cookie helpers
-  function normalizeSessions(sessions) {
-    return (sessions && !Array.isArray(sessions)) ? sessions : {};
-  }
   function parseCookies(req) {
     const cookies = {};
     const header = req.headers.cookie || '';
@@ -701,9 +599,9 @@ const server = http.createServer(async (req, res) => {
     const isDemo = url.searchParams.get('demo') === '1';
     if (!isDemo) {
       const cookies = parseCookies(req);
-      const token = cookies.tabule_session;
-      const sessions = normalizeSessions(await readJson(SESSIONS_FILE));
-      if (!token || !sessions[token]) {
+      const session = verifySession(cookies.tabule_session);
+      const allowed = session && (await readJson(REGISTRATIONS_FILE)).some(r => r.email === session.email);
+      if (!allowed) {
         res.writeHead(302, { Location: '/' });
         res.end();
         return;
@@ -727,6 +625,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`Resend: ${RESEND_API_KEY ? 'configured' : 'NOT configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
-console.log(`Google OAuth: ${GOOGLE_CLIENT_ID ? 'configured' : 'NOT configured'}`);
-console.log(`Board proxy: ${BOARD_URL || 'disabled (dev: set BOARD_URL, prod: Vercel rewrites)'}`);
+console.log(`Board proxy: ${BOARD_URL || 'disabled'}`);
 });

@@ -78,8 +78,8 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `RESEND_API_KEY` | (prázdné) | Resend API key (doporučeno) |
 | `KV_REST_API_URL` | (prázdné) | Vercel KV / Upstash REST URL (povinné na Vercelu) |
 | `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
-| `GOOGLE_CLIENT_ID` | (prázdné) | Google OAuth client ID (volitelné) |
-| `BOARD_URL` | (prázdné) | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` (povinné při publikaci; bez něj proxy vrací 503) |
+| `SESSION_SECRET` | (odvozené z `ADMIN_TOKEN`) | Klíč pro podepisování přihlašovacích cookies (volitelné, v produkci doporučené) |
+| `BOARD_URL` | `https://tabule-yxdoxc.freebuff.site` | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` |
 | `BOARD_SECRET` | (prázdné) | Sdílené tajemství proti přímému přístupu na tabuli; musí být stejné v obou projektech |
 | `WEB_URL` | (prázdné) | URL prezentace pro tlačítko „Zpět na web" v tabuli |
 | `TABULE_URL` | (výchozí /tabule) | URL živé tabule pro odkazy a emaily |
@@ -97,9 +97,11 @@ Funkce admin panelu:
 
 ### Ukládání dat
 
-Data se ukládají do JSON souborů ve složce `data/`:
+Registrace a zprávy se ukládají do JSON souborů ve složce `data/`:
 - `data/registrations.json` – registrace
 - `data/contacts.json` – kontaktní zprávy
+
+Přihlášení se ukládá do podepsané cookie, takže funguje i na Vercelu bez zapisovatelného úložiště (KV).
 
 ### Emaily
 
@@ -126,8 +128,7 @@ Tabule se na prezentaci zobrazuje přes proxy (`/tabule` a `/api/board|stations|
 Proto **nejdříve nasaďte samotnou tabuli** (root projekt, `public/` + `server.mjs`) na vlastní URL
 a teprve poté prezentaci s nastaveným `BOARD_URL` odkazujícím na tuto URL.
 
-Kdyby se nasadila prezentace dřív (nebo bez `BOARD_URL`), proxy vrátí 503 a náhled tabule se nenačte.
-Výchozí `BOARD_URL` je prázdná – chybějící konfigurace selže nahlas místo nekonečné smyčky.
+Když `BOARD_URL` chybí, použije se produkční tabule na Freebuff Sites. Bez správného `BOARD_SECRET` ale tabule odpoví 403.
 
 `/tabule` vyžaduje přihlášení (kromě `demo=1`, která je veřejná ukázka). Přeposílání na samostatně nasazenou tabuli (`BOARD_URL`) probíhá přes Node proxy v `server.mjs` (lokálně i v produkci), takže brána přihlášení funguje jednotně.
 
@@ -138,16 +139,15 @@ Tabule sama navíc obslouží jen požadavky s hlavičkou `X-Board-Secret`; př�
 1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)
 2. Nahrajte projekt na GitHub
 3. **Nejdříve nasaďte tabuli** (root projekt) – buď na Freebuff Sites (root je již připravený: `deploy.json` + `worker.js`, produkce `https://tabule-yxdoxc.freebuff.site`), nebo na Vercel jako samostatný projekt (root `vercel.json` je připravený). Získáte URL tabule.
-4. Poté nasaďte prezentaci: Vercel → **Add New Project** → vyberte repozitář → nastavte **Root Directory = `presentation`** → Framework Preset = *Other*.
-5. Vercel automaticky detekuje `presentation/vercel.json` a nasadí Node.js server.
-6. V nastavení projektu (Settings → Environment Variables) prezentace přidejte:
+4. Prezentaci nasaďte ze stejného repozitáře: Vercel → **Add New Project** → vyberte repozitář → **Root Directory ponechte prázdné** (kořen repozitáře) → Framework Preset = *Other*. Kořenový `vercel.json` staví `presentation/server.mjs`.
+5. V nastavení projektu (Settings → Environment Variables) prezentace přidejte:
    - `ADMIN_TOKEN` – `Kesynka1258` (nebo vlastní silný token)
-   - `BOARD_URL` – URL tabule z kroku 3 – **povinné** pro funkční `/tabule`
+   - `BOARD_URL` – URL tabule z kroku 3 (výchozí: `https://tabule-yxdoxc.freebuff.site`)
    - `BOARD_SECRET` – stejné tajemství jako u tabule (chrání tabuli proti přímému přístupu)
+   - `SESSION_SECRET` – klíč pro podepisování přihlášení (volitelné; výchozí se odvodí z `ADMIN_TOKEN`)
    - `RESEND_API_KEY` – API key z resend.com (pro emaily; volitelné)
    - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
-   - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro perzistentní ukládání; bez toho formuláře na Vercelu vrátí chybu 500)
-   - `GOOGLE_CLIENT_ID` – pro přihlášení přes Google (volitelné)
+   - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro registrace a zprávy; přihlášení funguje i bez nich)
    - `TABULE_URL` – URL živé tabule pro odkazy/emaily (výchozí: /tabule na stejné doméně)
 7. Redeploy projektu (Deployments → ⋯ → Redeploy).
 8. U tabule nastavte `BOARD_SECRET` (stejná hodnota) a `WEB_URL` = `https://tabule-two.vercel.app/`, ať tlačítko „Zpět na web" vede na prezentaci.
