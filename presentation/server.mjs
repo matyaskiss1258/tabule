@@ -66,6 +66,9 @@ const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
 const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
 const ACCOUNT_BLOCKS_FILE = path.join(DATA_DIR, 'account-blocks.json');
+const BOARD_LEASES_FILE = path.join(DATA_DIR, 'board-leases.json');
+const LEASE_LIMIT = 3;
+const LEASE_TTL_MS = 90000;
 const SECURITY_AUDIT_FILE = path.join(DATA_DIR, 'security-audit.json');
 const IP_RETENTION_DAYS = 90;
 const IP_EVENT_LIMIT = 5000;
@@ -212,6 +215,40 @@ async function activeAccountBlock(email) {
   const b = blocks.find(x => String(x.email || '').trim().toLowerCase() === e && new Date(x.until).getTime() > now);
   if (!b) return null;
   return b;
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (origin) {
+    try { return new URL(origin).host === host; } catch { return false; }
+  }
+  const sf = req.headers['sec-fetch-site'];
+  if (sf) return sf === 'same-origin';
+  return true;
+}
+
+function sessionFromReq(req) {
+  const cookies = {};
+  const header = req.headers.cookie || '';
+  header.split(';').forEach(pair => {
+    const [key, ...val] = pair.trim().split('=');
+    if (key) cookies[key] = decodeURIComponent(val.join('='));
+  });
+  return verifySession(cookies.tabule_session);
+}
+
+async function pruneLeases() {
+  const leases = await readJson(BOARD_LEASES_FILE);
+  const now = Date.now();
+  const active = leases.filter(l => l && l.lastSeen && (now - new Date(l.lastSeen).getTime()) <= LEASE_TTL_MS);
+  if (active.length !== leases.length) await writeJson(BOARD_LEASES_FILE, active);
+  return active;
+}
+
+async function userLeases(email) {
+  const all = await pruneLeases();
+  return all.filter(l => l.userId === email);
 }
 
 async function logSecurityAudit(action, ipHash, detail) {
@@ -967,6 +1004,79 @@ const server = http.createServer(async (req, res) => {
     await writeJson(ACCOUNT_BLOCKS_FILE, blocks);
     await logSecurityAudit('account-unblock', email, 'ruční odblokování');
     return jsonResponse(res, 200, { success: true });
+  }
+
+  // ---------- Lease limit 3 tabulí ----------
+  if (url.pathname === '/api/board/status' && req.method === 'GET') {
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    if (!regs.some(r => r.email === session.email)) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leases = await userLeases(session.email);
+    return jsonResponse(res, 200, { active: leases.length, limit: LEASE_LIMIT });
+  }
+
+  if (url.pathname === '/api/board/lease' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    if (!regs.some(r => r.email === session.email)) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const body = await parseBody(req);
+    const all = await pruneLeases();
+    const mine = all.filter(l => l.userId === session.email);
+    if (mine.length >= LEASE_LIMIT) {
+      return jsonResponse(res, 409, {
+        error: 'Dosažen limit otevřených tabulí',
+        active: mine.length,
+        limit: LEASE_LIMIT,
+        leases: mine.map(l => ({ id: l.id, ua: l.ua, lastSeen: l.lastSeen, createdAt: l.createdAt }))
+      });
+    }
+    const lease = {
+      id: crypto.randomUUID(),
+      userId: session.email,
+      ua: String(req.headers['user-agent'] || '').slice(0, 120),
+      ipHash: hashIp(clientIp(req)),
+      createdAt: new Date().toISOString(),
+      lastSeen: new Date().toISOString()
+    };
+    all.push(lease);
+    const saved = await writeJson(BOARD_LEASES_FILE, all);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    const mine2 = all.filter(l => l.userId === session.email);
+    return jsonResponse(res, 200, { leaseId: lease.id, active: mine2.length, limit: LEASE_LIMIT });
+  }
+
+  if (url.pathname === '/api/board/heartbeat' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : '';
+    if (!leaseId) return jsonResponse(res, 400, { error: 'Chybí leaseId' });
+    const all = await pruneLeases();
+    const idx = all.findIndex(l => l.id === leaseId && l.userId === session.email);
+    if (idx === -1) return jsonResponse(res, 410, { error: 'Lease vypršel nebo neexistuje' });
+    all[idx].lastSeen = new Date().toISOString();
+    await writeJson(BOARD_LEASES_FILE, all);
+    const mine = all.filter(l => l.userId === session.email);
+    return jsonResponse(res, 200, { active: mine.length, limit: LEASE_LIMIT });
+  }
+
+  if ((url.pathname === '/api/board/lease/release' && req.method === 'POST') || (url.pathname === '/api/board/lease' && req.method === 'DELETE')) {
+    if (req.method === 'POST' && !sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = (req.method === 'POST') ? await parseBody(req) : {};
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : (url.searchParams.get('leaseId') || '');
+    if (leaseId) {
+      const all = await pruneLeases();
+      const next = all.filter(l => !(l.id === leaseId && l.userId === session.email));
+      await writeJson(BOARD_LEASES_FILE, next);
+    }
+    const mine = (await userLeases(session.email));
+    return jsonResponse(res, 200, { active: mine.length, limit: LEASE_LIMIT });
   }
 
   // Tabule: dokument vyžaduje přihlášení (demo=1 je veřejná ukázka),

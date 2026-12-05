@@ -2541,6 +2541,156 @@
     if (!state.key || !state.kiosk) openPicker();
   }
 
+  /* ---------- Limit 3 otevřených tabulí (lease) ---------- */
+  const LEASE_KEY = 'cdTabule.leaseId.v1';
+  const LEASE_ORIGIN_KEY = 'cdTabule.leaseOrigin.v1';
+  const LEASE_LIMIT = 3;
+  let leaseTimer = null;
+  let leaseBadge = null;
+
+  function leaseTimeOrigin() { return String(performance.timeOrigin); }
+
+  function ensureLeaseBadge() {
+    if (leaseBadge) return leaseBadge;
+    leaseBadge = document.createElement('div');
+    leaseBadge.id = 'leaseBadge';
+    leaseBadge.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9998;background:rgba(10,39,66,.85);color:#fff;padding:6px 10px;border-radius:999px;font:600 13px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;';
+    document.body.appendChild(leaseBadge);
+    return leaseBadge;
+  }
+
+  function updateLeaseBadge(active, limit) {
+    const b = ensureLeaseBadge();
+    b.textContent = (active || 0) + ' / ' + (limit || LEASE_LIMIT);
+    b.style.display = '';
+  }
+
+  function showLeaseModal(data) {
+    let modal = document.getElementById('leaseModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'leaseModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+      document.body.appendChild(modal);
+    }
+    const leases = (data && Array.isArray(data.leases)) ? data.leases : [];
+    modal.innerHTML = '';
+    const card = document.createElement('div');
+    card.style.cssText = 'background:#fff;max-width:480px;width:100%;border-radius:12px;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,.3);font-family:system-ui,sans-serif;';
+    card.innerHTML = '<h2 style="margin:0 0 8px;font-size:18px">Dosažen limit 3 otevřených tabulí</h2>' +
+      '<p style="margin:0 0 12px;color:#444;font-size:14px">Zavřete jednu z aktivních tabulí, nebo ji uvolněte zde, a zkuste to znovu.</p>';
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:12px;';
+    leases.forEach((l) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;';
+      const info = document.createElement('span');
+      info.textContent = (l.ua || 'Tabule') + ' · ' + new Date(l.lastSeen || l.createdAt).toLocaleTimeString('cs-CZ');
+      const btn = document.createElement('button');
+      btn.textContent = 'Uvolnit';
+      btn.style.cssText = 'padding:6px 10px;border:none;border-radius:6px;background:#0a2742;color:#fff;cursor:pointer;';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await fetch('/api/board/lease/release', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId: l.id }), credentials: 'same-origin' });
+        modal.style.display = 'none';
+        await acquireLease();
+      });
+      row.appendChild(info);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+    if (!leases.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Seznam aktivních tabulí není dostupný.';
+      empty.style.cssText = 'color:#666;font-size:13px;';
+      list.appendChild(empty);
+    }
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Zavřít';
+    closeBtn.style.cssText = 'padding:8px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer;';
+    closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+    card.appendChild(list);
+    card.appendChild(closeBtn);
+    modal.appendChild(card);
+    modal.style.display = 'flex';
+  }
+
+  async function acquireLease() {
+    // ochrana proti duplikovanému tabu (Chrome kopíruje sessionStorage)
+    const origin = leaseTimeOrigin();
+    const storedOrigin = sessionStorage.getItem(LEASE_ORIGIN_KEY);
+    if (storedOrigin && storedOrigin !== origin) {
+      sessionStorage.removeItem(LEASE_KEY);
+    }
+    sessionStorage.setItem(LEASE_ORIGIN_KEY, origin);
+
+    let leaseId = sessionStorage.getItem(LEASE_KEY);
+    if (leaseId) {
+      try {
+        const hb = await fetch('/api/board/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId }), credentials: 'same-origin' });
+        if (hb.ok) {
+          const d = await hb.json();
+          updateLeaseBadge(d.active, d.limit);
+          startLeaseHeartbeat();
+          return true;
+        }
+        if (hb.status === 410) sessionStorage.removeItem(LEASE_KEY);
+      } catch (e) { /* ignore */ }
+    }
+    leaseId = sessionStorage.getItem(LEASE_KEY);
+    try {
+      const res = await fetch('/api/board/lease', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ timeOrigin: origin }), credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        sessionStorage.setItem(LEASE_KEY, d.leaseId);
+        updateLeaseBadge(d.active, d.limit);
+        startLeaseHeartbeat();
+        return true;
+      }
+      if (res.status === 409) {
+        const d = await res.json();
+        showLeaseModal(d);
+        try { const s = await fetch('/api/board/status', { credentials: 'same-origin' }); if (s.ok) { const sd = await s.json(); updateLeaseBadge(sd.active, sd.limit); } } catch (e) {}
+        return false;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function startLeaseHeartbeat() {
+    if (leaseTimer) clearInterval(leaseTimer);
+    leaseTimer = setInterval(async () => {
+      const id = sessionStorage.getItem(LEASE_KEY);
+      if (!id) return;
+      try {
+        const res = await fetch('/api/board/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId: id }), credentials: 'same-origin' });
+        if (res.ok) {
+          const d = await res.json();
+          updateLeaseBadge(d.active, d.limit);
+        } else if (res.status === 410) {
+          sessionStorage.removeItem(LEASE_KEY);
+          await acquireLease();
+        }
+      } catch (e) { /* ignore */ }
+    }, 25000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        const id = sessionStorage.getItem(LEASE_KEY);
+        if (id) fetch('/api/board/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId: id }), credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d) updateLeaseBadge(d.active, d.limit); }).catch(() => {});
+      }
+    });
+  }
+
+  window.addEventListener('pagehide', () => {
+    const id = sessionStorage.getItem(LEASE_KEY);
+    if (id) {
+      try { navigator.sendBeacon('/api/board/lease/release', new Blob([JSON.stringify({ leaseId: id })], { type: 'application/json' })); } catch (e) {}
+    }
+  });
+
+  // spustit lease až po načtení stránky (jen pokud je přihlášen)
+  setTimeout(() => { acquireLease().catch(() => {}); }, 1000);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
