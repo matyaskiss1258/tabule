@@ -8,6 +8,7 @@
    ============================================================ */
 import { STATIONS } from './stations-data.js';
 import { createBoardApi } from './api-core.js';
+import { boardGateDecision, GATE_DENIED, GATE_DENIED_HTML, isLocalHost } from './gate.js';
 
 function fetchText(url) {
   return fetch(url, {
@@ -41,20 +42,20 @@ export default {
     const url = new URL(request.url);
 
     // Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
-    // Bez platného tajemství se přímá URL nikdy neobslouží – v produkci selže zavřeně.
-    const secret = env.BOARD_SECRET || '';
-    const provided = request.headers.get('x-board-secret') || '';
-    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1';
-    if (!((secret && provided === secret) || isLocal)) {
-      // API vždy jen JSON 403 – nikdy nepřesměrovávat na HTML prezentace
-      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-        return json({ error: 'Přístup jen přes přihlášenou prezentaci' }, 403);
-      }
-      const web = env.WEB_URL || '';
-      if (web) return Response.redirect(web, 302);
-      return new Response('Přístup jen po přihlášení přes prezentaci.', {
+    // Rozhodnutí je společné se server.mjs (gate.js).
+    const decision = boardGateDecision({
+      pathname: url.pathname,
+      providedSecret: request.headers.get('x-board-secret') || '',
+      configuredSecret: env.BOARD_SECRET || '',
+      webUrl: env.WEB_URL || '',
+      isLocal: isLocalHost(url.hostname)
+    });
+    if (!decision.allow) {
+      if (decision.location) return Response.redirect(decision.location, 302);
+      if (decision.json) return json({ error: GATE_DENIED }, 403);
+      return new Response(GATE_DENIED_HTML, {
         status: 403,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
       });
     }
 

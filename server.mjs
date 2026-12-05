@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBoardApi } from './api-core.js';
+import { boardGateDecision, GATE_DENIED, GATE_DENIED_HTML, isLocalHost } from './gate.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // Načtení .env (vlastní parser, bez závislostí)
@@ -114,34 +115,26 @@ function serveStatic(res, urlPath) {
 }
 
 // Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
-// Bez platného tajemství se přímá URL nikdy neobslouží – v produkci selže zavřeně.
-function isLoopbackRequest(req) {
-  const ip = req.socket.remoteAddress;
-  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
-}
-
+// Rozhodnutí je společné s worker.js (gate.js); localhost je povolen jen mimo produkci.
 function boardGate(req, res, pathname) {
   const isProd = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
-  // 1) Platné sdílené tajemství (prezentace ho posílá v hlavičce)
-  if (BOARD_SECRET && req.headers['x-board-secret'] === BOARD_SECRET) return true;
-  // 2) Lokální vývoj: localhost bez tajemství je povolen jen mimo produkci
-  if (!isProd && isLoopbackRequest(req)) return true;
-  // 3) API vždy jen JSON 403 – nikdy nepřesměrovávat na HTML prezentace
-  if (pathname === '/api' || pathname.startsWith('/api/')) {
-    sendJson(res, 403, { error: 'Přístup jen přes přihlášenou prezentaci' });
-    return false;
-  }
-  // 4) Stránky → na přihlášení (pokud známe prezentaci), jinak 403
-  if (WEB_URL) {
-    res.writeHead(302, { Location: WEB_URL });
+  const decision = boardGateDecision({
+    pathname,
+    providedSecret: req.headers['x-board-secret'] || '',
+    configuredSecret: BOARD_SECRET,
+    webUrl: WEB_URL,
+    isLocal: !isProd && isLocalHost(req.socket.remoteAddress)
+  });
+  if (decision.allow) return true;
+  if (decision.location) {
+    res.writeHead(302, { Location: decision.location });
     res.end();
-    return false;
+  } else if (decision.json) {
+    sendJson(res, 403, { error: GATE_DENIED });
+  } else {
+    res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(GATE_DENIED_HTML);
   }
-  res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<!doctype html><meta charset="utf-8"><title>Přístup jen po přihlášení</title>
-<body style="font-family:system-ui,sans-serif;padding:40px;max-width:640px;margin:auto">
-<h1>Přístup jen po přihlášení</h1>
-<p>Tabuli lze otevřít pouze přes přihlášenou prezentaci (tlačítko Přihlásit se).</p></body>`);
   return false;
 }
 
