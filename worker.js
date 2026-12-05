@@ -46,6 +46,10 @@ export default {
     const provided = request.headers.get('x-board-secret') || '';
     const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1';
     if (!((secret && provided === secret) || isLocal)) {
+      // API vždy jen JSON 403 – nikdy nepřesměrovávat na HTML prezentace
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        return json({ error: 'Přístup jen přes přihlášenou prezentaci' }, 403);
+      }
       const web = env.WEB_URL || '';
       if (web) return Response.redirect(web, 302);
       return new Response('Přístup jen po přihlášení přes prezentaci.', {

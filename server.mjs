@@ -120,13 +120,18 @@ function isLoopbackRequest(req) {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 }
 
-function boardGate(req, res) {
+function boardGate(req, res, pathname) {
   const isProd = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
   // 1) Platné sdílené tajemství (prezentace ho posílá v hlavičce)
   if (BOARD_SECRET && req.headers['x-board-secret'] === BOARD_SECRET) return true;
   // 2) Lokální vývoj: localhost bez tajemství je povolen jen mimo produkci
   if (!isProd && isLoopbackRequest(req)) return true;
-  // 3) Nepovoleno → na přihlášení (pokud známe prezentaci), jinak 403
+  // 3) API vždy jen JSON 403 – nikdy nepřesměrovávat na HTML prezentace
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    sendJson(res, 403, { error: 'Přístup jen přes přihlášenou prezentaci' });
+    return false;
+  }
+  // 4) Stránky → na přihlášení (pokud známe prezentaci), jinak 403
   if (WEB_URL) {
     res.writeHead(302, { Location: WEB_URL });
     res.end();
@@ -142,7 +147,7 @@ function boardGate(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (!boardGate(req, res)) return;
+  if (!boardGate(req, res, url.pathname)) return;
   try {
     if (url.pathname === '/api/board') {
       const key = url.searchParams.get('key') || '';
