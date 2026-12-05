@@ -90,7 +90,7 @@
       letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
       background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.28);
     }
-    .login-brand h1 { margin: 18px 0 12px; font-size: clamp(2rem, 4vw, 3rem); }
+    .login-brand h1 { margin: 18px 0 12px; font-size: clamp(2rem, 3.6vw, 2.75rem); }
     .login-brand h1 .grad {
       background: linear-gradient(120deg, #fff 10%, var(--accent) 90%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -103,33 +103,6 @@
       background: rgba(0, 136, 68, 0.18); color: #4ade80; font-size: 0.75rem; font-weight: 800;
       border: 1px solid rgba(74, 222, 128, 0.3);
     }
-    .mini-board {
-      margin-top: 34px; border-radius: 16px; overflow: hidden;
-      border: 1px solid rgba(120, 190, 255, 0.22);
-      background: linear-gradient(180deg, #0b2e4d 0%, #072138 100%);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-      max-width: 460px;
-    }
-    .mini-head {
-      display: flex; align-items: center; gap: 10px; padding: 14px 16px;
-      background: rgba(0, 0, 0, 0.22); border-bottom: 1px solid rgba(120, 190, 255, 0.18);
-      font-weight: 800; letter-spacing: 0.02em;
-    }
-    .mini-head em { font-style: normal; font-weight: 500; color: #9cc4e6; font-size: 0.8rem; }
-    .mini-head .mini-clock { margin-left: auto; font-family: 'JetBrains Mono', monospace; color: var(--accent); }
-    .mini-logo {
-      width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-      background: rgba(255, 255, 255, 0.1); font-size: 0.9rem;
-    }
-    .mini-row {
-      display: grid; grid-template-columns: 62px 1fr 40px; gap: 12px; align-items: center;
-      padding: 9px 16px; font-size: 0.82rem; border-bottom: 1px solid rgba(120, 190, 255, 0.1);
-      color: #e6f1fb;
-    }
-    .mini-row:last-child { border-bottom: 0; }
-    .mini-row b { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-weight: 600; }
-    .mini-row span:last-child { text-align: right; font-family: 'JetBrains Mono', monospace; color: #9cc4e6; }
-
     .login-card {
       background: var(--glass-bg); border: 1px solid var(--glass-border);
       border-radius: 24px; padding: 38px 34px; box-shadow: var(--shadow-lg);
@@ -155,7 +128,7 @@
       color: var(--text); font: inherit; font-size: 1rem; letter-spacing: 0.08em;
       transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
     }
-    .token-field input::placeholder { letter-spacing: 0.2em; color: var(--text-dim); }
+    .token-field input::placeholder { letter-spacing: normal; color: var(--text-dim); }
     .token-field input:focus {
       outline: none; border-color: rgba(255, 204, 0, 0.55);
       box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.12); background: rgba(255, 255, 255, 0.07);
@@ -188,6 +161,8 @@
       20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
       60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
     }
+
+    body:not(.is-auth) #refreshBtn { display: none; }
 
     /* ---------- Dashboard ---------- */
     .dash { padding: 104px 0 64px; }
@@ -232,16 +207,16 @@
       background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px;
       padding: 22px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     }
-    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; row-gap: 2px; }
     .card-head h2 { font-size: 1rem; }
-    .card-head small { color: var(--text-muted); font-size: 0.78rem; }
-    .bar-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 74px; align-items: center; gap: 12px; margin-bottom: 10px; }
-    .bar-label { font-size: 0.82rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+    .card-head small { color: var(--text-muted); font-size: 0.78rem; text-align: right; }
+    .bar-row { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-label { font-size: 0.84rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
     .bar-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--primary-light), #3d8bff); transition: width 0.6s var(--ease-out); }
     .bar-fill.green { background: linear-gradient(90deg, var(--secondary), #35c977); }
-    .bar-value { text-align: right; font-size: 0.82rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-    .bar-value small { display: block; font-size: 0.68rem; font-weight: 500; color: var(--text-dim); font-family: inherit; }
+    .bar-value { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: 0.86rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
     .empty-mini { color: var(--text-muted); font-size: 0.86rem; padding: 10px 0; }
 
     /* ---------- Data section ---------- */
@@ -408,7 +383,6 @@
       .login-brand { text-align: center; }
       .login-brand > p { margin-inline: auto; }
       .login-points { max-width: 420px; margin-inline: auto; text-align: left; }
-      .mini-board { margin-inline: auto; }
       .login-card { justify-self: center; }
       .panels { grid-template-columns: 1fr; }
     }
@@ -419,7 +393,7 @@
     }
     @media (max-width: 860px) {
       .col-md { display: none; }
-      .bar-row { grid-template-columns: 104px minmax(0, 1fr) 64px; }
+      .bar-row { grid-template-columns: 104px minmax(0, 1fr) auto; gap: 12px; }
     }
     @media (max-width: 640px) {
       .wrap { padding: 0 16px; }
@@ -474,27 +448,17 @@
         <li><span class="check">✓</span> Statistiky podle role a zdroje na první pohled</li>
       </ul>
 
-      <div class="mini-board" aria-hidden="true">
-        <div class="mini-head">
-          <span class="mini-logo">🚆</span>
-          <span>Odjezd <em>/ Departure</em></span>
-          <span class="mini-clock" id="miniClock">--:--</span>
-        </div>
-        <div class="mini-row"><b>10:08</b><span>EC 115 · Warszawa Wsch.</span><span>4</span></div>
-        <div class="mini-row"><b>10:11</b><span>R 872 · Praha-Vršovice</span><span>2J</span></div>
-        <div class="mini-row"><b>10:14</b><span>R 925 · Trutnov hl. n.</span><span>5</span></div>
-      </div>
     </section>
 
     <section class="login-card" id="loginCard">
       <div class="lock" aria-hidden="true">🔐</div>
       <h2>Přihlášení do administrace</h2>
-      <p class="sub">Zadej administrátorský token. Najdeš ho v proměnné <code>ADMIN_TOKEN</code>.</p>
+      <p class="sub">Zadej administrátorský token z proměnné <code>ADMIN_TOKEN</code>.</p>
 
       <form id="loginForm" novalidate>
         <label class="field-label" for="adminToken">Admin token</label>
         <div class="token-field">
-          <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="••••••••••" aria-describedby="loginError">
+          <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="Zadej admin token" aria-describedby="loginError">
           <button class="token-toggle" id="toggleToken" type="button" aria-label="Zobrazit token" title="Zobrazit / skrýt token">👁</button>
         </div>
         <p class="hint" id="capsHint" hidden>⚠ Caps Lock je zapnutý</p>
@@ -898,15 +862,13 @@
       function renderChart(target, data, colorClass, labeler) {
         const entries = Object.entries(data || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]);
         if (!entries.length) { target.innerHTML = '<p class="empty-mini">Zatím žádná data.</p>'; return; }
-        const max = Math.max.apply(null, entries.map(([, v]) => Number(v)) || [1]);
-        const total = entries.reduce((sum, [, v]) => sum + Number(v), 0);
+        const max = Math.max.apply(null, entries.map(([, v]) => Number(v)) || [1]) || 1;
         target.innerHTML = entries.map(([key, value]) => {
           const n = Number(value) || 0;
-          const pct = total ? Math.round(n / total * 100) : 0;
           return '<div class="bar-row">'
             + '<span class="bar-label" title="' + esc(labeler(key)) + '">' + esc(labeler(key)) + '</span>'
             + '<span class="bar-track"><span class="bar-fill ' + colorClass + '" style="width:' + Math.max(4, Math.round(n / max * 100)) + '%"></span></span>'
-            + '<span class="bar-value">' + n + '<small>' + pct + ' %</small></span>'
+            + '<span class="bar-value">' + n + '</span>'
             + '</div>';
         }).join('');
       }
@@ -1242,14 +1204,6 @@
           searchInput.focus();
         }
       });
-
-      /* ---------- mini board clock ---------- */
-      function tickClock() {
-        const el = document.getElementById('miniClock');
-        if (el) el.textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-      }
-      tickClock();
-      setInterval(tickClock, 30000);
 
       /* ---------- init ---------- */
       if (token) {
