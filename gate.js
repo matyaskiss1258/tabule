@@ -19,7 +19,7 @@ export function boardGateDecision({ pathname, providedSecret, configuredSecret, 
   if (isLocal) return { allow: true };
   // API vždy jen JSON 403 – nikdy nepřesměrovávat na HTML prezentace
   if (pathname.startsWith('/api/')) return { status: 403, json: true };
-  // Stránky → na přihlášení, pokud známe prezentaci; jinak HTML 403
-  if (webUrl) return { status: 302, location: webUrl };
+  // Stránky → na přihlášení, pokud je WEB_URL adresa; "off" redirect vypne (HTML 403)
+  if (webUrl && webUrl.toLowerCase() !== 'off') return { status: 302, location: webUrl };
   return { status: 403, json: false };
 }
