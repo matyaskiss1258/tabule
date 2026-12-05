@@ -219,6 +219,16 @@ test('po přihlášení /api/me vrátí přihlášeného uživatele', async () =
   assert.equal(data.user.role, 'admin');
 });
 
+test('server nevydává interní soubory (server.mjs, seed, data)', async () => {
+  const client = makeClient();
+  for (const p of ['/server.mjs', '/seed/registrations.json', '/package.json', '/data/registrations.json', '/.env']) {
+    const res = await client.req(p);
+    assert.equal(res.status, 404, p + ' musí být 404');
+  }
+  const css = await client.req('/css/base.css');
+  assert.equal(css.status, 200);
+});
+
 test('po odhlášení /api/me vrátí 401', async () => {
   const client = makeClient();
   await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);

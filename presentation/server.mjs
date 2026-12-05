@@ -242,16 +242,30 @@ function proxyToBoard(req, res, targetPath) {
   req.pipe(proxyReq);
 }
 
+// Veřejné soubory prezentace. Všechno ostatní (server.mjs, seed, data, .env, tests)
+// se nikdy nevydává – jinak by šel stáhnout zdroják i hash hesla admina.
+const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'script.js', 'favicon.ico', 'manifest.webmanifest']);
+const PUBLIC_DIRS = ['css/', 'assets/', 'img/', 'images/', 'fonts/'];
+
 function serveStatic(req, res) {
   let urlPath = req.url.split('?')[0];
   if (urlPath === '/' || urlPath.endsWith('/')) {
     urlPath = urlPath + 'index.html';
   }
-  let filePath = path.join(__dirname, urlPath.replace(/^\/+/, ''));
-  // Security: prevent path traversal
-  if (!filePath.startsWith(__dirname)) {
+  let relativePath;
+  try {
+    relativePath = decodeURIComponent(urlPath).replace(/^\/+/, '');
+  } catch {
+    res.writeHead(400); res.end('Bad request'); return;
+  }
+  if (relativePath.includes('..') || relativePath.includes('\\') || relativePath.includes('\0')) {
     res.writeHead(403); res.end('Forbidden'); return;
   }
+  const isPublic = PUBLIC_FILES.has(relativePath) || PUBLIC_DIRS.some(dir => relativePath.startsWith(dir));
+  if (!isPublic) {
+    res.writeHead(404); res.end('Not found'); return;
+  }
+  const filePath = path.join(__dirname, relativePath);
   const ext = path.extname(filePath).toLowerCase();
   const mimeTypes = {
     '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
