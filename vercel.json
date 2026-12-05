@@ -1,9 +1,16 @@
 {
   "version": 2,
   "builds": [
-    { "src": "server.mjs", "use": "@vercel/node" }
+    {
+      "src": "presentation/server.mjs",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": ["presentation/**"],
+        "excludeFiles": ["presentation/.env", "presentation/tests/**", "presentation/data/**"]
+      }
+    }
   ],
   "routes": [
-    { "src": "/(.*)", "dest": "server.mjs" }
+    { "src": "/(.*)", "dest": "presentation/server.mjs" }
   ]
 }
