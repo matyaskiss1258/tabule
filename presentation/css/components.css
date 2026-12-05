@@ -79,6 +79,9 @@
 
 .nav-links li {
   position: relative;
+  opacity: 0;
+  transform: translateY(-8px);
+  animation: navItemIn 0.5s var(--ease-out) forwards;
 }
 
 .nav-links a {
@@ -152,23 +155,6 @@
   background: var(--accent);
 }
 
-/* Entrance animation for nav items */
-.nav-links li {
-  opacity: 0;
-  transform: translateY(-8px);
-  animation: navItemIn 0.5s var(--ease-out) forwards;
-}
-.nav-links li:nth-child(1) { animation-delay: 0.05s; }
-.nav-links li:nth-child(2) { animation-delay: 0.1s; }
-.nav-links li:nth-child(3) { animation-delay: 0.15s; }
-.nav-links li:nth-child(4) { animation-delay: 0.2s; }
-.nav-links li:nth-child(5) { animation-delay: 0.25s; }
-.nav-links li:nth-child(6) { animation-delay: 0.3s; }
-.nav-links li:nth-child(7) { animation-delay: 0.35s; }
-.nav-links li:nth-child(8) { animation-delay: 0.4s; }
-.nav-links li:nth-child(9) { animation-delay: 0.45s; }
-.nav-links li:nth-child(10) { animation-delay: 0.5s; }
-
 @keyframes navItemIn {
   to { opacity: 1; transform: translateY(0); }
 }
@@ -185,16 +171,6 @@
     transform: translateX(-12px);
     animation: navMobileItemIn 0.35s var(--ease-out) forwards;
   }
-  .nav-links.open li:nth-child(1) { animation-delay: 0.05s; }
-  .nav-links.open li:nth-child(2) { animation-delay: 0.1s; }
-  .nav-links.open li:nth-child(3) { animation-delay: 0.15s; }
-  .nav-links.open li:nth-child(4) { animation-delay: 0.2s; }
-  .nav-links.open li:nth-child(5) { animation-delay: 0.25s; }
-  .nav-links.open li:nth-child(6) { animation-delay: 0.3s; }
-  .nav-links.open li:nth-child(7) { animation-delay: 0.35s; }
-  .nav-links.open li:nth-child(8) { animation-delay: 0.4s; }
-  .nav-links.open li:nth-child(9) { animation-delay: 0.45s; }
-  .nav-links.open li:nth-child(10) { animation-delay: 0.5s; }
   @keyframes navMobileItemIn {
     to { opacity: 1; transform: translateX(0); }
   }

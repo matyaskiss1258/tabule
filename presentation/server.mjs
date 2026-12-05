@@ -102,21 +102,21 @@ async function readJson(file) {
   }
   let data = [];
   try { data = JSON.parse(fs.readFileSync(file, 'utf-8')); } catch { data = []; }
-  if (Array.isArray(data) && data.length > 0) return data;
-  if (data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0) return data;
-  // Seed z commited souboru (např. výchozí admin účet) – jen pro registrace
+  if (!data) data = [];
+  // Neprázdné úložiště vrátíme rovnou (pole i objekt, např. sessions)
+  if (typeof data !== 'object' || Object.keys(data).length > 0) return data;
+  // Prázdné registrace → naplnit výchozím adminem ze seed souboru
   if (key === 'registrations') {
-    const seedPath = path.join(__dirname, 'seed', 'registrations.json');
     try {
-      const seed = JSON.parse(fs.readFileSync(seedPath, 'utf-8'));
+      const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', 'registrations.json'), 'utf-8'));
       if (Array.isArray(seed) && seed.length > 0) {
         await writeJson(file, seed);
         return seed;
       }
     } catch {}
+    return [];
   }
-  if (data && typeof data === 'object') return data;
-  return [];
+  return data;
 }
 
 async function writeJson(file, data) {

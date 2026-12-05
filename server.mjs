@@ -116,7 +116,7 @@ function serveStatic(res, urlPath) {
 // Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
 // Bez platného tajemství se přímá URL nikdy neobslouží – v produkci selže zavřeně.
 function isLoopbackRequest(req) {
-  const ip = (req.socket && req.socket.remoteAddress) || '';
+  const ip = req.socket.remoteAddress;
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 }
 
@@ -133,10 +133,10 @@ function boardGate(req, res) {
     return false;
   }
   res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end('<!doctype html><meta charset="utf-8"><title>Přístup jen po přihlášení</title>'
-    + '<body style="font-family:system-ui,sans-serif;padding:40px;max-width:640px;margin:auto">'
-    + '<h1>Přístup jen po přihlášení</h1>'
-    + '<p>Tabuli lze otevřít pouze přes přihlášenou prezentaci (tlačítko Přihlásit se).</p></body>');
+  res.end(`<!doctype html><meta charset="utf-8"><title>Přístup jen po přihlášení</title>
+<body style="font-family:system-ui,sans-serif;padding:40px;max-width:640px;margin:auto">
+<h1>Přístup jen po přihlášení</h1>
+<p>Tabuli lze otevřít pouze přes přihlášenou prezentaci (tlačítko Přihlásit se).</p></body>`);
   return false;
 }
 
