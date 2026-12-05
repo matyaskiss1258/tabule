@@ -65,6 +65,7 @@ const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
 const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
 const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
+const ACCOUNT_BLOCKS_FILE = path.join(DATA_DIR, 'account-blocks.json');
 const SECURITY_AUDIT_FILE = path.join(DATA_DIR, 'security-audit.json');
 const IP_RETENTION_DAYS = 90;
 const IP_EVENT_LIMIT = 5000;
@@ -203,6 +204,16 @@ async function isAllowlisted(ipHash) {
   return (await readJson(IP_ALLOWLIST_FILE)).some(a => a.ipHash === ipHash);
 }
 
+async function activeAccountBlock(email) {
+  if (!email) return null;
+  const e = String(email).trim().toLowerCase();
+  const blocks = await readJson(ACCOUNT_BLOCKS_FILE);
+  const now = Date.now();
+  const b = blocks.find(x => String(x.email || '').trim().toLowerCase() === e && new Date(x.until).getTime() > now);
+  if (!b) return null;
+  return b;
+}
+
 async function logSecurityAudit(action, ipHash, detail) {
   try {
     const list = await readJson(SECURITY_AUDIT_FILE);
@@ -219,15 +230,16 @@ async function logSecurityAudit(action, ipHash, detail) {
   }
 }
 
-function blockResponse(res, block) {
+function blockResponse(res, block, kind) {
   const untilDate = new Date(block.until);
   const untilText = untilDate.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   const prefix = block.message ? block.message + ' · ' : '';
+  const subject = kind === 'account' ? 'Přístup k tomuto účtu je dočasně pozastaven' : 'Přístup z této IP je dočasně pozastaven';
   const seconds = Math.max(1, Math.ceil((untilDate.getTime() - Date.now()) / 1000));
   res.setHeader('Retry-After', String(seconds));
   res.setHeader('Cache-Control', 'no-store');
   return jsonResponse(res, 429, {
-    error: prefix + 'Přístup z této IP je dočasně pozastaven do ' + untilText + '.',
+    error: prefix + subject + ' do ' + untilText + '.',
     blocked: true,
     message: block.message || '',
     until: block.until
@@ -467,6 +479,9 @@ const server = http.createServer(async (req, res) => {
 
     const { firstName, lastName, email, source, role, message, password } = data;
 
+    const regAccountBlock = await activeAccountBlock(email);
+    if (regAccountBlock) return blockResponse(res, regAccountBlock, 'account');
+
     const registrations = await readJson(REGISTRATIONS_FILE);
     // Check if email already exists
     if (registrations.some(r => r.email === email)) {
@@ -540,6 +555,12 @@ const server = http.createServer(async (req, res) => {
 
     if (!email || !password) {
       return jsonResponse(res, 400, { error: 'Chybí email nebo heslo' });
+    }
+
+    const accountBlock = await activeAccountBlock(email);
+    if (accountBlock) {
+      await logIpEvent(req, { event: 'login_blocked_account', email });
+      return blockResponse(res, accountBlock, 'account');
     }
 
     await logIpEvent(req, { event: 'login_attempt', email });
@@ -824,7 +845,29 @@ const server = http.createServer(async (req, res) => {
         allowlisted: allow.some(a => a.ipHash === g.ipHash)
       };
     }).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 200);
-    return jsonResponse(res, 200, { days, total: events.length, groups });
+
+    // Účty a jejich IP adresy
+    const acctMap = new Map();
+    for (const e of events) {
+      if (!e.email) continue;
+      const key = String(e.email).trim().toLowerCase();
+      let a = acctMap.get(key);
+      if (!a) {
+        a = { email: e.email, ipHashes: [], events: 0, failures: 0, firstAt: e.at, lastAt: e.at };
+        acctMap.set(key, a);
+      }
+      a.events++;
+      if (e.event === 'login_fail') a.failures++;
+      if (e.ipHash && !a.ipHashes.includes(e.ipHash)) a.ipHashes.push(e.ipHash);
+      if (new Date(e.at).getTime() > new Date(a.lastAt).getTime()) a.lastAt = e.at;
+      if (new Date(e.at).getTime() < new Date(a.firstAt).getTime()) a.firstAt = e.at;
+    }
+    const accountBlocks = await readJson(ACCOUNT_BLOCKS_FILE);
+    const accounts = Array.from(acctMap.values()).map(a => ({
+      ...a,
+      blocked: accountBlocks.some(b => String(b.email||'').trim().toLowerCase() === String(a.email).trim().toLowerCase() && new Date(b.until).getTime() > Date.now())
+    })).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 200);
+    return jsonResponse(res, 200, { days, total: events.length, groups, accounts });
   }
 
   if (url.pathname === '/api/admin/blocks' && req.method === 'GET') {
@@ -885,6 +928,44 @@ const server = http.createServer(async (req, res) => {
       await writeJson(IP_BLOCKS_FILE, blocks);
     }
     await logSecurityAudit('allowlist-add', ipHash, note);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/account-blocks' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const now = Date.now();
+    const blocks = (await readJson(ACCOUNT_BLOCKS_FILE))
+      .map(b => ({ ...b, active: new Date(b.until).getTime() > now }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return jsonResponse(res, 200, { blocks });
+  }
+
+  if (url.pathname === '/api/admin/account-blocks' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    if (!email || !email.includes('@')) return jsonResponse(res, 400, { error: 'Zadej platný email účtu.' });
+    const minutes = Math.min(43200, Math.max(1, Math.floor(Number(body.minutes) || 0)));
+    if (!minutes) return jsonResponse(res, 400, { error: 'Zadej dobu blokace.' });
+    const message = sanitize(typeof body.message === 'string' ? body.message : '').slice(0, 300);
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    let blocks = (await readJson(ACCOUNT_BLOCKS_FILE)).filter(b => String(b.email||'').trim().toLowerCase() !== email || new Date(b.until).getTime() <= Date.now());
+    const block = { email, until, message, createdAt: new Date().toISOString(), createdBy: 'admin', auto: false };
+    blocks.push(block);
+    const saved = await writeJson(ACCOUNT_BLOCKS_FILE, blocks);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-block', email, minutes + ' min: ' + message);
+    return jsonResponse(res, 200, { success: true, block });
+  }
+
+  if (url.pathname === '/api/admin/account-unblock' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    if (!email) return jsonResponse(res, 400, { error: 'Chybí email.' });
+    const blocks = (await readJson(ACCOUNT_BLOCKS_FILE)).filter(b => String(b.email||'').trim().toLowerCase() !== email);
+    await writeJson(ACCOUNT_BLOCKS_FILE, blocks);
+    await logSecurityAudit('account-unblock', email, 'ruční odblokování');
     return jsonResponse(res, 200, { success: true });
   }
 

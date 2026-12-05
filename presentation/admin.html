@@ -632,6 +632,31 @@
               <h3>IP události <small>posledních 7 dní</small></h3>
               <div class="sec-list" id="ipEvents"></div>
             </section>
+            <section class="sec-card">
+              <h3>Zablokovat účet <small>podle emailu</small></h3>
+              <form class="sec-form" id="accountBlockForm">
+                <label class="sec-field">Email účtu
+                  <input id="accountBlockEmail" type="email" autocomplete="off" placeholder="uzivatel@domena.cz">
+                </label>
+                <label class="sec-field">Doba blokace
+                  <select id="accountBlockMinutes">
+                    <option value="60">1 hodina</option>
+                    <option value="1440" selected>24 hodin</option>
+                    <option value="10080">7 dní</option>
+                    <option value="43200">30 dní</option>
+                  </select>
+                </label>
+                <label class="sec-field">Zpráva pro uživatele (volitelné)
+                  <textarea id="accountBlockMessage" rows="2" maxlength="300" placeholder="Uvidí ji na přihlašovací stránce."></textarea>
+                </label>
+                <button class="btn primary" type="submit" id="accountBlockSubmit">Zablokovat účet</button>
+              </form>
+              <div class="sec-list" id="accountBlockList"></div>
+            </section>
+            <section class="sec-card">
+              <h3>Účty a jejich IP <small>posledních 7 dní</small></h3>
+              <div class="sec-list" id="accountIpList"></div>
+            </section>
           </div>
         </div>
       </section>
@@ -711,7 +736,7 @@
       const state = {
         tab: 'registrations', query: '', status: 'all',
         registrations: [], contacts: [], stats: null,
-        security: { groups: [], blocks: [], allowlist: [], total: 0 }
+        security: { groups: [], blocks: [], allowlist: [], accounts: [], accountBlocks: [], total: 0 }
       };
       let token = localStorage.getItem(LS_KEY) || sessionStorage.getItem(LS_KEY) || '';
       let detail = null;
@@ -1123,14 +1148,17 @@
       async function loadSecurity() {
         if (!token) return;
         try {
-          const [ev, bl] = await Promise.all([
+          const [ev, bl, ab] = await Promise.all([
             api('/api/admin/ip-events?days=7'),
-            api('/api/admin/blocks')
+            api('/api/admin/blocks'),
+            api('/api/admin/account-blocks')
           ]);
           state.security.groups = Array.isArray(ev.groups) ? ev.groups : [];
+          state.security.accounts = Array.isArray(ev.accounts) ? ev.accounts : [];
           state.security.total = Number(ev.total) || 0;
           state.security.blocks = Array.isArray(bl.blocks) ? bl.blocks : [];
           state.security.allowlist = Array.isArray(bl.allowlist) ? bl.allowlist : [];
+          state.security.accountBlocks = Array.isArray(ab.blocks) ? ab.blocks : [];
           renderSecurity();
         } catch (err) {
           if (err.message !== 'unauthorized') toast('Zabezpečení se nepodařilo načíst.', 'error');
@@ -1173,6 +1201,27 @@
           + '<div class="sec-row-actions"><button type="button" data-block-ip="' + esc(g.ipHash) + '">Blokovat</button>'
           + '<button type="button" data-allow-ip="' + esc(g.ipHash) + '">Allowlist</button></div></div>'
         ).join('') : '<div class="sec-empty">Zatím žádné IP události.</div>';
+
+        const ab = state.security.accountBlocks;
+        accountBlockList.innerHTML = ab.length ? ab.map(b =>
+          '<div class="sec-row"><div class="sec-row-main"><strong>' + esc(b.email)
+          + (new Date(b.until).getTime() > Date.now() ? '<span class="sec-tag blocked">aktivní</span>' : '<span class="sec-tag">vypršelo</span>') + '</strong>'
+          + '<small>' + (new Date(b.until).getTime() > Date.now() ? 'do ' + esc(fmtDate(b.until)) : 'vypršelo ' + esc(fmtDate(b.until)))
+          + (b.message ? ' · „' + esc(b.message) + '“' : '') + '</small></div>'
+          + '<div class="sec-row-actions">'
+          + (new Date(b.until).getTime() > Date.now() ? '<button type="button" data-unblock-account="' + esc(b.email) + '">Odblokovat</button>' : '')
+          + '</div></div>'
+        ).join('') : '<div class="sec-empty">Žádné blokované účty.</div>';
+
+        const accts = state.security.accounts;
+        accountIpList.innerHTML = accts.length ? accts.map(a =>
+          '<div class="sec-row"><div class="sec-row-main"><strong>' + esc(a.email)
+          + (a.blocked ? '<span class="sec-tag blocked">blokováno</span>' : '') + '</strong>'
+          + '<small>' + esc(a.ipHashes.map(shortHash).join(', '))
+          + ' · ' + esc(a.events) + ' událostí' + (a.failures ? ' · ' + esc(a.failures) + ' selhání' : '')
+          + ' · ' + esc(fmtDate(a.lastAt)) + '</small></div>'
+          + '<div class="sec-row-actions"><button type="button" data-block-account="' + esc(a.email) + '">Zablokovat účet</button></div></div>'
+        ).join('') : '<div class="sec-empty">Zatím žádné účty s událostmi.</div>';
       }
       function gotoList(tab, filter) {
         switchTab(tab);
@@ -1331,6 +1380,35 @@
         }
       });
 
+      const accountBlockForm = $('#accountBlockForm');
+      const accountBlockEmail = $('#accountBlockEmail');
+      const accountBlockMinutes = $('#accountBlockMinutes');
+      const accountBlockMessage = $('#accountBlockMessage');
+      const accountBlockSubmit = $('#accountBlockSubmit');
+      if (accountBlockForm) {
+        accountBlockForm.addEventListener('submit', async function (event) {
+          event.preventDefault();
+          const email = (accountBlockEmail.value || '').trim();
+          if (!email) { toast('Zadej email účtu.', 'error'); accountBlockEmail.focus(); return; }
+          const minutes = Number(accountBlockMinutes.value) || 1440;
+          accountBlockSubmit.disabled = true;
+          try {
+            await api('/api/admin/account-blocks', {
+              method: 'POST',
+              body: JSON.stringify({ email, minutes, message: accountBlockMessage.value.trim() })
+            });
+            toast('Účet zablokován na ' + minutes + ' min.');
+            accountBlockEmail.value = '';
+            accountBlockMessage.value = '';
+            await loadSecurity();
+          } catch (err) {
+            if (err.message !== 'unauthorized') toast('Blokace účtu se nepodařila.', 'error');
+          } finally {
+            accountBlockSubmit.disabled = false;
+          }
+        });
+      }
+
       securityPanel.addEventListener('click', async function (event) {
         const blockBtn = event.target.closest('[data-block-ip]');
         if (blockBtn) {
@@ -1379,6 +1457,28 @@
           } catch (err) {
             if (err.message !== 'unauthorized') toast('Odebrání se nepodařilo.', 'error');
           }
+          return;
+        }
+        const unblockAcctBtn = event.target.closest('[data-unblock-account]');
+        if (unblockAcctBtn) {
+          try {
+            await api('/api/admin/account-unblock', {
+              method: 'POST',
+              body: JSON.stringify({ email: unblockAcctBtn.dataset.unblockAccount })
+            });
+            toast('Účet odblokován.');
+            await loadSecurity();
+          } catch (err) {
+            if (err.message !== 'unauthorized') toast('Odblokování se nepodařilo.', 'error');
+          }
+          return;
+        }
+        const blockAcctBtn = event.target.closest('[data-block-account]');
+        if (blockAcctBtn) {
+          accountBlockEmail.value = blockAcctBtn.dataset.blockAccount;
+          accountBlockEmail.focus();
+          accountBlockForm.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
         }
       });
 
