@@ -113,14 +113,36 @@ function serveStatic(res, urlPath) {
   });
 }
 
+// Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
+// Bez platného tajemství se přímá URL nikdy neobslouží – v produkci selže zavřeně.
+function isLoopbackRequest(req) {
+  const ip = (req.socket && req.socket.remoteAddress) || '';
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+function boardGate(req, res) {
+  const isProd = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+  // 1) Platné sdílené tajemství (prezentace ho posílá v hlavičce)
+  if (BOARD_SECRET && req.headers['x-board-secret'] === BOARD_SECRET) return true;
+  // 2) Lokální vývoj: localhost bez tajemství je povolen jen mimo produkci
+  if (!isProd && isLoopbackRequest(req)) return true;
+  // 3) Nepovoleno → na přihlášení (pokud známe prezentaci), jinak 403
+  if (WEB_URL) {
+    res.writeHead(302, { Location: WEB_URL });
+    res.end();
+    return false;
+  }
+  res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end('<!doctype html><meta charset="utf-8"><title>Přístup jen po přihlášení</title>'
+    + '<body style="font-family:system-ui,sans-serif;padding:40px;max-width:640px;margin:auto">'
+    + '<h1>Přístup jen po přihlášení</h1>'
+    + '<p>Tabuli lze otevřít pouze přes přihlášenou prezentaci (tlačítko Přihlásit se).</p></body>');
+  return false;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  // Ochrana proti přímému přístupu (board je dostupná jen přes prezentaci s platnou session)
-  if (BOARD_SECRET && req.headers['x-board-secret'] !== BOARD_SECRET) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Forbidden');
-    return;
-  }
+  if (!boardGate(req, res)) return;
   try {
     if (url.pathname === '/api/board') {
       const key = url.searchParams.get('key') || '';

@@ -131,6 +131,8 @@ Výchozí `BOARD_URL` je prázdná – chybějící konfigurace selže nahlas m�
 
 `/tabule` vyžaduje přihlášení (kromě `demo=1`, která je veřejná ukázka). Přeposílání na samostatně nasazenou tabuli (`BOARD_URL`) probíhá přes Node proxy v `server.mjs` (lokálně i v produkci), takže brána přihlášení funguje jednotně.
 
+Tabule sama navíc obslouží jen požadavky s hlavičkou `X-Board-Secret`; přímá URL bez tajemství vrací 403 (selhání zavřeně, i když `BOARD_SECRET` chybí). Přihlášení proto nejde obejít přímým otevřením `BOARD_URL`.
+
 ## Nasazení na Vercel
 
 1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)
