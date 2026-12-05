@@ -1037,7 +1037,6 @@ const server = http.createServer(async (req, res) => {
       id: crypto.randomUUID(),
       userId: session.email,
       ua: String(req.headers['user-agent'] || '').slice(0, 120),
-      ipHash: hashIp(clientIp(req)),
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString()
     };
@@ -1064,18 +1063,18 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { active: mine.length, limit: LEASE_LIMIT });
   }
 
-  if ((url.pathname === '/api/board/lease/release' && req.method === 'POST') || (url.pathname === '/api/board/lease' && req.method === 'DELETE')) {
-    if (req.method === 'POST' && !sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+  if (url.pathname === '/api/board/lease/release' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
     const session = sessionFromReq(req);
     if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
-    const body = (req.method === 'POST') ? await parseBody(req) : {};
-    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : (url.searchParams.get('leaseId') || '');
+    const body = await parseBody(req);
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : '';
     if (leaseId) {
       const all = await pruneLeases();
       const next = all.filter(l => !(l.id === leaseId && l.userId === session.email));
       await writeJson(BOARD_LEASES_FILE, next);
     }
-    const mine = (await userLeases(session.email));
+    const mine = await userLeases(session.email);
     return jsonResponse(res, 200, { active: mine.length, limit: LEASE_LIMIT });
   }
 

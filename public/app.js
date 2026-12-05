@@ -2639,7 +2639,7 @@
     }
     leaseId = sessionStorage.getItem(LEASE_KEY);
     try {
-      const res = await fetch('/api/board/lease', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ timeOrigin: origin }), credentials: 'same-origin' });
+      const res = await fetch('/api/board/lease', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', credentials: 'same-origin' });
       if (res.ok) {
         const d = await res.json();
         sessionStorage.setItem(LEASE_KEY, d.leaseId);
@@ -2673,13 +2673,17 @@
         }
       } catch (e) { /* ignore */ }
     }, 25000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        const id = sessionStorage.getItem(LEASE_KEY);
-        if (id) fetch('/api/board/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId: id }), credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d) updateLeaseBadge(d.active, d.limit); }).catch(() => {});
-      }
-    });
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const id = sessionStorage.getItem(LEASE_KEY);
+    if (!id) return;
+    fetch('/api/board/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leaseId: id }), credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) updateLeaseBadge(d.active, d.limit); })
+      .catch(() => {});
+  });
 
   window.addEventListener('pagehide', () => {
     const id = sessionStorage.getItem(LEASE_KEY);
