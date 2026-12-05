@@ -377,6 +377,43 @@
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .toast.error { background: #2a1218; border-color: rgba(220, 53, 69, 0.45); color: #ffb3bc; }
 
+    /* ---------- Security ---------- */
+    .security-wrap { padding: 18px 20px 22px; display: grid; gap: 16px; }
+    .sec-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .sec-stat { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.035); }
+    .sec-stat b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 1.4rem; line-height: 1.2; }
+    .sec-stat span { font-size: 0.76rem; color: var(--text-muted); }
+    .sec-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 16px; }
+    .sec-card { border: 1px solid var(--glass-border); border-radius: 14px; padding: 16px; background: rgba(255, 255, 255, 0.025); min-width: 0; }
+    .sec-card h3 { font-size: 0.92rem; margin-bottom: 12px; display: flex; align-items: baseline; gap: 8px; }
+    .sec-card h3 small { font-size: 0.72rem; font-weight: 500; color: var(--text-muted); }
+    .sec-form { display: grid; gap: 10px; }
+    .sec-field { display: grid; gap: 5px; font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
+    .sec-field input, .sec-field select, .sec-field textarea {
+      width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05); color: var(--text); font: inherit; font-size: 0.84rem;
+    }
+    .sec-field textarea { resize: vertical; min-height: 60px; }
+    .sec-field input:focus, .sec-field select:focus, .sec-field textarea:focus {
+      outline: none; border-color: rgba(255, 204, 0, 0.45); box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.08);
+    }
+    .sec-field select option { background: #0a1b2e; color: var(--text); }
+    .sec-form .btn { justify-self: start; padding: 9px 16px; }
+    .sec-list { display: grid; gap: 0; margin-top: 12px; }
+    .sec-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }
+    .sec-row:first-child { border-top: 0; }
+    .sec-row-main { min-width: 0; }
+    .sec-row-main strong { display: block; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sec-row-main small { display: block; color: var(--text-muted); font-size: 0.74rem; margin-top: 2px; }
+    .sec-row-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+    .sec-row-actions button { padding: 5px 9px; border-radius: 7px; border: 1px solid var(--glass-border); background: transparent; color: var(--text-muted); font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+    .sec-row-actions button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .sec-empty { color: var(--text-muted); font-size: 0.82rem; padding: 8px 0; }
+    .sec-tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.68rem; font-weight: 700; margin-left: 6px; }
+    .sec-tag.blocked { background: rgba(220, 53, 69, 0.14); color: #ff8f9b; }
+    .sec-tag.allowed { background: rgba(74, 222, 128, 0.12); color: #64e08b; }
+    @media (max-width: 900px) { .sec-grid { grid-template-columns: 1fr; } .sec-summary { grid-template-columns: 1fr; } }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 1024px) {
       .login-shell { grid-template-columns: 1fr; gap: 34px; padding-top: 96px; max-width: 620px; }
@@ -510,8 +547,11 @@
             <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="contacts">
               Zprávy <span class="tab-count" id="msgCount">0</span> <span class="tab-dot" id="msgDot" hidden></span>
             </button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="security">
+              Zabezpečení <span class="tab-count" id="blockCount">0</span>
+            </button>
           </div>
-          <div class="tools">
+          <div class="tools" id="dataTools">
             <div class="search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
               <input id="searchInput" type="search" placeholder="Hledat jméno, email, roli…" aria-label="Hledat v záznamech">
@@ -543,6 +583,56 @@
 
         <div id="contactsPanel" hidden>
           <div class="msg-grid" id="msgGrid"></div>
+        </div>
+
+        <div id="securityPanel" hidden>
+          <div class="security-wrap">
+            <div class="sec-summary" id="secSummary"></div>
+            <div class="sec-grid">
+              <section class="sec-card">
+                <h3>Zablokovat IP</h3>
+                <form class="sec-form" id="blockForm">
+                  <label class="sec-field">IP adresa nebo hash
+                    <input id="blockIp" type="text" autocomplete="off" placeholder="203.0.113.10 nebo v1:…">
+                  </label>
+                  <label class="sec-field">Doba blokace
+                    <select id="blockMinutes">
+                      <option value="15">15 minut</option>
+                      <option value="30">30 minut</option>
+                      <option value="60" selected>60 minut</option>
+                      <option value="240">4 hodiny</option>
+                      <option value="1440">24 hodin</option>
+                    </select>
+                  </label>
+                  <label class="sec-field">Zpráva pro uživatele (volitelné)
+                    <textarea id="blockMessage" rows="3" maxlength="300" placeholder="Uvidí ji na přihlašovací stránce."></textarea>
+                  </label>
+                  <button class="btn primary" type="submit" id="blockSubmit">Zablokovat</button>
+                </form>
+              </section>
+              <section class="sec-card">
+                <h3>Allowlist <small>nikdy se neblokuje</small></h3>
+                <form class="sec-form" id="allowForm">
+                  <label class="sec-field">IP adresa nebo hash
+                    <input id="allowIp" type="text" autocomplete="off" placeholder="203.0.113.10 nebo v1:…">
+                  </label>
+                  <label class="sec-field">Poznámka (volitelné)
+                    <input id="allowNote" type="text" maxlength="120" placeholder="např. škola, vlastní IP">
+                  </label>
+                  <button class="btn ghost" type="submit">Přidat do allowlistu</button>
+                </form>
+                <div class="sec-list" id="allowList"></div>
+              </section>
+            </div>
+            <section class="sec-card">
+              <h3>Aktivní blokace</h3>
+              <div class="sec-list" id="blockList"></div>
+            </section>
+            <section class="sec-card">
+              <h3>IP události <small>posledních 7 dní</small></h3>
+              <div class="sec-list" id="ipEvents"></div>
+            </section>
+          </div>
         </div>
       </section>
     </div>
@@ -618,7 +708,11 @@
         ]
       };
 
-      const state = { tab: 'registrations', query: '', status: 'all', registrations: [], contacts: [], stats: null };
+      const state = {
+        tab: 'registrations', query: '', status: 'all',
+        registrations: [], contacts: [], stats: null,
+        security: { groups: [], blocks: [], allowlist: [], total: 0 }
+      };
       let token = localStorage.getItem(LS_KEY) || sessionStorage.getItem(LS_KEY) || '';
       let detail = null;
       let confirmAction = null;
@@ -654,6 +748,19 @@
       const confirmText = $('#confirmText');
       const confirmYes = $('#confirmYes');
       const toastEl = $('#toast');
+      const securityPanel = $('#securityPanel');
+      const secSummary = $('#secSummary');
+      const blockList = $('#blockList');
+      const allowList = $('#allowList');
+      const ipEvents = $('#ipEvents');
+      const blockForm = $('#blockForm');
+      const allowForm = $('#allowForm');
+      const blockIp = $('#blockIp');
+      const blockMinutes = $('#blockMinutes');
+      const blockMessage = $('#blockMessage');
+      const blockSubmit = $('#blockSubmit');
+      const allowIp = $('#allowIp');
+      const allowNote = $('#allowNote');
 
       /* ---------- helpers ---------- */
       function esc(value) {
@@ -785,12 +892,16 @@
           const results = await Promise.all([
             api('/api/admin/stats'),
             api('/api/admin/registrations'),
-            api('/api/admin/contacts')
+            api('/api/admin/contacts'),
+            api('/api/admin/blocks')
           ]);
           state.stats = results[0] || {};
           state.registrations = Array.isArray(results[1]) ? results[1] : [];
           state.contacts = Array.isArray(results[2]) ? results[2] : [];
+          state.security.blocks = Array.isArray(results[3] && results[3].blocks) ? results[3].blocks : [];
+          state.security.allowlist = Array.isArray(results[3] && results[3].allowlist) ? results[3].allowlist : [];
           renderEverything();
+          if (state.tab === 'security') await loadSecurity();
           $('#lastUpdated').textContent = 'Aktualizováno ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
         } catch (err) {
           if (err.message !== 'unauthorized') toast('Data se nepodařilo načíst. Zkus to znovu.', 'error');
@@ -971,17 +1082,18 @@
         renderCharts();
         $('#regCount').textContent = state.registrations.length;
         $('#msgCount').textContent = state.contacts.length;
+        $('#blockCount').textContent = state.security.blocks.filter(b => b.active).length;
         renderFilters();
         renderList();
       }
       function renderList() {
         if (state.tab === 'registrations') renderRegistrations();
-        else renderContacts();
+        else if (state.tab === 'contacts') renderContacts();
       }
 
       /* ---------- tabs / filters ---------- */
       function switchTab(tab) {
-        if (tab !== 'registrations' && tab !== 'contacts') return;
+        if (tab !== 'registrations' && tab !== 'contacts' && tab !== 'security') return;
         state.tab = tab;
         state.status = 'all';
         $$('.tab-btn').forEach(btn => {
@@ -989,11 +1101,78 @@
           btn.classList.toggle('active', active);
           btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
+        const isSecurity = tab === 'security';
         $('#registrationsPanel').hidden = tab !== 'registrations';
         $('#contactsPanel').hidden = tab !== 'contacts';
+        securityPanel.hidden = !isSecurity;
+        $('#dataTools').hidden = isSecurity;
+        listMeta.hidden = isSecurity;
+        if (isSecurity) {
+          renderSecurity();
+          loadSecurity();
+          return;
+        }
         searchInput.placeholder = tab === 'registrations' ? 'Hledat jméno, email, roli…' : 'Hledat jméno, email…';
         renderFilters();
         renderList();
+      }
+      function shortHash(hash) {
+        if (!hash) return '';
+        return hash.length > 22 ? hash.slice(0, 12) + '…' + hash.slice(-6) : hash;
+      }
+      async function loadSecurity() {
+        if (!token) return;
+        try {
+          const [ev, bl] = await Promise.all([
+            api('/api/admin/ip-events?days=7'),
+            api('/api/admin/blocks')
+          ]);
+          state.security.groups = Array.isArray(ev.groups) ? ev.groups : [];
+          state.security.total = Number(ev.total) || 0;
+          state.security.blocks = Array.isArray(bl.blocks) ? bl.blocks : [];
+          state.security.allowlist = Array.isArray(bl.allowlist) ? bl.allowlist : [];
+          renderSecurity();
+        } catch (err) {
+          if (err.message !== 'unauthorized') toast('Zabezpečení se nepodařilo načíst.', 'error');
+        }
+      }
+      function renderSecurity() {
+        const active = state.security.blocks.filter(b => b.active);
+        const groups = state.security.groups;
+        const suspicious = groups.filter(g => g.accounts.length > 1 || g.failures > 3).length;
+        secSummary.innerHTML = [
+          { value: active.length, label: 'aktivní blokace' },
+          { value: suspicious, label: 'podezřelé IP' },
+          { value: state.security.total, label: 'událostí za 7 dní' }
+        ].map(s => '<div class="sec-stat"><b>' + esc(s.value) + '</b><span>' + esc(s.label) + '</span></div>').join('');
+        $('#blockCount').textContent = active.length;
+
+        blockList.innerHTML = state.security.blocks.length ? state.security.blocks.map(b =>
+          '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(b.ipHash) + '">' + esc(shortHash(b.ipHash))
+          + (b.active ? '<span class="sec-tag blocked">aktivní</span>' : '<span class="sec-tag">vypršelo</span>') + '</strong>'
+          + '<small>' + (b.active ? 'do ' + esc(fmtDate(b.until)) : 'vypršelo ' + esc(fmtDate(b.until)))
+          + (b.message ? ' · „' + esc(b.message) + '“' : '') + '</small></div>'
+          + '<div class="sec-row-actions">'
+          + (b.active ? '<button type="button" data-unblock="' + esc(b.ipHash) + '">Odblokovat</button>' : '')
+          + '</div></div>'
+        ).join('') : '<div class="sec-empty">Žádné blokace.</div>';
+
+        allowList.innerHTML = state.security.allowlist.length ? state.security.allowlist.map(a =>
+          '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(a.ipHash) + '">' + esc(shortHash(a.ipHash)) + '</strong>'
+          + '<small>' + (a.note ? esc(a.note) : 'bez poznámky') + '</small></div>'
+          + '<div class="sec-row-actions"><button type="button" data-unallow="' + esc(a.ipHash) + '">Odebrat</button></div></div>'
+        ).join('') : '<div class="sec-empty">Allowlist je prázdný.</div>';
+
+        ipEvents.innerHTML = groups.length ? groups.map(g =>
+          '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(g.ipHash) + '">' + esc(shortHash(g.ipHash))
+          + (g.blocked ? '<span class="sec-tag blocked">blokováno</span>' : '')
+          + (g.allowlisted ? '<span class="sec-tag allowed">allowlist</span>' : '') + '</strong>'
+          + '<small>' + (g.accounts.length ? esc(g.accounts.join(', ')) : 'bez účtu')
+          + ' · ' + esc(g.events) + ' událostí' + (g.failures ? ' · ' + esc(g.failures) + ' selhání' : '')
+          + (g.country ? ' · ' + esc(g.country) : '') + ' · ' + esc(fmtDate(g.lastAt)) + '</small></div>'
+          + '<div class="sec-row-actions"><button type="button" data-block-ip="' + esc(g.ipHash) + '">Blokovat</button>'
+          + '<button type="button" data-allow-ip="' + esc(g.ipHash) + '">Allowlist</button></div></div>'
+        ).join('') : '<div class="sec-empty">Zatím žádné IP události.</div>';
       }
       function gotoList(tab, filter) {
         switchTab(tab);
@@ -1109,6 +1288,99 @@
       $('#logoutBtn').addEventListener('click', function () { logout(); });
       $('#refreshBtn').addEventListener('click', refreshAll);
       $('#refreshBtn2').addEventListener('click', refreshAll);
+
+      blockForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const ipHash = blockIp.value.trim();
+        if (!ipHash) { toast('Zadej IP nebo hash.', 'error'); blockIp.focus(); return; }
+        const minutes = Number(blockMinutes.value) || 60;
+        blockSubmit.disabled = true;
+        try {
+          await api('/api/admin/blocks', {
+            method: 'POST',
+            body: JSON.stringify({ ipHash, minutes, message: blockMessage.value.trim() })
+          });
+          toast('IP zablokována na ' + minutes + ' min.');
+          blockIp.value = '';
+          blockMessage.value = '';
+          await loadSecurity();
+        } catch (err) {
+          if (err.message !== 'unauthorized') {
+            toast(err.message === 'HTTP 409' ? 'Tato IP je v allowlistu. Nejdřív ji odeber.' : 'Blokace se nepodařila.', 'error');
+          }
+        } finally {
+          blockSubmit.disabled = false;
+        }
+      });
+
+      allowForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const ipHash = allowIp.value.trim();
+        if (!ipHash) { toast('Zadej IP nebo hash.', 'error'); allowIp.focus(); return; }
+        try {
+          await api('/api/admin/allowlist', {
+            method: 'POST',
+            body: JSON.stringify({ ipHash, note: allowNote.value.trim() })
+          });
+          toast('IP přidána do allowlistu.');
+          allowIp.value = '';
+          allowNote.value = '';
+          await loadSecurity();
+        } catch (err) {
+          if (err.message !== 'unauthorized') toast('Přidání do allowlistu se nepodařilo.', 'error');
+        }
+      });
+
+      securityPanel.addEventListener('click', async function (event) {
+        const blockBtn = event.target.closest('[data-block-ip]');
+        if (blockBtn) {
+          blockIp.value = blockBtn.dataset.blockIp;
+          blockIp.focus();
+          blockIp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+        const allowBtn = event.target.closest('[data-allow-ip]');
+        if (allowBtn) {
+          try {
+            await api('/api/admin/allowlist', {
+              method: 'POST',
+              body: JSON.stringify({ ipHash: allowBtn.dataset.allowIp, note: 'Přidáno z IP událostí' })
+            });
+            toast('IP přidána do allowlistu.');
+            await loadSecurity();
+          } catch (err) {
+            if (err.message !== 'unauthorized') toast('Přidání do allowlistu se nepodařilo.', 'error');
+          }
+          return;
+        }
+        const unblockBtn = event.target.closest('[data-unblock]');
+        if (unblockBtn) {
+          try {
+            await api('/api/admin/unblock', {
+              method: 'POST',
+              body: JSON.stringify({ ipHash: unblockBtn.dataset.unblock })
+            });
+            toast('IP odblokována.');
+            await loadSecurity();
+          } catch (err) {
+            if (err.message !== 'unauthorized') toast('Odblokování se nepodařilo.', 'error');
+          }
+          return;
+        }
+        const unallowBtn = event.target.closest('[data-unallow]');
+        if (unallowBtn) {
+          try {
+            await api('/api/admin/allowlist', {
+              method: 'POST',
+              body: JSON.stringify({ ipHash: unallowBtn.dataset.unallow, remove: true })
+            });
+            toast('IP odebrána z allowlistu.');
+            await loadSecurity();
+          } catch (err) {
+            if (err.message !== 'unauthorized') toast('Odebrání se nepodařilo.', 'error');
+          }
+        }
+      });
 
       $$('.tab-btn').forEach(btn => btn.addEventListener('click', function () { switchTab(this.dataset.tab); }));
 

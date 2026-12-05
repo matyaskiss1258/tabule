@@ -42,6 +42,7 @@ const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : pat
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('tabule-session:' + ADMIN_TOKEN).digest('hex');
 const SESSION_MAX_AGE = 86400 * 7;
+const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
 const BOARD_URL = process.env.BOARD_URL || 'https://tabule-yxdoxc.freebuff.site';
@@ -61,6 +62,12 @@ try {
 
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
+const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
+const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
+const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
+const SECURITY_AUDIT_FILE = path.join(DATA_DIR, 'security-audit.json');
+const IP_RETENTION_DAYS = 90;
+const IP_EVENT_LIMIT = 5000;
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -137,6 +144,94 @@ async function writeJson(file, data) {
     console.error('[DATA] Write failed for', file, ':', err.message);
     return false;
   }
+}
+
+// ---------- Security: IP logy, blokace, allowlist ----------
+function clientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
+  const real = req.headers['x-real-ip'];
+  if (typeof real === 'string' && real.trim()) return real.trim();
+  return (req.socket && req.socket.remoteAddress) || '';
+}
+
+function hashIp(ip) {
+  if (!ip) return '';
+  return 'v1:' + crypto.createHmac('sha256', IP_HASH_SECRET).update(String(ip)).digest('hex').slice(0, 32);
+}
+
+function normalizeIpHash(value) {
+  const v = String(value || '').trim();
+  if (/^v1:[a-f0-9]{32}$/.test(v)) return v;
+  return v ? hashIp(v) : '';
+}
+
+async function logIpEvent(req, data) {
+  try {
+    const ip = clientIp(req);
+    if (!ip) return;
+    const cookie = req.headers.cookie || '';
+    const match = /(?:^|;\s*)tabule_device=([^;]+)/.exec(cookie);
+    const events = await readJson(IP_EVENTS_FILE);
+    events.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      at: new Date().toISOString(),
+      ipHash: hashIp(ip),
+      country: String(req.headers['x-vercel-ip-country'] || '').slice(0, 8),
+      ua: String(req.headers['user-agent'] || '').slice(0, 180),
+      deviceId: match ? decodeURIComponent(match[1]) : '',
+      event: data.event,
+      email: String(data.email || '').slice(0, 160)
+    });
+    const cutoff = Date.now() - IP_RETENTION_DAYS * 86400000;
+    const pruned = events.filter(e => new Date(e.at).getTime() >= cutoff).slice(-IP_EVENT_LIMIT);
+    await writeJson(IP_EVENTS_FILE, pruned);
+  } catch (err) {
+    console.error('[SECURITY] IP event failed:', err.message);
+  }
+}
+
+async function activeBlockFor(ipHash) {
+  if (!ipHash) return null;
+  const blocks = await readJson(IP_BLOCKS_FILE);
+  const now = Date.now();
+  return blocks.find(b => b.ipHash === ipHash && new Date(b.until).getTime() > now) || null;
+}
+
+async function isAllowlisted(ipHash) {
+  if (!ipHash) return false;
+  return (await readJson(IP_ALLOWLIST_FILE)).some(a => a.ipHash === ipHash);
+}
+
+async function logSecurityAudit(action, ipHash, detail) {
+  try {
+    const list = await readJson(SECURITY_AUDIT_FILE);
+    list.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      at: new Date().toISOString(),
+      action,
+      ipHash,
+      detail: String(detail || '').slice(0, 300)
+    });
+    await writeJson(SECURITY_AUDIT_FILE, list.slice(-1000));
+  } catch (err) {
+    console.error('[SECURITY] audit failed:', err.message);
+  }
+}
+
+function blockResponse(res, block) {
+  const untilDate = new Date(block.until);
+  const untilText = untilDate.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const prefix = block.message ? block.message + ' · ' : '';
+  const seconds = Math.max(1, Math.ceil((untilDate.getTime() - Date.now()) / 1000));
+  res.setHeader('Retry-After', String(seconds));
+  res.setHeader('Cache-Control', 'no-store');
+  return jsonResponse(res, 429, {
+    error: prefix + 'Přístup z této IP je dočasně pozastaven do ' + untilText + '.',
+    blocked: true,
+    message: block.message || '',
+    until: block.until
+  });
 }
 
 // ---------- Sessions (stateless, podepsaná cookie) ----------
@@ -356,6 +451,10 @@ const server = http.createServer(async (req, res) => {
 
   // API routes
   if (url.pathname === '/api/register' && req.method === 'POST') {
+    const registerIpHash = hashIp(clientIp(req));
+    const registerAllowed = await isAllowlisted(registerIpHash);
+    const registerBlock = registerAllowed ? null : await activeBlockFor(registerIpHash);
+    if (registerBlock) return blockResponse(res, registerBlock);
     if (!validateCsrf(req)) {
       return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
     }
@@ -385,6 +484,7 @@ const server = http.createServer(async (req, res) => {
     if (!saved) {
       return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
     }
+    await logIpEvent(req, { event: 'register', email });
 
     // Send email notification to admin
     await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
@@ -414,7 +514,23 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id });
   }
 
+  if (url.pathname === '/api/access-status' && req.method === 'GET') {
+    const ipHash = hashIp(clientIp(req));
+    const allowed = await isAllowlisted(ipHash);
+    const block = allowed ? null : await activeBlockFor(ipHash);
+    res.setHeader('Cache-Control', 'no-store');
+    return jsonResponse(res, 200, {
+      blocked: !!block,
+      message: block ? (block.message || '') : '',
+      until: block ? block.until : null
+    });
+  }
+
   if (url.pathname === '/api/login' && req.method === 'POST') {
+    const loginIpHash = hashIp(clientIp(req));
+    const loginAllowed = await isAllowlisted(loginIpHash);
+    const loginBlock = loginAllowed ? null : await activeBlockFor(loginIpHash);
+    if (loginBlock) return blockResponse(res, loginBlock);
     if (!validateCsrf(req)) {
       return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
     }
@@ -426,12 +542,21 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 400, { error: 'Chybí email nebo heslo' });
     }
 
+    await logIpEvent(req, { event: 'login_attempt', email });
+
     const registrations = await readJson(REGISTRATIONS_FILE);
     const user = registrations.find(r => r.email === email);
     if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      await logIpEvent(req, { event: 'login_fail', email });
       return jsonResponse(res, 401, { error: 'Nesprávný email nebo heslo' });
     }
 
+    await logIpEvent(req, { event: 'login_ok', email: user.email });
+    if (!parseCookies(req).tabule_device) {
+      setCookie(res, 'tabule_device', crypto.randomBytes(16).toString('base64url'), {
+        httpOnly: true, secure: IS_PROD, sameSite: 'Lax', maxAge: 86400 * 365
+      });
+    }
     const token = signSession(user.email);
     setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE });
     return jsonResponse(res, 200, {
@@ -546,7 +671,11 @@ const server = http.createServer(async (req, res) => {
     parts.push(`SameSite=${options.sameSite || 'Strict'}`);
     parts.push(`Path=${options.path || '/'}`);
     if (options.maxAge) parts.push(`Max-Age=${options.maxAge}`);
-    res.setHeader('Set-Cookie', parts.join('; '));
+    // Zachovat už nastavené cookies (device + session v jednom requestu)
+    const previous = res.getHeader('Set-Cookie');
+    const list = Array.isArray(previous) ? previous.slice() : (previous ? [previous] : []);
+    list.push(parts.join('; '));
+    res.setHeader('Set-Cookie', list);
   }
 
   function generateCsrfToken() {
@@ -656,6 +785,106 @@ const server = http.createServer(async (req, res) => {
     const file = type === 'registration' ? REGISTRATIONS_FILE : CONTACTS_FILE;
     const data = (await readJson(file)).filter(e => e.id !== id);
     await writeJson(file, data);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/ip-events' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get('days'), 10) || 7));
+    const cutoff = Date.now() - days * 86400000;
+    const events = (await readJson(IP_EVENTS_FILE)).filter(e => new Date(e.at).getTime() >= cutoff);
+    const blocks = await readJson(IP_BLOCKS_FILE);
+    const allow = await readJson(IP_ALLOWLIST_FILE);
+    const now = Date.now();
+    const map = new Map();
+    for (const e of events) {
+      let g = map.get(e.ipHash);
+      if (!g) {
+        g = { ipHash: e.ipHash, country: e.country || '', ua: e.ua || '', events: 0, failures: 0, accounts: [], deviceIds: [], firstAt: e.at, lastAt: e.at };
+        map.set(e.ipHash, g);
+      }
+      g.events++;
+      if (e.event === 'login_fail') g.failures++;
+      if (e.email && !g.accounts.includes(e.email) && g.accounts.length < 10) g.accounts.push(e.email);
+      if (e.deviceId && !g.deviceIds.includes(e.deviceId)) g.deviceIds.push(e.deviceId);
+      if (new Date(e.at).getTime() > new Date(g.lastAt).getTime()) {
+        g.lastAt = e.at;
+        g.country = e.country || g.country;
+        g.ua = e.ua || g.ua;
+      }
+    }
+    const groups = Array.from(map.values()).map(g => {
+      const block = blocks.find(b => b.ipHash === g.ipHash && new Date(b.until).getTime() > now);
+      return {
+        ipHash: g.ipHash, country: g.country, ua: g.ua,
+        events: g.events, failures: g.failures,
+        accounts: g.accounts, devices: g.deviceIds.length,
+        firstAt: g.firstAt, lastAt: g.lastAt,
+        blocked: !!block, blockUntil: block ? block.until : null,
+        allowlisted: allow.some(a => a.ipHash === g.ipHash)
+      };
+    }).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 200);
+    return jsonResponse(res, 200, { days, total: events.length, groups });
+  }
+
+  if (url.pathname === '/api/admin/blocks' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const now = Date.now();
+    const blocks = (await readJson(IP_BLOCKS_FILE))
+      .map(b => ({ ...b, active: new Date(b.until).getTime() > now }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return jsonResponse(res, 200, { blocks, allowlist: await readJson(IP_ALLOWLIST_FILE) });
+  }
+
+  if (url.pathname === '/api/admin/blocks' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    const minutes = Math.min(10080, Math.max(1, Math.floor(Number(body.minutes) || 0)));
+    if (!ipHash || !minutes) return jsonResponse(res, 400, { error: 'Zadej IP nebo hash a dobu blokace.' });
+    if (await isAllowlisted(ipHash)) return jsonResponse(res, 409, { error: 'Tato IP je v allowlistu. Nejdřív ji z allowlistu odeber.' });
+    const message = sanitize(typeof body.message === 'string' ? body.message : '').slice(0, 300);
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash && new Date(b.until).getTime() > Date.now());
+    const block = { ipHash, until, message, createdAt: new Date().toISOString(), createdBy: 'admin', auto: false };
+    blocks.push(block);
+    const saved = await writeJson(IP_BLOCKS_FILE, blocks);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('block', ipHash, minutes + ' min: ' + message);
+    return jsonResponse(res, 200, { success: true, block });
+  }
+
+  if (url.pathname === '/api/admin/unblock' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!ipHash) return jsonResponse(res, 400, { error: 'Chybí IP nebo hash.' });
+    const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash);
+    await writeJson(IP_BLOCKS_FILE, blocks);
+    await logSecurityAudit('unblock', ipHash, 'ruční odblokování');
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/allowlist' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!ipHash) return jsonResponse(res, 400, { error: 'Chybí IP nebo hash.' });
+    let list = await readJson(IP_ALLOWLIST_FILE);
+    if (body.remove) {
+      list = list.filter(a => a.ipHash !== ipHash);
+      await writeJson(IP_ALLOWLIST_FILE, list);
+      await logSecurityAudit('allowlist-remove', ipHash, '');
+      return jsonResponse(res, 200, { success: true, removed: true });
+    }
+    const note = sanitize(typeof body.note === 'string' ? body.note : '').slice(0, 120);
+    if (!list.some(a => a.ipHash === ipHash)) {
+      list.push({ ipHash, note, createdAt: new Date().toISOString(), createdBy: 'admin' });
+      await writeJson(IP_ALLOWLIST_FILE, list);
+      const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash);
+      await writeJson(IP_BLOCKS_FILE, blocks);
+    }
+    await logSecurityAudit('allowlist-add', ipHash, note);
     return jsonResponse(res, 200, { success: true });
   }
 

@@ -172,6 +172,14 @@
   min-height: 60px;
 }
 
+.auth-field input:disabled,
+.auth-field textarea:disabled,
+.auth-field select:disabled,
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .auth-field input:focus,
 .auth-field textarea:focus,
 .auth-field select:focus {

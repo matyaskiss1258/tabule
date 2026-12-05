@@ -90,12 +90,12 @@ function makeClient() {
     storeCookies(jar, res);
     return res;
   }
-  async function login(email, password) {
+  async function login(email, password, extraHeaders = {}) {
     const csrfRes = await req('/api/csrf-token');
     const { csrfToken } = await csrfRes.json();
     const res = await req('/api/login', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken, ...extraHeaders },
       body: JSON.stringify({ email, password })
     });
     const data = await res.json().catch(() => null);
@@ -274,6 +274,79 @@ test('bez BOARD_URL servíruje tabuli přímo (embed)', async () => {
     });
     fs.rmSync(embedData, { recursive: true, force: true });
   }
+});
+
+test('IP log, blokace, odblokování a allowlist', async () => {
+  const ip = '203.0.113.77';
+  const ipHeaders = { 'x-forwarded-for': ip };
+  const adminHeaders = { 'content-type': 'application/json', authorization: 'Bearer test-admin' };
+  const client = makeClient();
+
+  // admin endpoint bez tokenu
+  const noAuth = await fetch(base + '/api/admin/blocks');
+  assert.equal(noAuth.status, 401);
+
+  // přihlášení z konkrétní IP zapíše jen hashovanou IP
+  const first = await client.login(ADMIN_EMAIL, ADMIN_PASSWORD, ipHeaders);
+  assert.equal(first.res.status, 200);
+
+  const eventsFile = path.join(dataDir, 'ip-events.json');
+  const events = JSON.parse(fs.readFileSync(eventsFile, 'utf-8'));
+  const last = events[events.length - 1];
+  assert.match(last.ipHash, /^v1:[a-f0-9]{32}$/);
+  assert.equal(last.event, 'login_ok');
+  assert.ok(!JSON.stringify(events).includes(ip), 'surová IP se nesmí ukládat');
+  const ipHash = last.ipHash;
+
+  // blokace
+  const blockRes = await fetch(base + '/api/admin/blocks', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ipHash, minutes: 15, message: 'Testovací blok' })
+  });
+  assert.equal(blockRes.status, 200);
+
+  const blocked = await client.login(ADMIN_EMAIL, ADMIN_PASSWORD, ipHeaders);
+  assert.equal(blocked.res.status, 429);
+  assert.equal(blocked.data.blocked, true);
+  assert.equal(blocked.data.message, 'Testovací blok');
+  assert.ok(blocked.data.until, 'blok musí mít čas vypršení');
+
+  // access-status pro přihlašovací stránku
+  const status = await client.req('/api/access-status', { headers: ipHeaders });
+  assert.equal(status.status, 200);
+  const statusData = await status.json();
+  assert.equal(statusData.blocked, true);
+  assert.equal(statusData.message, 'Testovací blok');
+
+  // odblokování
+  const unblockRes = await fetch(base + '/api/admin/unblock', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ipHash })
+  });
+  assert.equal(unblockRes.status, 200);
+  const afterUnblock = await client.login(ADMIN_EMAIL, ADMIN_PASSWORD, ipHeaders);
+  assert.equal(afterUnblock.res.status, 200);
+
+  // blok znovu a allowlist má přednost
+  await fetch(base + '/api/admin/blocks', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ipHash, minutes: 15, message: 'Znovu' })
+  });
+  const allowRes = await fetch(base + '/api/admin/allowlist', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ipHash, note: 'test' })
+  });
+  assert.equal(allowRes.status, 200);
+
+  const allowed = await client.login(ADMIN_EMAIL, ADMIN_PASSWORD, ipHeaders);
+  assert.equal(allowed.res.status, 200);
+
+  // úklid allowlistu
+  const removeRes = await fetch(base + '/api/admin/allowlist', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ipHash, remove: true })
+  });
+  assert.equal(removeRes.status, 200);
 });
 
 test('po odhlášení /api/me vrátí 401', async () => {

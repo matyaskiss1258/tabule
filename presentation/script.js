@@ -317,6 +317,7 @@ function openAuthModal(tab) {
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
     if (tab) switchAuthTab(tab);
+    checkAccessStatus();
   }
 }
 
@@ -387,6 +388,32 @@ function showAuthStatus(msg, type) {
   el.style.display = 'block';
 }
 
+const AUTH_FIELDS = ['loginEmail','loginPassword','loginBtn','regFirstName','regLastName','regEmail','regPassword','regPasswordConfirm','regRole','regSource','regMessage','registerBtn'];
+function setAuthDisabled(disabled) {
+  AUTH_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = disabled;
+  });
+}
+
+async function checkAccessStatus() {
+  try {
+    const res = await fetch('/api/access-status', { credentials: 'include' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const blocked = !!data.blocked;
+    setAuthDisabled(blocked);
+    if (!blocked) return;
+    const until = data.until
+      ? new Date(data.until).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+    showAuthStatus((data.message ? data.message + ' · ' : '')
+      + 'Přihlášení z této IP je pozastaveno' + (until ? ' do ' + until : '') + '.', 'error');
+  } catch { /* status je jen doplňková informace */ }
+}
+
+checkAccessStatus();
+
 async function getCsrfToken() {
   try {
     const res = await fetch('/api/csrf-token', { credentials: 'include' });
@@ -397,6 +424,7 @@ async function getCsrfToken() {
 
 async function handleLogin(e) {
   e.preventDefault();
+  setAuthDisabled(false);
   const btn = document.getElementById('loginBtn');
   const btnText = btn.querySelector('.btn-text');
   const btnLoader = btn.querySelector('.btn-loader');
@@ -421,6 +449,7 @@ async function handleLogin(e) {
       setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 1000);
     } else {
       showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
+      if (res.status === 429) { setAuthDisabled(true); checkAccessStatus(); }
     }
   } catch {
     showAuthStatus('Chyba sítě.', 'error');
@@ -432,6 +461,7 @@ async function handleLogin(e) {
 
 async function handleAuthRegister(e) {
   e.preventDefault();
+  setAuthDisabled(false);
   const btn = document.getElementById('registerBtn');
   const btnText = btn.querySelector('.btn-text');
   const btnLoader = btn.querySelector('.btn-loader');
@@ -478,6 +508,7 @@ async function handleAuthRegister(e) {
       setTimeout(() => switchAuthTab('login'), 2000);
     } else {
       showAuthStatus(data.error || 'Chyba registrace.', 'error');
+      if (res.status === 429) { setAuthDisabled(true); checkAccessStatus(); }
     }
   } catch {
     showAuthStatus('Chyba sítě.', 'error');
