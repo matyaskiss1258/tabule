@@ -80,6 +80,8 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
 | `GOOGLE_CLIENT_ID` | (prázdné) | Google OAuth client ID (volitelné) |
 | `BOARD_URL` | (prázdné) | URL samostatně nasazené tabule pro proxy `/tabule` a `/api/board|stations|health` (povinné při publikaci; bez něj proxy vrací 503) |
+| `BOARD_SECRET` | (prázdné) | Sdílené tajemství proti přímému přístupu na tabuli; musí být stejné v obou projektech |
+| `WEB_URL` | (prázdné) | URL prezentace pro tlačítko „Zpět na web" v tabuli |
 | `TABULE_URL` | (výchozí /tabule) | URL živé tabule pro odkazy a emaily |
 
 
@@ -133,18 +135,20 @@ Výchozí `BOARD_URL` je prázdná – chybějící konfigurace selže nahlas m�
 
 1. Vytvořte účet na [vercel.com](https://vercel.com) (zdarma)
 2. Nahrajte projekt na GitHub
-3. **Nejdříve nasaďte tabuli** (root projekt) → získáte URL (např. `https://tabule-board.vercel.app`)
-4. Poté nasaďte prezentaci (`presentation/` složka)
-5. Vercel automaticky detekuje `vercel.json` a nasadí Node.js server
+3. **Nejdříve nasaďte tabuli** (root projekt) – buď na Freebuff Sites (root je již připravený: `deploy.json` + `worker.js`, produkce `https://tabule-yxdoxc.freebuff.site`), nebo na Vercel jako samostatný projekt (root `vercel.json` je připravený). Získáte URL tabule.
+4. Poté nasaďte prezentaci: Vercel → **Add New Project** → vyberte repozitář → nastavte **Root Directory = `presentation`** → Framework Preset = *Other*.
+5. Vercel automaticky detekuje `presentation/vercel.json` a nasadí Node.js server.
 6. V nastavení projektu (Settings → Environment Variables) prezentace přidejte:
-   - `ADMIN_TOKEN` – váš admin token
-   - `RESEND_API_KEY` – API key z resend.com (pro emaily)
+   - `ADMIN_TOKEN` – `Kesynka1258` (nebo vlastní silný token)
+   - `BOARD_URL` – URL tabule z kroku 3 – **povinné** pro funkční `/tabule`
+   - `BOARD_SECRET` – stejné tajemství jako u tabule (chrání tabuli proti přímému přístupu)
+   - `RESEND_API_KEY` – API key z resend.com (pro emaily; volitelné)
    - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
-   - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro perzistentní ukládání dat; bez toho formuláře na Vercelu vrátí chybu 500)
-   - `BOARD_URL` – URL z kroku 3 (např. `https://tabule-board.vercel.app`) – **povinné** pro funkční `/tabule`
-   - (volitelné) `GOOGLE_CLIENT_ID` – pro přihlášení přes Google
-   - (volitelné) `TABULE_URL` – URL živé tabule pro odkazy/emaily (výchozí: /tabule na stejné doméně)
-7. Redeploy projektu
+   - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro perzistentní ukládání; bez toho formuláře na Vercelu vrátí chybu 500)
+   - `GOOGLE_CLIENT_ID` – pro přihlášení přes Google (volitelné)
+   - `TABULE_URL` – URL živé tabule pro odkazy/emaily (výchozí: /tabule na stejné doméně)
+7. Redeploy projektu (Deployments → ⋯ → Redeploy).
+8. U tabule nastavte `BOARD_SECRET` (stejná hodnota) a `WEB_URL` = `https://tabule-two.vercel.app/`, ať tlačítko „Zpět na web" vede na prezentaci.
 
 ### Lokální vývoj
 
