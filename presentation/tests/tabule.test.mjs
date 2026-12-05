@@ -426,3 +426,100 @@ test('blokace účtu: 429 se zprávou a časem, odblokování a allowlist priori
     });
   }
 });
+
+
+test('F2 lease: 3 projdou, 4. vrátí 409', async () => {
+  const client = makeClient();
+  await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const origin = new URL(base).origin;
+  const headers = { 'content-type': 'application/json', origin };
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+
+  const ids = [];
+  for (let i = 0; i < 3; i++) {
+    const res = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+    assert.equal(res.status, 200, 'lease ' + (i + 1) + ' musí projít');
+    const d = await res.json();
+    assert.equal(d.active, i + 1);
+    assert.equal(d.limit, 3);
+    ids.push(d.leaseId);
+  }
+  const r4 = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+  assert.equal(r4.status, 409, '4. lease musí být odmítnut');
+  const d4 = await r4.json();
+  assert.equal(d4.active, 3);
+  assert.equal(d4.leases.length, 3);
+
+  for (const id of ids) {
+    await client.req('/api/board/lease/release', { method: 'POST', headers, body: JSON.stringify({ leaseId: id }) });
+  }
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+});
+
+test('F2 lease: heartbeat obnoví a neexistující lease vrátí 410', async () => {
+  const client = makeClient();
+  await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const origin = new URL(base).origin;
+  const headers = { 'content-type': 'application/json', origin };
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+
+  const r = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+  assert.equal(r.status, 200);
+  const { leaseId } = await r.json();
+
+  const hb = await client.req('/api/board/heartbeat', { method: 'POST', headers, body: JSON.stringify({ leaseId }) });
+  assert.equal(hb.status, 200);
+  const hbd = await hb.json();
+  assert.ok(hbd.active >= 1);
+
+  const hb2 = await client.req('/api/board/heartbeat', { method: 'POST', headers, body: JSON.stringify({ leaseId: 'neexistuje' }) });
+  assert.equal(hb2.status, 410);
+
+  await client.req('/api/board/lease/release', { method: 'POST', headers, body: JSON.stringify({ leaseId }) });
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+});
+
+test('F2 lease: expirovaný lease uvolní místo', async () => {
+  const client = makeClient();
+  await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const origin = new URL(base).origin;
+  const headers = { 'content-type': 'application/json', origin };
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+
+  for (let i = 0; i < 3; i++) {
+    const r = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+    assert.equal(r.status, 200);
+  }
+  // všechny lease označíme jako prošlé
+  const file = path.join(dataDir, 'board-leases.json');
+  const leases = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  const old = new Date(Date.now() - 120000).toISOString();
+  for (const l of leases) l.lastSeen = old;
+  fs.writeFileSync(file, JSON.stringify(leases));
+
+  const r4 = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+  assert.equal(r4.status, 200, 'po expiraci musí projít nový lease');
+  const d4 = await r4.json();
+  assert.equal(d4.active, 1);
+
+  fs.writeFileSync(file, '[]');
+});
+
+test('F2 lease: release je idempotentní', async () => {
+  const client = makeClient();
+  await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const origin = new URL(base).origin;
+  const headers = { 'content-type': 'application/json', origin };
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+
+  const r = await client.req('/api/board/lease', { method: 'POST', headers, body: JSON.stringify({}) });
+  assert.equal(r.status, 200);
+  const { leaseId } = await r.json();
+
+  const r1 = await client.req('/api/board/lease/release', { method: 'POST', headers, body: JSON.stringify({ leaseId }) });
+  assert.equal(r1.status, 200);
+  const r2 = await client.req('/api/board/lease/release', { method: 'POST', headers, body: JSON.stringify({ leaseId }) });
+  assert.equal(r2.status, 200, 'opakované uvolnění nesmí selhat');
+
+  fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
+});
