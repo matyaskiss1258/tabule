@@ -5,7 +5,13 @@
       "src": "presentation/server.mjs",
       "use": "@vercel/node",
       "config": {
-        "includeFiles": ["presentation/**"],
+        "includeFiles": [
+          "presentation/**",
+          "public/**",
+          "api-core.js",
+          "board-parser.js",
+          "stations-data.js"
+        ],
         "excludeFiles": ["presentation/.env", "presentation/tests/**", "presentation/data/**"]
       }
     }

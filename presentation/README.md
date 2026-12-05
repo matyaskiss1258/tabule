@@ -84,6 +84,8 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `WEB_URL` | (prázdné) | URL prezentace pro tlačítko „Zpět na web" v tabuli |
 | `TABULE_URL` | (výchozí /tabule) | URL živé tabule pro odkazy a emaily |
 
+Když `BOARD_URL` nebo `BOARD_SECRET` chybí, prezentace tabuli servíruje **přímo ze sebe** (stejné assety i API), takže náhled funguje i bez konfigurace druhého projektu.
+
 
 ### Admin panel
 
@@ -128,7 +130,7 @@ Tabule se na prezentaci zobrazuje přes proxy (`/tabule` a `/api/board|stations|
 Proto **nejdříve nasaďte samotnou tabuli** (root projekt, `public/` + `server.mjs`) na vlastní URL
 a teprve poté prezentaci s nastaveným `BOARD_URL` odkazujícím na tuto URL.
 
-Když `BOARD_URL` chybí, použije se produkční tabule na Freebuff Sites. Bez správného `BOARD_SECRET` ale tabule odpoví 403.
+Když `BOARD_URL` nebo `BOARD_SECRET` chybí, prezentace tabuli servíruje přímo ze sebe a nic dalšího nastavovat nemusíte. Proxy se použije jen tehdy, když jsou nastavené obě proměnné.
 
 `/tabule` vyžaduje přihlášení (kromě `demo=1`, která je veřejná ukázka). Přeposílání na samostatně nasazenou tabuli (`BOARD_URL`) probíhá přes Node proxy v `server.mjs` (lokálně i v produkci), takže brána přihlášení funguje jednotně.
 

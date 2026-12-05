@@ -229,6 +229,53 @@ test('server nevydává interní soubory (server.mjs, seed, data)', async () => 
   assert.equal(css.status, 200);
 });
 
+test('bez BOARD_URL servíruje tabuli přímo (embed)', async () => {
+  const embedPort = await listenFreePort();
+  const embedData = fs.mkdtempSync(path.join(os.tmpdir(), 'tabule-embed-test-'));
+  const env = { ...process.env };
+  delete env.VERCEL;
+  delete env.KV_REST_API_URL;
+  delete env.KV_REST_API_TOKEN;
+  delete env.UPSTASH_REDIS_REST_URL;
+  delete env.UPSTASH_REDIS_REST_TOKEN;
+  env.NODE_ENV = 'test';
+  env.PORT = String(embedPort);
+  env.DATA_DIR = embedData;
+  env.ADMIN_TOKEN = 'test-admin';
+  // prázdné (ne chybějící) hodnoty zabrání tomu, aby je doplnil .env
+  env.BOARD_URL = '';
+  env.BOARD_SECRET = '';
+
+  const proc = spawn(process.execPath, ['server.mjs'], {
+    cwd: PRES_DIR,
+    env,
+    stdio: ['ignore', 'ignore', 'pipe']
+  });
+  proc.stderr.on('data', d => process.stderr.write('[embed] ' + d));
+  try {
+    await waitForServer(embedPort);
+    const embedBase = `http://127.0.0.1:${embedPort}`;
+
+    const page = await fetch(embedBase + '/tabule/?key=3444&mode=dep&kiosk=1&demo=1');
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Odjezdová tabule/);
+
+    const stations = await fetch(embedBase + '/api/stations');
+    assert.equal(stations.status, 200);
+    const data = await stations.json();
+    assert.ok(Object.keys(data).length > 1000, 'seznam stanic musí být naplněný');
+
+    const css = await fetch(embedBase + '/tabule/styles.css');
+    assert.equal(css.status, 200);
+  } finally {
+    await new Promise(resolve => {
+      proc.once('exit', resolve);
+      proc.kill('SIGTERM');
+    });
+    fs.rmSync(embedData, { recursive: true, force: true });
+  }
+});
+
 test('po odhlášení /api/me vrátí 401', async () => {
   const client = makeClient();
   await client.login(ADMIN_EMAIL, ADMIN_PASSWORD);

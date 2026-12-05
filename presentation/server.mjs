@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import { createBoardApi } from '../api-core.js';
+import { STATIONS } from '../stations-data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,6 +46,9 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
 const BOARD_URL = process.env.BOARD_URL || 'https://tabule-yxdoxc.freebuff.site';
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
+// Bez explicitní BOARD_URL nebo bez sdíleného tajemství servírujeme tabuli přímo
+// z tohoto serveru – náhled tak nezávisí na konfiguraci jiného projektu.
+const EMBED_BOARD = !process.env.BOARD_URL || !BOARD_SECRET;
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
@@ -240,6 +245,53 @@ function proxyToBoard(req, res, targetPath) {
     }
   });
   req.pipe(proxyReq);
+}
+
+// ---------- Vlastní tabule (když není BOARD_URL/BOARD_SECRET) ----------
+const BOARD_PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+async function fetchBoardText(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      'Accept': 'text/html,application/xhtml+xml',
+      'Accept-Language': 'cs-CZ,cs;q=0.9'
+    }
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.text();
+}
+
+const boardApi = createBoardApi({ stations: STATIONS, fetchText: fetchBoardText });
+
+const BOARD_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
+};
+
+function serveBoardFile(req, res, subPath) {
+  let relativePath;
+  try {
+    relativePath = decodeURIComponent(subPath).replace(/^\/+/, '');
+  } catch {
+    res.writeHead(400); res.end('Bad request'); return;
+  }
+  if (!relativePath) relativePath = 'index.html';
+  if (relativePath.includes('..') || relativePath.includes('\\') || relativePath.includes('\0')) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  const filePath = path.join(BOARD_PUBLIC_DIR, relativePath);
+  if (!filePath.startsWith(BOARD_PUBLIC_DIR + path.sep)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found'); return; }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
 }
 
 // Veřejné soubory prezentace. Všechno ostatní (server.mjs, seed, data, .env, tests)
@@ -607,11 +659,12 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true });
   }
 
-  // Proxy: /tabule/* a board API -> BOARD_URL (samostatně nasazená tabule)
+  // Tabule: dokument vyžaduje přihlášení (demo=1 je veřejná ukázka),
+  // ale její assety (CSS, JS, ikony) musí jít načíst i bez session.
   if (url.pathname === '/tabule' || url.pathname.startsWith('/tabule/')) {
-    // Živá tabule vyžaduje přihlášení (demo=1 je veřejná ukázka)
+    const isBoardDocument = url.pathname === '/tabule' || url.pathname === '/tabule/' || url.pathname === '/tabule/index.html';
     const isDemo = url.searchParams.get('demo') === '1';
-    if (!isDemo) {
+    if (isBoardDocument && !isDemo) {
       const cookies = parseCookies(req);
       const session = verifySession(cookies.tabule_session);
       const allowed = session && (await readJson(REGISTRATIONS_FILE)).some(r => r.email === session.email);
@@ -621,12 +674,38 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    if (EMBED_BOARD) {
+      if (url.pathname === '/tabule') {
+        res.writeHead(302, { Location: '/tabule/' + (url.search || '') });
+        res.end();
+        return;
+      }
+      const sub = url.pathname.slice('/tabule'.length) || '/';
+      return serveBoardFile(req, res, sub);
+    }
     const targetPath = url.pathname === '/tabule' ? '/' : url.pathname.slice('/tabule'.length) || '/';
     const full = targetPath + (url.search || '');
     return proxyToBoard(req, res, full);
   }
   if (url.pathname === '/api/board' || url.pathname === '/api/stations' || url.pathname === '/api/health') {
-    return proxyToBoard(req, res, url.pathname + (url.search || ''));
+    if (!EMBED_BOARD) {
+      return proxyToBoard(req, res, url.pathname + (url.search || ''));
+    }
+    if (url.pathname === '/api/stations') return jsonResponse(res, 200, STATIONS);
+    if (url.pathname === '/api/health') {
+      const health = await boardApi.healthCheck();
+      return jsonResponse(res, health.ok ? 200 : 503, health);
+    }
+    const key = url.searchParams.get('key') || '';
+    const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
+    if (!/^\d+$/.test(key)) return jsonResponse(res, 400, { error: 'Neplatný klíč stanice' });
+    try {
+      boardApi.noteKiosk(url.searchParams, req.headers['user-agent']);
+      boardApi.pruneCache();
+      return jsonResponse(res, 200, await boardApi.boardFor(key, mode));
+    } catch (err) {
+      return jsonResponse(res, 502, { error: 'Data ze Správy železnic se nepodařilo načíst: ' + String(err.message || err) });
+    }
   }
 
   // Static files (with directory index support)
@@ -639,5 +718,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`Resend: ${RESEND_API_KEY ? 'configured' : 'NOT configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
   console.log(`Notify email: ${NOTIFY_EMAIL}`);
-console.log(`Board proxy: ${BOARD_URL || 'disabled'}`);
+console.log(`Board: ${EMBED_BOARD ? 'served locally (embed)' : BOARD_URL}`);
 });
