@@ -3,302 +3,1263 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin – Tabule</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administrace – Tabule</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/components.css">
-  <link rel="stylesheet" href="css/auth.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
   <style>
-    .admin-container { max-width: 1400px; margin: 0 auto; padding: 100px 32px 40px; }
-    .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; flex-wrap: wrap; gap: 16px; }
-    .admin-header h1 { font-size: 2rem; }
-    .admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 32px; }
-    .stat-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 24px; text-align: center; }
-    .stat-card .number { font-size: 2.5rem; font-weight: 800; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
-    .stat-card .label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
-    .admin-tabs { display: flex; gap: 8px; margin-bottom: 24px; }
-    .admin-tab { padding: 10px 20px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-weight: 600; transition: all 0.2s; }
-    .admin-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
-    .admin-tab:hover { background: var(--card-hover); }
-    .data-table { width: 100%; border-collapse: collapse; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); overflow: hidden; }
-    .data-table th, .data-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--glass-border); font-size: 0.9rem; }
-    .data-table th { background: rgba(255,255,255,0.05); font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
-    .data-table tr:hover { background: rgba(255,255,255,0.03); }
-    .data-table .actions { display: flex; gap: 8px; }
-    .btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
-    .btn-approve { background: #28a745; color: white; }
-    .btn-reject { background: #dc3545; color: white; }
-    .btn-delete { background: #6c757d; color: white; }
-    .status-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
-    .status-pending { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
-    .status-approved { background: rgba(40, 167, 69, 0.2); color: #28a745; }
-    .status-rejected { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
-    .status-unread { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
-    .status-read { background: rgba(40, 167, 69, 0.2); color: #28a745; }
-    .login-box { max-width: 400px; margin: 200px auto; text-align: center; }
-    .login-box input { margin-bottom: 16px; }
-    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
-    .chart-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-    .chart-bar .bar-label { min-width: 120px; font-size: 0.85rem; color: var(--text-muted); }
-    .chart-bar .bar-track { flex: 1; height: 24px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; }
-    .chart-bar .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 4px; transition: width 0.6s var(--ease-out); }
-    .chart-bar .bar-value { min-width: 40px; text-align: right; font-size: 0.85rem; color: var(--text); font-weight: 600; }
-    @media (max-width: 768px) {
-      .data-table { font-size: 0.8rem; }
-      .data-table th, .data-table td { padding: 8px; }
-      .admin-tabs { flex-wrap: wrap; }
+    /* ---------- Admin shell ---------- */
+    [hidden] { display: none !important; }
+    .admin { min-height: 100vh; }
+    .admin section { padding: 0; }
+    .admin h1 { font-size: clamp(1.7rem, 3.2vw, 2.35rem); }
+    .admin h2 { font-size: clamp(1.2rem, 2.2vw, 1.55rem); margin-bottom: 0; }
+    .admin h3 { font-size: 1.05rem; margin-bottom: 0; }
+    .admin p { margin-bottom: 0; }
+    body.modal-open { overflow: hidden; }
+
+    .topbar {
+      position: fixed; inset: 0 0 auto 0; height: 68px; z-index: 100;
+      display: flex; align-items: center;
+      background: rgba(10, 14, 39, 0.82);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .topbar-inner {
+      width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); font-weight: 800; font-size: 1.08rem; }
+    .brand:hover { color: var(--text); }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      box-shadow: 0 6px 18px rgba(0, 85, 170, 0.35); font-size: 1.15rem;
+    }
+    .brand small { display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .topbar-actions .logout { display: none; }
+    body.is-auth .topbar-actions .logout { display: inline-flex; }
+
+    .wrap { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+    /* ---------- Buttons ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; border: 1px solid transparent;
+      font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--text);
+      background: rgba(255, 255, 255, 0.07); cursor: pointer;
+      transition: transform 0.15s var(--ease-out), background 0.2s, border-color 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn:focus-visible, .icon-btn:focus-visible, .chip:focus-visible, .tab-btn:focus-visible,
+    .kpi:focus-visible, tr[data-id]:focus-visible, .msg-card:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); border-color: rgba(0, 119, 255, 0.4); }
+    .btn.primary:hover { box-shadow: 0 10px 26px rgba(0, 85, 170, 0.4); }
+    .btn.ghost { background: transparent; border-color: var(--glass-border); }
+    .btn.ghost:hover { background: rgba(255, 255, 255, 0.06); }
+    .btn.danger { background: rgba(220, 53, 69, 0.16); border-color: rgba(220, 53, 69, 0.45); color: #ff9aa5; }
+    .btn.danger:hover { background: rgba(220, 53, 69, 0.28); }
+    .btn[disabled] { opacity: 0.6; cursor: wait; transform: none; }
+    .btn-glyph { font-size: 1rem; line-height: 1; }
+    .is-busy .btn-glyph { display: none; }
+    .spinner {
+      display: none; width: 15px; height: 15px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff;
+      animation: spin 0.7s linear infinite;
+    }
+    .is-busy .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Login ---------- */
+    .login-shell {
+      min-height: 100vh; padding: 104px 24px 56px;
+      display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 56px; align-items: center; max-width: 1120px; margin: 0 auto;
+    }
+    .login-brand .pill, .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
+      background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.28);
+    }
+    .login-brand h1 { margin: 18px 0 12px; font-size: clamp(2rem, 4vw, 3rem); }
+    .login-brand h1 .grad {
+      background: linear-gradient(120deg, #fff 10%, var(--accent) 90%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .login-brand > p { color: var(--text-muted); font-size: 1.05rem; max-width: 46ch; }
+    .login-points { list-style: none; margin: 26px 0 0; display: grid; gap: 12px; }
+    .login-points li { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 0.95rem; }
+    .login-points .check {
+      width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(0, 136, 68, 0.18); color: #4ade80; font-size: 0.75rem; font-weight: 800;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+    .mini-board {
+      margin-top: 34px; border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(120, 190, 255, 0.22);
+      background: linear-gradient(180deg, #0b2e4d 0%, #072138 100%);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      max-width: 460px;
+    }
+    .mini-head {
+      display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+      background: rgba(0, 0, 0, 0.22); border-bottom: 1px solid rgba(120, 190, 255, 0.18);
+      font-weight: 800; letter-spacing: 0.02em;
+    }
+    .mini-head em { font-style: normal; font-weight: 500; color: #9cc4e6; font-size: 0.8rem; }
+    .mini-head .mini-clock { margin-left: auto; font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+    .mini-logo {
+      width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+      background: rgba(255, 255, 255, 0.1); font-size: 0.9rem;
+    }
+    .mini-row {
+      display: grid; grid-template-columns: 62px 1fr 40px; gap: 12px; align-items: center;
+      padding: 9px 16px; font-size: 0.82rem; border-bottom: 1px solid rgba(120, 190, 255, 0.1);
+      color: #e6f1fb;
+    }
+    .mini-row:last-child { border-bottom: 0; }
+    .mini-row b { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-weight: 600; }
+    .mini-row span:last-child { text-align: right; font-family: 'JetBrains Mono', monospace; color: #9cc4e6; }
+
+    .login-card {
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      border-radius: 24px; padding: 38px 34px; box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      position: relative; overflow: hidden; max-width: 460px; width: 100%; justify-self: end;
+    }
+    .login-card::before {
+      content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
+      background: linear-gradient(90deg, var(--primary-light), var(--accent), var(--secondary-light));
+    }
+    .login-card .lock {
+      width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+      font-size: 1.5rem; background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.25);
+      margin-bottom: 20px;
+    }
+    .login-card h2 { margin-bottom: 6px; }
+    .login-card .sub { color: var(--text-muted); font-size: 0.92rem; margin-bottom: 26px; }
+    .field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+    .token-field { position: relative; }
+    .token-field input {
+      width: 100%; padding: 14px 52px 14px 16px; border-radius: 12px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.05);
+      color: var(--text); font: inherit; font-size: 1rem; letter-spacing: 0.08em;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .token-field input::placeholder { letter-spacing: 0.2em; color: var(--text-dim); }
+    .token-field input:focus {
+      outline: none; border-color: rgba(255, 204, 0, 0.55);
+      box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.12); background: rgba(255, 255, 255, 0.07);
+    }
+    .token-toggle {
+      position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+      width: 36px; height: 36px; border-radius: 9px; border: 0; cursor: pointer;
+      background: transparent; color: var(--text-muted); font-size: 1rem;
+    }
+    .token-toggle:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .hint { margin-top: 8px; font-size: 0.78rem; color: #ffc107; }
+    .remember {
+      display: flex; align-items: center; gap: 9px; margin: 16px 0 4px;
+      font-size: 0.86rem; color: var(--text-muted); cursor: pointer; user-select: none;
+    }
+    .remember input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    .form-error {
+      margin-top: 14px; padding: 11px 14px; border-radius: 10px; font-size: 0.86rem;
+      background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); color: #ff9aa5;
+    }
+    .login-submit { width: 100%; margin-top: 18px; padding: 13px 18px; font-size: 0.98rem; }
+    .login-foot { margin-top: 18px; font-size: 0.78rem; color: var(--text-dim); text-align: center; }
+    .login-foot code {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06); padding: 2px 6px; border-radius: 5px;
+    }
+    .login-card.shake { animation: shake 0.4s var(--ease-in-out); }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+      60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+    }
+
+    /* ---------- Dashboard ---------- */
+    .dash { padding: 104px 0 64px; }
+    .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+    .dash-head h1 { margin: 12px 0 6px; }
+    .dash-head .meta { color: var(--text-muted); font-size: 0.88rem; display: flex; align-items: center; gap: 8px; }
+    .meta-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.7); }
+
+    .alert-banner {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 16px 18px; border-radius: 14px; margin-bottom: 22px;
+      background: linear-gradient(100deg, rgba(255, 204, 0, 0.13), rgba(255, 204, 0, 0.04));
+      border: 1px solid rgba(255, 204, 0, 0.28);
+    }
+    .alert-banner .alert-icon { font-size: 1.35rem; }
+    .alert-banner strong { display: block; font-size: 0.95rem; }
+    .alert-banner small { color: var(--text-muted); font-size: 0.82rem; }
+    .alert-banner .alert-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi {
+      display: flex; align-items: center; gap: 16px; text-align: left; width: 100%;
+      padding: 20px; border-radius: 16px; cursor: pointer; font: inherit; color: var(--text);
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.2s var(--ease-out), border-color 0.2s, box-shadow 0.2s;
+    }
+    .kpi:hover { transform: translateY(-3px); border-color: rgba(255, 204, 0, 0.35); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28); }
+    .kpi-icon {
+      width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px; display: grid; place-items: center;
+      font-size: 1.3rem; background: rgba(0, 85, 170, 0.18); border: 1px solid rgba(0, 119, 255, 0.25);
+    }
+    .kpi.amber .kpi-icon { background: rgba(255, 204, 0, 0.12); border-color: rgba(255, 204, 0, 0.3); }
+    .kpi.green .kpi-icon { background: rgba(0, 136, 68, 0.16); border-color: rgba(74, 222, 128, 0.28); }
+    .kpi.red .kpi-icon { background: rgba(220, 53, 69, 0.14); border-color: rgba(220, 53, 69, 0.3); }
+    .kpi-value { display: block; font-size: 1.85rem; font-weight: 800; line-height: 1.1; font-family: 'JetBrains Mono', monospace; }
+    .kpi-label { display: block; font-size: 0.86rem; font-weight: 600; color: var(--text); margin-top: 3px; }
+    .kpi-note { display: block; font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+
+    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px;
+      padding: 22px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .card-head h2 { font-size: 1rem; }
+    .card-head small { color: var(--text-muted); font-size: 0.78rem; }
+    .bar-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 74px; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .bar-label { font-size: 0.82rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+    .bar-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--primary-light), #3d8bff); transition: width 0.6s var(--ease-out); }
+    .bar-fill.green { background: linear-gradient(90deg, var(--secondary), #35c977); }
+    .bar-value { text-align: right; font-size: 0.82rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .bar-value small { display: block; font-size: 0.68rem; font-weight: 500; color: var(--text-dim); font-family: inherit; }
+    .empty-mini { color: var(--text-muted); font-size: 0.86rem; padding: 10px 0; }
+
+    /* ---------- Data section ---------- */
+    .data-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 18px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; }
+    .data-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 18px 20px; border-bottom: 1px solid var(--glass-border); }
+    .tabs { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--glass-border); }
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 9px; border: 0; cursor: pointer;
+      background: transparent; color: var(--text-muted); font: inherit; font-size: 0.88rem; font-weight: 600; transition: background 0.2s, color 0.2s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(0, 51, 102, 0.5); }
+    .tab-count { font-size: 0.72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-family: 'JetBrains Mono', monospace; }
+    .tab-btn.active .tab-count { background: rgba(255, 255, 255, 0.2); }
+    .tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    .tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .search { position: relative; display: flex; align-items: center; }
+    .search svg { position: absolute; left: 12px; width: 15px; height: 15px; color: var(--text-dim); pointer-events: none; }
+    .search input {
+      width: 240px; max-width: 60vw; padding: 9px 34px 9px 34px; border-radius: 10px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.05);
+      color: var(--text); font: inherit; font-size: 0.86rem; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search input:focus { outline: none; border-color: rgba(255, 204, 0, 0.5); box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.1); }
+    .search kbd {
+      position: absolute; right: 9px; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem;
+      color: var(--text-dim); border: 1px solid var(--glass-border); border-radius: 5px; padding: 1px 5px;
+    }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--glass-border);
+      background: transparent; color: var(--text-muted); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .chip:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+    .chip.active { background: rgba(255, 204, 0, 0.14); border-color: rgba(255, 204, 0, 0.42); color: var(--accent); }
+    .list-meta { padding: 12px 20px 0; font-size: 0.76rem; color: var(--text-dim); }
+
+    .table-wrap { overflow-x: auto; }
+    table.data { width: 100%; border-collapse: collapse; min-width: 760px; }
+    table.data th {
+      text-align: left; padding: 11px 16px; font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid var(--glass-border); white-space: nowrap;
+    }
+    table.data td { padding: 13px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle; font-size: 0.88rem; }
+    table.data tbody tr { cursor: pointer; transition: background 0.15s; }
+    table.data tbody tr:hover { background: rgba(255, 255, 255, 0.045); }
+    table.data tbody tr:last-child td { border-bottom: 0; }
+    .person { display: flex; align-items: center; gap: 11px; min-width: 190px; }
+    .avatar {
+      width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; display: grid; place-items: center;
+      font-size: 0.76rem; font-weight: 800; color: #fff; letter-spacing: 0.02em;
+      background: linear-gradient(135deg, var(--primary-light), var(--secondary));
+    }
+    .avatar-lg { width: 54px; height: 54px; flex-basis: 54px; font-size: 1rem; }
+    .person-text { min-width: 0; }
+    .person-text strong { display: block; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .person-text small { display: block; color: var(--text-muted); font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tag {
+      display: inline-block; padding: 3px 9px; border-radius: 7px; font-size: 0.73rem; font-weight: 600;
+      background: rgba(0, 119, 255, 0.14); border: 1px solid rgba(0, 119, 255, 0.26); color: #8ec5ff; white-space: nowrap;
+    }
+    .tag-muted { background: rgba(255, 255, 255, 0.06); border-color: var(--glass-border); color: var(--text-muted); }
+    .note { max-width: 230px; color: var(--text-muted); }
+    .note span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .nowrap { white-space: nowrap; color: var(--text-muted); font-size: 0.8rem; }
+    .dim { color: var(--text-dim); }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+    .status-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .status-badge.pending { background: rgba(255, 193, 7, 0.14); border-color: rgba(255, 193, 7, 0.32); color: #ffd15c; }
+    .status-badge.approved { background: rgba(40, 167, 69, 0.14); border-color: rgba(40, 167, 69, 0.32); color: #64e08b; }
+    .status-badge.rejected { background: rgba(220, 53, 69, 0.14); border-color: rgba(220, 53, 69, 0.32); color: #ff8f9b; }
+    .status-badge.muted { background: rgba(255, 255, 255, 0.06); border-color: var(--glass-border); color: var(--text-muted); }
+    .actions { white-space: nowrap; text-align: right; }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--glass-border);
+      display: inline-grid; place-items: center;
+      background: rgba(255, 255, 255, 0.04); color: var(--text-muted); cursor: pointer; font-size: 0.85rem;
+      transition: background 0.15s, color 0.15s, border-color 0.15s; margin-left: 5px;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+    .icon-btn.ok:hover { background: rgba(40, 167, 69, 0.18); border-color: rgba(40, 167, 69, 0.45); color: #64e08b; }
+    .icon-btn.no:hover { background: rgba(255, 193, 7, 0.16); border-color: rgba(255, 193, 7, 0.4); color: #ffd15c; }
+    .icon-btn.danger:hover { background: rgba(220, 53, 69, 0.18); border-color: rgba(220, 53, 69, 0.45); color: #ff8f9b; }
+    .btn svg { flex: 0 0 auto; }
+
+    .msg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding: 18px 20px 22px; }
+    .msg-card {
+      display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--glass-border);
+      transition: transform 0.15s var(--ease-out), border-color 0.2s, background 0.2s;
+    }
+    .msg-card:hover { transform: translateY(-2px); border-color: rgba(255, 204, 0, 0.3); background: rgba(255, 255, 255, 0.06); }
+    .msg-card.unread { border-left: 3px solid var(--accent); }
+    .msg-head { display: flex; align-items: center; gap: 11px; }
+    .msg-head .person-text { flex: 1; }
+    .msg-text { color: var(--text-muted); font-size: 0.86rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .msg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+    .msg-foot .date { font-size: 0.74rem; color: var(--text-dim); }
+    .msg-actions { display: flex; gap: 6px; }
+    .msg-actions button {
+      padding: 5px 9px; border-radius: 7px; border: 1px solid var(--glass-border); background: transparent;
+      color: var(--text-muted); font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+    }
+    .msg-actions button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .msg-actions .danger:hover { background: rgba(220, 53, 69, 0.16); border-color: rgba(220, 53, 69, 0.4); color: #ff8f9b; }
+
+    .empty { text-align: center; padding: 54px 20px; color: var(--text-muted); }
+    .empty .empty-icon { font-size: 2rem; display: block; margin-bottom: 10px; opacity: 0.8; }
+    .empty strong { display: block; color: var(--text); font-size: 0.98rem; margin-bottom: 4px; }
+    .empty span { font-size: 0.84rem; }
+
+    /* ---------- Modals ---------- */
+    .modal {
+      position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px;
+      background: rgba(4, 7, 18, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      animation: fadeIn 0.18s ease-out;
+    }
+    .modal-card {
+      width: 100%; max-width: 560px; max-height: min(86vh, 760px); overflow: auto;
+      background: linear-gradient(180deg, #121a3d 0%, #0c1230 100%);
+      border: 1px solid var(--glass-border); border-radius: 20px; box-shadow: var(--shadow-lg);
+      animation: slideUp 0.22s var(--ease-out);
+    }
+    .modal-card.sm { max-width: 440px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--glass-border); }
+    .modal-x { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--glass-border); background: transparent; color: var(--text-muted); cursor: pointer; font-size: 0.9rem; }
+    .modal-x:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .modal-body { padding: 22px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--glass-border); flex-wrap: wrap; }
+    .detail-person { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .detail-person h3 { font-size: 1.1rem; }
+    .detail-person a { font-size: 0.86rem; color: var(--accent); }
+    .detail-person .status-badge { margin-left: auto; }
+    .detail-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    .detail-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
+    .detail-section h4 { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin-bottom: 8px; }
+    .detail-text { color: var(--text); font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
+    .detail-meta span { display: block; font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
+    .detail-meta strong { font-size: 0.86rem; overflow-wrap: anywhere; }
+    @keyframes fadeIn { from { opacity: 0; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(14px) scale(0.99); } }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); z-index: 300;
+      padding: 12px 18px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
+      background: #10261c; border: 1px solid rgba(74, 222, 128, 0.4); color: #b9f5ce;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s; max-width: min(92vw, 460px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { background: #2a1218; border-color: rgba(220, 53, 69, 0.45); color: #ffb3bc; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1024px) {
+      .login-shell { grid-template-columns: 1fr; gap: 34px; padding-top: 96px; max-width: 620px; }
+      .login-brand { text-align: center; }
+      .login-brand > p { margin-inline: auto; }
+      .login-points { max-width: 420px; margin-inline: auto; text-align: left; }
+      .mini-board { margin-inline: auto; }
+      .login-card { justify-self: center; }
+      .panels { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+      .login-brand { display: none; }
+      .login-shell { grid-template-columns: 1fr; max-width: 460px; padding-top: 104px; }
+      .login-card { justify-self: center; }
+    }
+    @media (max-width: 860px) {
+      .col-md { display: none; }
+      .bar-row { grid-template-columns: 104px minmax(0, 1fr) 64px; }
+    }
+    @media (max-width: 640px) {
+      .wrap { padding: 0 16px; }
+      .topbar-inner { padding: 0 16px; }
+      .topbar-actions .label { display: none; }
+      .login-shell { padding: 92px 16px 40px; }
+      .login-card { padding: 28px 22px; }
+      .dash { padding-top: 92px; }
+      .dash-head { align-items: flex-start; }
+      .data-head { padding: 14px 14px; }
+      .tools { width: 100%; }
+      .search { flex: 1; }
+      .search input { width: 100%; max-width: none; }
+      .list-meta { padding-inline: 14px; }
+      .msg-grid { padding: 14px; }
+      .detail-meta { grid-template-columns: 1fr; }
+      .col-lg { display: none; }
+      .kpi { padding: 16px; }
+      .kpi-value { font-size: 1.6rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
     }
   </style>
 </head>
-<body>
-  <header class="header">
-    <nav class="nav">
-      <a href="/" class="nav-logo"><span class="icon">🚆</span><span>Tabule Admin</span></a>
-    </nav>
+<body class="admin">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-icon">🚆</span>
+        <span>Tabule<small>Administrace</small></span>
+      </a>
+      <div class="topbar-actions">
+        <a class="btn ghost" href="/"><span>←</span><span class="label">Zpět na web</span></a>
+        <button class="btn ghost" id="refreshBtn" type="button" title="Obnovit data" aria-label="Obnovit data">
+          <span class="btn-glyph" aria-hidden="true">⟳</span><span class="spinner" aria-hidden="true"></span><span class="label">Obnovit</span>
+        </button>
+        <button class="btn ghost logout" id="logoutBtn" type="button"><span>⏻</span><span class="label">Odhlásit</span></button>
+      </div>
+    </div>
   </header>
 
-  <!-- Login -->
-  <div id="loginView" class="admin-container">
-    <div class="login-box glass">
-      <h2 style="margin-bottom:24px;">Přihlášení</h2>
-      <div class="form-group">
-        <input type="password" id="adminToken" placeholder="Admin token" style="width:100%;padding:14px 18px;border:1px solid var(--glass-border);border-radius:var(--radius-sm);background:rgba(255,255,255,0.05);color:var(--text);font-family:inherit;font-size:1rem;">
+  <!-- ============ LOGIN ============ -->
+  <main id="loginView" class="login-shell">
+    <section class="login-brand">
+      <span class="pill">● Administrace projektu</span>
+      <h1>Vše o projektu<br><span class="grad">na jednom místě</span></h1>
+      <p>Registrace, zprávy a přehledy pro web Tabule. Přihlas se administrátorským tokenem a měj vše pod kontrolou.</p>
+      <ul class="login-points">
+        <li><span class="check">✓</span> Registrace s jedním kliknutím schválíš nebo zamítneš</li>
+        <li><span class="check">✓</span> Zprávy od návštěvníků přehledně po kartách</li>
+        <li><span class="check">✓</span> Statistiky podle role a zdroje na první pohled</li>
+      </ul>
+
+      <div class="mini-board" aria-hidden="true">
+        <div class="mini-head">
+          <span class="mini-logo">🚆</span>
+          <span>Odjezd <em>/ Departure</em></span>
+          <span class="mini-clock" id="miniClock">--:--</span>
+        </div>
+        <div class="mini-row"><b>10:08</b><span>EC 115 · Warszawa Wsch.</span><span>4</span></div>
+        <div class="mini-row"><b>10:11</b><span>R 872 · Praha-Vršovice</span><span>2J</span></div>
+        <div class="mini-row"><b>10:14</b><span>R 925 · Trutnov hl. n.</span><span>5</span></div>
       </div>
-      <button class="btn btn-primary" onclick="login()" style="width:100%;justify-content:center;">Přihlásit se</button>
-      <p id="loginError" style="color:#dc3545;margin-top:12px;display:none;">Nesprávný token</p>
+    </section>
+
+    <section class="login-card" id="loginCard">
+      <div class="lock" aria-hidden="true">🔐</div>
+      <h2>Přihlášení do administrace</h2>
+      <p class="sub">Zadej administrátorský token. Najdeš ho v proměnné <code>ADMIN_TOKEN</code>.</p>
+
+      <form id="loginForm" novalidate>
+        <label class="field-label" for="adminToken">Admin token</label>
+        <div class="token-field">
+          <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="••••••••••" aria-describedby="loginError">
+          <button class="token-toggle" id="toggleToken" type="button" aria-label="Zobrazit token" title="Zobrazit / skrýt token">👁</button>
+        </div>
+        <p class="hint" id="capsHint" hidden>⚠ Caps Lock je zapnutý</p>
+        <label class="remember"><input type="checkbox" id="rememberToken" checked> Zapamatovat si mě na tomto zařízení</label>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <button class="btn primary login-submit" id="loginBtn" type="submit">
+          <span class="spinner" aria-hidden="true"></span><span>Přihlásit se</span>
+        </button>
+      </form>
+      <p class="login-foot">Token se ukládá pouze v tomto prohlížeči, nikam se neposílá v adrese.</p>
+    </section>
+  </main>
+
+  <!-- ============ DASHBOARD ============ -->
+  <main id="dashboardView" class="dash" hidden>
+    <div class="wrap">
+      <div class="dash-head">
+        <div>
+          <span class="pill">Přehled</span>
+          <h1>Dobrý den, administrátore</h1>
+          <div class="meta"><span class="meta-dot"></span><span id="lastUpdated">Načítám data…</span></div>
+        </div>
+        <button class="btn primary" id="refreshBtn2" type="button">
+          <span class="btn-glyph" aria-hidden="true">⟳</span><span class="spinner" aria-hidden="true"></span><span>Obnovit data</span>
+        </button>
+      </div>
+
+      <div class="alert-banner" id="alertBanner" hidden></div>
+
+      <div class="kpi-grid" id="statsCards"></div>
+
+      <div class="panels">
+        <section class="card">
+          <div class="card-head"><h2>Registrace podle role</h2><small>kdo má o projekt zájem</small></div>
+          <div id="roleChart"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Registrace podle zdroje</h2><small>odkud lidé přicházejí</small></div>
+          <div id="sourceChart"></div>
+        </section>
+      </div>
+
+      <section class="data-card">
+        <div class="data-head">
+          <div class="tabs" role="tablist" aria-label="Sekce administrace">
+            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="registrations">
+              Registrace <span class="tab-count" id="regCount">0</span>
+            </button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="contacts">
+              Zprávy <span class="tab-count" id="msgCount">0</span> <span class="tab-dot" id="msgDot" hidden></span>
+            </button>
+          </div>
+          <div class="tools">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <input id="searchInput" type="search" placeholder="Hledat jméno, email, roli…" aria-label="Hledat v záznamech">
+              <kbd>/</kbd>
+            </div>
+            <div class="chips" id="statusFilters"></div>
+          </div>
+        </div>
+        <div class="list-meta" id="listMeta"></div>
+
+        <div id="registrationsPanel">
+          <div class="table-wrap">
+            <table class="data" id="registrationsTable">
+              <thead>
+                <tr>
+                  <th>Osoba</th>
+                  <th>Role</th>
+                  <th class="col-md">Zdroj</th>
+                  <th class="col-lg">Poznámka</th>
+                  <th class="col-md">Datum</th>
+                  <th>Stav</th>
+                  <th style="text-align:right;">Akce</th>
+                </tr>
+              </thead>
+              <tbody id="regBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="contactsPanel" hidden>
+          <div class="msg-grid" id="msgGrid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Detail modal -->
+  <div class="modal" id="detailModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="modal-head">
+        <h2 id="detailTitle">Detail</h2>
+        <button class="modal-x" type="button" data-close="detail" aria-label="Zavřít">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+      <div class="modal-foot" id="detailFoot"></div>
     </div>
   </div>
 
-  <!-- Dashboard -->
-  <div id="dashboardView" class="admin-container" style="display:none;">
-    <div class="admin-header">
-      <h1>Admin panel</h1>
-      <button class="btn btn-secondary" onclick="logout()">Odhlásit se</button>
-    </div>
-
-    <div class="admin-stats" id="statsCards"></div>
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px;" class="charts-grid">
-      <div class="glass" style="padding:24px;">
-        <h3 style="margin-bottom:16px;">Registrace podle role</h3>
-        <div id="roleChart"></div>
+  <!-- Confirm modal -->
+  <div class="modal" id="confirmModal" hidden>
+    <div class="modal-card sm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Smazat záznam?</h2>
+        <button class="modal-x" type="button" data-close="confirm" aria-label="Zavřít">✕</button>
       </div>
-      <div class="glass" style="padding:24px;">
-        <h3 style="margin-bottom:16px;">Registrace podle zdroje</h3>
-        <div id="sourceChart"></div>
-      </div>
-    </div>
-
-    <div class="admin-tabs">
-      <button class="admin-tab active" onclick="showTab('registrations')">Registrace</button>
-      <button class="admin-tab" onclick="showTab('contacts')">Zprávy</button>
-    </div>
-
-    <div id="registrationsTab">
-      <div style="overflow-x:auto;">
-        <table class="data-table" id="registrationsTable">
-          <thead><tr><th>Jméno</th><th>Email</th><th>Zdroj</th><th>Role</th><th>Poznámka</th><th>Datum</th><th>Status</th><th>Akce</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div id="contactsTab" style="display:none;">
-      <div style="overflow-x:auto;">
-        <table class="data-table" id="contactsTable">
-          <thead><tr><th>Jméno</th><th>Email</th><th>Zpráva</th><th>Datum</th><th>Status</th><th>Akce</th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <div class="modal-body"><p id="confirmText" class="detail-text"></p></div>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-close="confirm">Zrušit</button>
+        <button class="btn danger" type="button" id="confirmYes">Smazat</button>
       </div>
     </div>
   </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="wrap" style="padding-top:110px;">Administrace potřebuje zapnutý JavaScript.</div>
+  </noscript>
 
   <script>
-    const API = '';
-    let token = localStorage.getItem('adminToken') || '';
+    (function () {
+      'use strict';
 
-    function esc(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+      const API = '';
+      const LS_KEY = 'tabule.admin.token';
 
-    function login() {
-      token = document.getElementById('adminToken').value;
-      fetch(API + '/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + token } })
-        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-        .then(() => { localStorage.setItem('adminToken', token); showDashboard(); })
-        .catch(() => { document.getElementById('loginError').style.display = 'block'; });
-    }
+      const STATUS = {
+        pending:  { label: 'Čeká na schválení', cls: 'pending' },
+        approved: { label: 'Schváleno', cls: 'approved' },
+        active:   { label: 'Aktivní', cls: 'approved' },
+        rejected: { label: 'Zamítnuto', cls: 'rejected' },
+        unread:   { label: 'Nepřečteno', cls: 'pending' },
+        read:     { label: 'Přečteno', cls: 'approved' }
+      };
+      const ROLES = {
+        student: 'Student', ucitel: 'Učitel', zajemce: 'Zájemce o železnici',
+        vedeni: 'Vedení školy', vyvojar: 'Vývojář', jine: 'Jiné', admin: 'Administrátor'
+      };
+      const SOURCES = {
+        skola: 'Škola', 'socialni-site': 'Sociální sítě', internet: 'Internet',
+        kamarad: 'Kamarád', jine: 'Jiné', admin: 'Administrace', google: 'Google', neuvedeno: 'Neuvedeno'
+      };
+      const FILTERS = {
+        registrations: [
+          { id: 'all', label: 'Vše' },
+          { id: 'pending', label: 'Čekající' },
+          { id: 'approved', label: 'Schválené' },
+          { id: 'rejected', label: 'Zamítnuté' }
+        ],
+        contacts: [
+          { id: 'all', label: 'Vše' },
+          { id: 'unread', label: 'Nepřečtené' },
+          { id: 'read', label: 'Přečtené' }
+        ]
+      };
 
-    function logout() {
-      token = '';
-      localStorage.removeItem('adminToken');
-      document.getElementById('dashboardView').style.display = 'none';
-      document.getElementById('loginView').style.display = 'block';
-    }
+      const state = { tab: 'registrations', query: '', status: 'all', registrations: [], contacts: [], stats: null };
+      let token = localStorage.getItem(LS_KEY) || sessionStorage.getItem(LS_KEY) || '';
+      let detail = null;
+      let confirmAction = null;
+      let toastTimer = null;
+      let autoTimer = null;
+      let refreshing = false;
 
-    function showDashboard() {
-      document.getElementById('loginView').style.display = 'none';
-      document.getElementById('dashboardView').style.display = 'block';
-      loadStats();
-      loadRegistrations();
-      loadContacts();
-    }
+      const $ = (sel, root) => (root || document).querySelector(sel);
+      const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-    function authHeaders() { return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }; }
+      const loginView = $('#loginView');
+      const dashboard = $('#dashboardView');
+      const loginCard = $('#loginCard');
+      const loginForm = $('#loginForm');
+      const tokenInput = $('#adminToken');
+      const loginError = $('#loginError');
+      const loginBtn = $('#loginBtn');
+      const capsHint = $('#capsHint');
+      const statsCards = $('#statsCards');
+      const alertBanner = $('#alertBanner');
+      const roleChart = $('#roleChart');
+      const sourceChart = $('#sourceChart');
+      const regBody = $('#regBody');
+      const msgGrid = $('#msgGrid');
+      const searchInput = $('#searchInput');
+      const statusFilters = $('#statusFilters');
+      const listMeta = $('#listMeta');
+      const detailModal = $('#detailModal');
+      const detailTitle = $('#detailTitle');
+      const detailBody = $('#detailBody');
+      const detailFoot = $('#detailFoot');
+      const confirmModal = $('#confirmModal');
+      const confirmText = $('#confirmText');
+      const confirmYes = $('#confirmYes');
+      const toastEl = $('#toast');
 
-    async function loadStats() {
-      const res = await fetch(API + '/api/admin/stats', { headers: authHeaders() });
-      const data = await res.json();
-      document.getElementById('statsCards').innerHTML = `
-        <div class="stat-card"><div class="number">${data.totalRegistrations}</div><div class="label">Registrace</div></div>
-        <div class="stat-card"><div class="number">${data.pendingRegistrations}</div><div class="label">Čekající</div></div>
-        <div class="stat-card"><div class="number">${data.totalContacts}</div><div class="label">Zprávy</div></div>
-        <div class="stat-card"><div class="number">${data.unreadContacts}</div><div class="label">Nepřečtené</div></div>
-      `;
-
-      // Role chart
-      const roles = data.roles || {};
-      const maxRole = Math.max(...Object.values(roles), 1);
-      document.getElementById('roleChart').innerHTML = Object.entries(roles).map(([k,v]) =>
-        `<div class="chart-bar"><span class="bar-label">${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/maxRole*100)}%"></div></div><span class="bar-value">${v}</span></div>`
-      ).join('') || '<p style="color:var(--text-muted);">Žádná data</p>';
-
-      // Source chart
-      const sources = data.sources || {};
-      const maxSrc = Math.max(...Object.values(sources), 1);
-      document.getElementById('sourceChart').innerHTML = Object.entries(sources).map(([k,v]) =>
-        `<div class="chart-bar"><span class="bar-label">${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/maxSrc*100)}%;background:linear-gradient(90deg,var(--secondary),var(--secondary-light));"></div></div><span class="bar-value">${v}</span></div>`
-      ).join('') || '<p style="color:var(--text-muted);">Žádná data</p>';
-    }
-
-    async function loadRegistrations() {
-      const res = await fetch(API + '/api/admin/registrations', { headers: authHeaders() });
-      const data = await res.json();
-      const tbody = document.querySelector('#registrationsTable tbody');
-      if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Žádné registrace</td></tr>';
-        return;
+      /* ---------- helpers ---------- */
+      function esc(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
-      tbody.innerHTML = '';
-      data.forEach(r => {
-        const tr = document.createElement('tr');
-        const cells = [
-          esc(r.firstName) + ' ' + esc(r.lastName),
-          esc(r.email),
-          esc(r.source),
-          esc(r.role),
-          esc(r.message || '—'),
-          new Date(r.createdAt).toLocaleString('cs-CZ'),
-          '<span class="status-badge status-' + esc(r.status) + '">' + esc(r.status) + '</span>'
-        ];
-        cells.forEach(c => {
-          const td = document.createElement('td');
-          td.innerHTML = c;
-          tr.appendChild(td);
-        });
-        const actionsTd = document.createElement('td');
-        actionsTd.className = 'actions';
-        const approveBtn = document.createElement('button');
-        approveBtn.className = 'btn-sm btn-approve';
-        approveBtn.textContent = '✓';
-        approveBtn.onclick = () => updateStatus('registration', r.id, 'approved');
-        const rejectBtn = document.createElement('button');
-        rejectBtn.className = 'btn-sm btn-reject';
-        rejectBtn.textContent = '✗';
-        rejectBtn.onclick = () => updateStatus('registration', r.id, 'rejected');
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'btn-sm btn-delete';
-        deleteBtn.textContent = '🗑';
-        deleteBtn.onclick = () => deleteEntry('registration', r.id);
-        actionsTd.appendChild(approveBtn);
-        actionsTd.appendChild(rejectBtn);
-        actionsTd.appendChild(deleteBtn);
-        tr.appendChild(actionsTd);
-        tbody.appendChild(tr);
-      });
-    }
-
-    async function loadContacts() {
-      const res = await fetch(API + '/api/admin/contacts', { headers: authHeaders() });
-      const data = await res.json();
-      const tbody = document.querySelector('#contactsTable tbody');
-      if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Žádné zprávy</td></tr>';
-        return;
+      const dateFmt = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      function fmtDate(iso) {
+        const d = new Date(iso);
+        return isNaN(d.getTime()) ? '—' : dateFmt.format(d);
       }
-      tbody.innerHTML = '';
-      data.forEach(c => {
-        const tr = document.createElement('tr');
-        const cells = [
-          esc(c.name),
-          esc(c.email),
-          esc(c.message),
-          new Date(c.createdAt).toLocaleString('cs-CZ'),
-          '<span class="status-badge status-' + esc(c.status) + '">' + esc(c.status) + '</span>'
-        ];
-        cells.forEach(cell => {
-          const td = document.createElement('td');
-          td.innerHTML = cell;
-          tr.appendChild(td);
+      function initials(name) {
+        const parts = String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
+        return parts.map(p => p[0]).join('').toUpperCase() || '?';
+      }
+      const ICON_TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg>';
+      const roleLabel = v => ROLES[v] || v || 'Neuvedeno';
+      const sourceLabel = v => SOURCES[v] || v || 'Neuvedeno';
+      const fullName = r => [r.firstName, r.lastName].filter(Boolean).join(' ').trim() || r.name || 'Bez jména';
+      function statusBadge(status) {
+        const s = STATUS[status] || { label: status || 'Neznámý', cls: 'muted' };
+        return '<span class="status-badge ' + s.cls + '">' + esc(s.label) + '</span>';
+      }
+      function plural(n, one, few, many) {
+        if (n === 1) return one;
+        if (n >= 2 && n <= 4) return few;
+        return many;
+      }
+      function toast(message, type) {
+        toastEl.textContent = message;
+        toastEl.className = 'toast show' + (type === 'error' ? ' error' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 4000);
+      }
+
+      /* ---------- auth ---------- */
+      function showLoginError(message) {
+        loginError.textContent = message;
+        loginError.hidden = false;
+        loginCard.classList.remove('shake');
+        void loginCard.offsetWidth;
+        loginCard.classList.add('shake');
+      }
+      function clearLoginError() {
+        loginError.hidden = true;
+        loginError.textContent = '';
+      }
+      function busyLogin(on) {
+        loginBtn.disabled = on;
+        loginBtn.classList.toggle('is-busy', on);
+      }
+      async function handleLogin(event) {
+        event.preventDefault();
+        const value = tokenInput.value.trim();
+        if (!value) { showLoginError('Zadej administrátorský token.'); tokenInput.focus(); return; }
+        clearLoginError();
+        busyLogin(true);
+        try {
+          const res = await fetch(API + '/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + value } });
+          if (!res.ok) throw new Error('bad-token');
+          token = value;
+          const remember = $('#rememberToken').checked;
+          localStorage.removeItem(LS_KEY);
+          sessionStorage.removeItem(LS_KEY);
+          (remember ? localStorage : sessionStorage).setItem(LS_KEY, value);
+          tokenInput.value = '';
+          await showDashboard();
+        } catch (err) {
+          showLoginError(err && err.message === 'bad-token'
+            ? 'Neplatný token. Zkontroluj ADMIN_TOKEN a zkus to znovu.'
+            : 'Přihlášení se nepodařilo. Zkontroluj připojení a zkus to znovu.');
+          tokenInput.select();
+        } finally {
+          busyLogin(false);
+        }
+      }
+      function logout(message) {
+        token = '';
+        localStorage.removeItem(LS_KEY);
+        sessionStorage.removeItem(LS_KEY);
+        stopAutoRefresh();
+        closeDetail();
+        closeConfirm();
+        dashboard.hidden = true;
+        loginView.hidden = false;
+        document.body.classList.remove('is-auth');
+        state.registrations = [];
+        state.contacts = [];
+        state.stats = null;
+        if (message) showLoginError(message); else clearLoginError();
+        tokenInput.value = '';
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        setTimeout(() => tokenInput.focus(), 60);
+      }
+      async function showDashboard() {
+        loginView.hidden = true;
+        dashboard.hidden = false;
+        document.body.classList.add('is-auth');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        await refreshAll();
+        startAutoRefresh();
+      }
+      function authHeaders() {
+        return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+      }
+      async function api(path, options) {
+        const opts = options || {};
+        const res = await fetch(API + path, {
+          ...opts,
+          headers: Object.assign({}, authHeaders(), opts.headers || {})
         });
-        const actionsTd = document.createElement('td');
-        actionsTd.className = 'actions';
-        const readBtn = document.createElement('button');
-        readBtn.className = 'btn-sm btn-approve';
-        readBtn.textContent = '✓';
-        readBtn.onclick = () => updateStatus('contact', c.id, 'read');
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'btn-sm btn-delete';
-        deleteBtn.textContent = '🗑';
-        deleteBtn.onclick = () => deleteEntry('contact', c.id);
-        actionsTd.appendChild(readBtn);
-        actionsTd.appendChild(deleteBtn);
-        tr.appendChild(actionsTd);
-        tbody.appendChild(tr);
+        if (res.status === 401) {
+          logout('Platnost tokenu vypršela. Přihlas se znovu.');
+          const err = new Error('unauthorized');
+          throw err;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+
+      /* ---------- data ---------- */
+      async function refreshAll() {
+        if (!token || refreshing) return;
+        refreshing = true;
+        setRefreshBusy(true);
+        try {
+          const results = await Promise.all([
+            api('/api/admin/stats'),
+            api('/api/admin/registrations'),
+            api('/api/admin/contacts')
+          ]);
+          state.stats = results[0] || {};
+          state.registrations = Array.isArray(results[1]) ? results[1] : [];
+          state.contacts = Array.isArray(results[2]) ? results[2] : [];
+          renderEverything();
+          $('#lastUpdated').textContent = 'Aktualizováno ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+        } catch (err) {
+          if (err.message !== 'unauthorized') toast('Data se nepodařilo načíst. Zkus to znovu.', 'error');
+        } finally {
+          refreshing = false;
+          setRefreshBusy(false);
+        }
+      }
+      function setRefreshBusy(on) {
+        [$('#refreshBtn'), $('#refreshBtn2')].forEach(btn => {
+          if (!btn) return;
+          btn.classList.toggle('is-busy', on);
+          btn.disabled = on;
+        });
+      }
+      function startAutoRefresh() {
+        stopAutoRefresh();
+        autoTimer = setInterval(() => {
+          if (!dashboard.hidden && document.visibilityState === 'visible' && !detail && confirmModal.hidden) refreshAll();
+        }, 60000);
+      }
+      function stopAutoRefresh() {
+        if (autoTimer) clearInterval(autoTimer);
+        autoTimer = null;
+      }
+
+      /* ---------- render: stats + charts ---------- */
+      function kpiCard(opts) {
+        return '<button type="button" class="kpi ' + opts.tone + '" data-goto="' + opts.goto + '" data-filter="' + opts.filter + '">'
+          + '<span class="kpi-icon" aria-hidden="true">' + opts.icon + '</span>'
+          + '<span><span class="kpi-value">' + esc(opts.value) + '</span>'
+          + '<span class="kpi-label">' + esc(opts.label) + '</span>'
+          + '<span class="kpi-note">' + esc(opts.note) + '</span></span>'
+          + '</button>';
+      }
+      function renderStats() {
+        const s = state.stats || {};
+        const total = Number(s.totalRegistrations) || 0;
+        const pending = Number(s.pendingRegistrations) || 0;
+        const messages = Number(s.totalContacts) || 0;
+        const unread = Number(s.unreadContacts) || 0;
+        statsCards.innerHTML = [
+          kpiCard({ icon: '📋', value: total, label: 'Registrace', note: 'celkem v systému', tone: '', goto: 'registrations', filter: 'all' }),
+          kpiCard({ icon: '⏳', value: pending, label: 'Čekající', note: pending ? 'čekají na vyřízení' : 'vše vyřízeno', tone: 'amber', goto: 'registrations', filter: 'pending' }),
+          kpiCard({ icon: '💬', value: messages, label: 'Zprávy', note: 'z kontaktního formuláře', tone: 'green', goto: 'contacts', filter: 'all' }),
+          kpiCard({ icon: '🔔', value: unread, label: 'Nepřečtené', note: unread ? 'nové zprávy' : 'žádné nové', tone: 'red', goto: 'contacts', filter: 'unread' })
+        ].join('');
+
+        const dot = $('#msgDot');
+        if (dot) dot.hidden = !unread;
+
+        renderAlert(pending, unread);
+      }
+      function renderAlert(pending, unread) {
+        if (!pending && !unread) { alertBanner.hidden = true; return; }
+        const parts = [];
+        if (pending) parts.push(pending + ' ' + plural(pending, 'nová registrace', 'nové registrace', 'nových registrací'));
+        if (unread) parts.push(unread + ' ' + plural(unread, 'nepřečtená zpráva', 'nepřečtené zprávy', 'nepřečtených zpráv'));
+        const sentence = 'Máš ' + parts.join(' a ') + '.';
+        alertBanner.hidden = false;
+        alertBanner.innerHTML =
+          '<span class="alert-icon" aria-hidden="true">🔔</span>'
+          + '<div><strong>' + esc(sentence) + '</strong><small>Klikni a rovnou je vyřiď.</small></div>'
+          + '<div class="alert-actions">'
+          + (pending ? '<button class="btn ghost" type="button" data-goto="registrations" data-filter="pending">Zobrazit registrace</button>' : '')
+          + (unread ? '<button class="btn ghost" type="button" data-goto="contacts" data-filter="unread">Zobrazit zprávy</button>' : '')
+          + '</div>';
+      }
+      function renderChart(target, data, colorClass, labeler) {
+        const entries = Object.entries(data || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]);
+        if (!entries.length) { target.innerHTML = '<p class="empty-mini">Zatím žádná data.</p>'; return; }
+        const max = Math.max.apply(null, entries.map(([, v]) => Number(v)) || [1]);
+        const total = entries.reduce((sum, [, v]) => sum + Number(v), 0);
+        target.innerHTML = entries.map(([key, value]) => {
+          const n = Number(value) || 0;
+          const pct = total ? Math.round(n / total * 100) : 0;
+          return '<div class="bar-row">'
+            + '<span class="bar-label" title="' + esc(labeler(key)) + '">' + esc(labeler(key)) + '</span>'
+            + '<span class="bar-track"><span class="bar-fill ' + colorClass + '" style="width:' + Math.max(4, Math.round(n / max * 100)) + '%"></span></span>'
+            + '<span class="bar-value">' + n + '<small>' + pct + ' %</small></span>'
+            + '</div>';
+        }).join('');
+      }
+      function renderCharts() {
+        const s = state.stats || {};
+        renderChart(roleChart, s.roles, '', roleLabel);
+        renderChart(sourceChart, s.sources, 'green', sourceLabel);
+      }
+
+      /* ---------- render: lists ---------- */
+      function matchesStatus(status, filter, type) {
+        if (filter === 'all') return true;
+        if (type === 'registration' && filter === 'approved') return status === 'approved' || status === 'active';
+        return status === filter;
+      }
+      function filteredRegistrations() {
+        const q = state.query.trim().toLowerCase();
+        return state.registrations
+          .filter(r => matchesStatus(r.status, state.status, 'registration'))
+          .filter(r => !q || [r.firstName, r.lastName, r.email, r.role, r.source, r.message].join(' ').toLowerCase().includes(q))
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      }
+      function filteredContacts() {
+        const q = state.query.trim().toLowerCase();
+        return state.contacts
+          .filter(c => matchesStatus(c.status, state.status, 'contact'))
+          .filter(c => !q || [c.name, c.email, c.message].join(' ').toLowerCase().includes(q))
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      }
+      function emptyRow(colspan, icon, title, text) {
+        return '<tr><td colspan="' + colspan + '"><div class="empty"><span class="empty-icon">' + icon + '</span><strong>'
+          + esc(title) + '</strong><span>' + esc(text) + '</span></div></td></tr>';
+      }
+      function actionButtons(type, item) {
+        if (type === 'registration') {
+          const approve = (item.status !== 'approved' && item.status !== 'active')
+            ? '<button class="icon-btn ok" type="button" data-action="approve" data-id="' + esc(item.id) + '" title="Schválit" aria-label="Schválit">✓</button>' : '';
+          const reject = item.status !== 'rejected'
+            ? '<button class="icon-btn no" type="button" data-action="reject" data-id="' + esc(item.id) + '" title="Zamítnout" aria-label="Zamítnout">✕</button>' : '';
+          return approve + reject + '<button class="icon-btn danger" type="button" data-action="delete" data-id="' + esc(item.id) + '" title="Smazat" aria-label="Smazat">' + ICON_TRASH + '</button>';
+        }
+        const read = item.status !== 'read'
+          ? '<button class="icon-btn ok" type="button" data-action="read" data-id="' + esc(item.id) + '" title="Označit jako přečtené" aria-label="Označit jako přečtené">✓</button>' : '';
+        return read + '<button class="icon-btn danger" type="button" data-action="delete" data-id="' + esc(item.id) + '" title="Smazat" aria-label="Smazat">' + ICON_TRASH + '</button>';
+      }
+      function renderRegistrations() {
+        const rows = filteredRegistrations();
+        listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.registrations.length + ' registrací';
+        if (!rows.length) {
+          regBody.innerHTML = emptyRow(7, '📋', state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné registrace',
+            state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Jakmile se někdo zaregistruje, objeví se tady.');
+          return;
+        }
+        regBody.innerHTML = rows.map(r => {
+          const name = fullName(r);
+          const msg = r.message ? esc(r.message) : '<span class="dim">—</span>';
+          return '<tr data-id="' + esc(r.id) + '" tabindex="0">'
+            + '<td><div class="person"><span class="avatar">' + esc(initials(name)) + '</span>'
+            + '<span class="person-text"><strong>' + esc(name) + '</strong><small>' + esc(r.email) + '</small></span></div></td>'
+            + '<td><span class="tag">' + esc(roleLabel(r.role)) + '</span></td>'
+            + '<td class="col-md"><span class="tag tag-muted">' + esc(sourceLabel(r.source)) + '</span></td>'
+            + '<td class="col-lg note"><span title="' + esc(r.message || '') + '">' + msg + '</span></td>'
+            + '<td class="col-md nowrap">' + esc(fmtDate(r.createdAt)) + '</td>'
+            + '<td>' + statusBadge(r.status) + '</td>'
+            + '<td class="actions">' + actionButtons('registration', r) + '</td>'
+            + '</tr>';
+        }).join('');
+      }
+      function renderContacts() {
+        const rows = filteredContacts();
+        listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.contacts.length + ' zpráv';
+        if (!rows.length) {
+          msgGrid.innerHTML = '<div class="empty" style="grid-column:1/-1;"><span class="empty-icon">💬</span><strong>'
+            + (state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné zprávy')
+            + '</strong><span>' + (state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Zprávy z kontaktního formuláře se objeví tady.') + '</span></div>';
+          return;
+        }
+        msgGrid.innerHTML = rows.map(c => {
+          const unread = c.status !== 'read';
+          return '<article class="msg-card' + (unread ? ' unread' : '') + '" data-id="' + esc(c.id) + '" tabindex="0">'
+            + '<div class="msg-head"><span class="avatar">' + esc(initials(c.name)) + '</span>'
+            + '<span class="person-text"><strong>' + esc(c.name || 'Bez jména') + '</strong><small>' + esc(c.email) + '</small></span>'
+            + statusBadge(c.status) + '</div>'
+            + '<p class="msg-text">' + esc(c.message) + '</p>'
+            + '<div class="msg-foot"><span class="date">' + esc(fmtDate(c.createdAt)) + '</span>'
+            + '<div class="msg-actions">'
+            + (unread ? '<button type="button" data-action="read" data-id="' + esc(c.id) + '">Přečteno</button>' : '')
+            + '<button type="button" class="danger" data-action="delete" data-id="' + esc(c.id) + '">Smazat</button>'
+            + '</div></div></article>';
+        }).join('');
+      }
+      function renderFilters() {
+        const filters = FILTERS[state.tab] || FILTERS.registrations;
+        statusFilters.innerHTML = filters.map(f =>
+          '<button type="button" class="chip' + (state.status === f.id ? ' active' : '') + '" data-status="' + f.id + '">' + esc(f.label) + '</button>'
+        ).join('');
+      }
+      function renderEverything() {
+        renderStats();
+        renderCharts();
+        $('#regCount').textContent = state.registrations.length;
+        $('#msgCount').textContent = state.contacts.length;
+        renderFilters();
+        renderList();
+      }
+      function renderList() {
+        if (state.tab === 'registrations') renderRegistrations();
+        else renderContacts();
+      }
+
+      /* ---------- tabs / filters ---------- */
+      function switchTab(tab) {
+        if (tab !== 'registrations' && tab !== 'contacts') return;
+        state.tab = tab;
+        state.status = 'all';
+        $$('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        $('#registrationsPanel').hidden = tab !== 'registrations';
+        $('#contactsPanel').hidden = tab !== 'contacts';
+        searchInput.placeholder = tab === 'registrations' ? 'Hledat jméno, email, roli…' : 'Hledat jméno, email…';
+        renderFilters();
+        renderList();
+      }
+      function gotoList(tab, filter) {
+        switchTab(tab);
+        state.status = filter || 'all';
+        renderFilters();
+        renderList();
+      }
+
+      /* ---------- detail ---------- */
+      function findItem(type, id) {
+        const list = type === 'registration' ? state.registrations : state.contacts;
+        return list.find(item => item.id === id) || null;
+      }
+      function openDetail(type, id) {
+        const item = findItem(type, id);
+        if (!item) return;
+        detail = { type: type, id: id };
+        const isReg = type === 'registration';
+        const name = isReg ? fullName(item) : (item.name || 'Bez jména');
+        detailTitle.textContent = isReg ? 'Detail registrace' : 'Detail zprávy';
+        detailBody.innerHTML =
+          '<div class="detail-person"><span class="avatar avatar-lg">' + esc(initials(name)) + '</span>'
+          + '<div><h3>' + esc(name) + '</h3><a href="mailto:' + esc(item.email) + '">' + esc(item.email) + '</a></div>'
+          + statusBadge(item.status) + '</div>'
+          + (isReg ? '<div class="detail-tags"><span class="tag">' + esc(roleLabel(item.role)) + '</span><span class="tag tag-muted">' + esc(sourceLabel(item.source)) + '</span></div>' : '')
+          + '<div class="detail-section"><h4>' + (isReg ? 'Poznámka' : 'Zpráva') + '</h4>'
+          + '<p class="detail-text">' + (item.message ? esc(item.message) : '<span class="dim">Bez poznámky.</span>') + '</p></div>'
+          + '<div class="detail-meta"><div><span>Datum</span><strong>' + esc(fmtDate(item.createdAt)) + '</strong></div>'
+          + '<div><span>ID záznamu</span><strong class="mono">' + esc(item.id) + '</strong></div></div>';
+        detailFoot.innerHTML = isReg
+          ? ((item.status !== 'approved' && item.status !== 'active' ? '<button class="btn primary" type="button" data-action="approve" data-id="' + esc(item.id) + '">✓ Schválit</button>' : '')
+            + (item.status !== 'rejected' ? '<button class="btn ghost" type="button" data-action="reject" data-id="' + esc(item.id) + '">✕ Zamítnout</button>' : '')
+            + '<button class="btn danger" type="button" data-action="delete" data-id="' + esc(item.id) + '">' + ICON_TRASH + ' Smazat</button>')
+          : ((item.status !== 'read' ? '<button class="btn primary" type="button" data-action="read" data-id="' + esc(item.id) + '">✓ Označit přečtené</button>' : '')
+            + '<button class="btn danger" type="button" data-action="delete" data-id="' + esc(item.id) + '">' + ICON_TRASH + ' Smazat</button>');
+        detailModal.hidden = false;
+        document.body.classList.add('modal-open');
+        const closeBtn = $('.modal-x', detailModal);
+        if (closeBtn) closeBtn.focus();
+      }
+      function closeDetail() {
+        detailModal.hidden = true;
+        detail = null;
+        if (confirmModal.hidden) document.body.classList.remove('modal-open');
+      }
+      function askDelete(type, id) {
+        const item = findItem(type, id);
+        if (!item) return;
+        const name = type === 'registration' ? fullName(item) : (item.name || 'tento záznam');
+        confirmText.textContent = 'Opravdu smazat „' + name + '“? Tuto akci nelze vrátit.';
+        confirmAction = { type: type, id: id };
+        closeDetail();
+        confirmModal.hidden = false;
+        document.body.classList.add('modal-open');
+        confirmYes.focus();
+      }
+      function closeConfirm() {
+        confirmModal.hidden = true;
+        confirmAction = null;
+        if (detailModal.hidden) document.body.classList.remove('modal-open');
+      }
+
+      /* ---------- actions ---------- */
+      async function setStatus(type, id, status) {
+        try {
+          await api('/api/admin/update-status', { method: 'POST', body: JSON.stringify({ type: type, id: id, status: status }) });
+          const message = status === 'read' ? 'Zpráva označena jako přečtená.'
+            : status === 'approved' ? 'Registrace schválena.'
+            : status === 'rejected' ? 'Registrace zamítnuta.' : 'Stav uložen.';
+          toast(message);
+          closeDetail();
+          await refreshAll();
+        } catch (err) {
+          if (err.message !== 'unauthorized') toast('Změnu se nepodařilo uložit.', 'error');
+        }
+      }
+      async function doDelete() {
+        if (!confirmAction) return;
+        const action = confirmAction;
+        closeConfirm();
+        try {
+          await api('/api/admin/delete', { method: 'POST', body: JSON.stringify({ type: action.type, id: action.id }) });
+          toast('Záznam byl smazán.');
+          closeDetail();
+          await refreshAll();
+        } catch (err) {
+          if (err.message !== 'unauthorized') toast('Smazání se nepodařilo.', 'error');
+        }
+      }
+      function handleAction(action, type, id) {
+        if (action === 'approve') return setStatus(type, id, 'approved');
+        if (action === 'reject') return setStatus(type, id, 'rejected');
+        if (action === 'read') return setStatus(type, id, 'read');
+        if (action === 'delete') return askDelete(type, id);
+      }
+
+      /* ---------- events ---------- */
+      loginForm.addEventListener('submit', handleLogin);
+      $('#toggleToken').addEventListener('click', function () {
+        const visible = tokenInput.type === 'text';
+        tokenInput.type = visible ? 'password' : 'text';
+        this.textContent = visible ? '👁' : '🙈';
+        this.setAttribute('aria-label', visible ? 'Zobrazit token' : 'Skrýt token');
+        tokenInput.focus();
       });
-    }
-
-    async function updateStatus(type, id, status) {
-      await fetch(API + '/api/admin/update-status', {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ type, id, status })
+      tokenInput.addEventListener('input', clearLoginError);
+      tokenInput.addEventListener('keyup', function (event) {
+        const on = event.getModifierState && event.getModifierState('CapsLock');
+        capsHint.hidden = !on;
       });
-      loadStats(); loadRegistrations(); loadContacts();
-    }
+      tokenInput.addEventListener('blur', function () { capsHint.hidden = true; });
 
-    async function deleteEntry(type, id) {
-      if (!confirm('Opravdu smazat?')) return;
-      await fetch(API + '/api/admin/delete', {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ type, id })
+      $('#logoutBtn').addEventListener('click', function () { logout(); });
+      $('#refreshBtn').addEventListener('click', refreshAll);
+      $('#refreshBtn2').addEventListener('click', refreshAll);
+
+      $$('.tab-btn').forEach(btn => btn.addEventListener('click', function () { switchTab(this.dataset.tab); }));
+
+      statusFilters.addEventListener('click', function (event) {
+        const chip = event.target.closest('.chip[data-status]');
+        if (!chip) return;
+        state.status = chip.dataset.status;
+        renderFilters();
+        renderList();
       });
-      loadStats(); loadRegistrations(); loadContacts();
-    }
 
-    function showTab(tab) {
-      document.getElementById('registrationsTab').style.display = tab === 'registrations' ? 'block' : 'none';
-      document.getElementById('contactsTab').style.display = tab === 'contacts' ? 'block' : 'none';
-      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
-      event.target.classList.add('active');
-    }
+      searchInput.addEventListener('input', function () {
+        state.query = this.value;
+        renderList();
+      });
 
-    // Auto-login if token exists
-    if (token) {
-      fetch(API + '/api/admin/stats', { headers: authHeaders() })
-        .then(r => { if (r.ok) showDashboard(); })
-        .catch(() => {});
-    }
+      statsCards.addEventListener('click', function (event) {
+        const card = event.target.closest('[data-goto]');
+        if (!card) return;
+        gotoList(card.dataset.goto, card.dataset.filter);
+      });
+      alertBanner.addEventListener('click', function (event) {
+        const btn = event.target.closest('[data-goto]');
+        if (!btn) return;
+        gotoList(btn.dataset.goto, btn.dataset.filter);
+      });
 
-    // Enter key on login
-    document.getElementById('adminToken').addEventListener('keydown', e => {
-      if (e.key === 'Enter') login();
-    });
+      regBody.addEventListener('click', function (event) {
+        const btn = event.target.closest('[data-action]');
+        if (btn) {
+          event.stopPropagation();
+          handleAction(btn.dataset.action, 'registration', btn.dataset.id);
+          return;
+        }
+        const row = event.target.closest('tr[data-id]');
+        if (row) openDetail('registration', row.dataset.id);
+      });
+      regBody.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const row = event.target.closest('tr[data-id]');
+        if (!row) return;
+        event.preventDefault();
+        openDetail('registration', row.dataset.id);
+      });
+
+      msgGrid.addEventListener('click', function (event) {
+        const btn = event.target.closest('[data-action]');
+        if (btn) {
+          event.stopPropagation();
+          handleAction(btn.dataset.action, 'contact', btn.dataset.id);
+          return;
+        }
+        const card = event.target.closest('.msg-card[data-id]');
+        if (card) openDetail('contact', card.dataset.id);
+      });
+      msgGrid.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const card = event.target.closest('.msg-card[data-id]');
+        if (!card) return;
+        event.preventDefault();
+        openDetail('contact', card.dataset.id);
+      });
+
+      detailFoot.addEventListener('click', function (event) {
+        const btn = event.target.closest('[data-action]');
+        if (!btn || !detail) return;
+        handleAction(btn.dataset.action, detail.type, btn.dataset.id);
+      });
+
+      confirmYes.addEventListener('click', doDelete);
+
+      document.addEventListener('click', function (event) {
+        const closer = event.target.closest('[data-close]');
+        if (!closer) return;
+        if (closer.dataset.close === 'detail') closeDetail();
+        else closeConfirm();
+      });
+      [detailModal, confirmModal].forEach(function (modal) {
+        modal.addEventListener('click', function (event) {
+          if (event.target !== modal) return;
+          if (modal === detailModal) closeDetail(); else closeConfirm();
+        });
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          if (!confirmModal.hidden) return closeConfirm();
+          if (!detailModal.hidden) return closeDetail();
+        }
+        if (event.key === '/' && !dashboard.hidden) {
+          const tag = (event.target.tagName || '').toUpperCase();
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          event.preventDefault();
+          searchInput.focus();
+        }
+      });
+
+      /* ---------- mini board clock ---------- */
+      function tickClock() {
+        const el = document.getElementById('miniClock');
+        if (el) el.textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+      }
+      tickClock();
+      setInterval(tickClock, 30000);
+
+      /* ---------- init ---------- */
+      if (token) {
+        fetch(API + '/api/admin/stats', { headers: authHeaders() })
+          .then(function (res) { if (!res.ok) throw new Error('bad'); return showDashboard(); })
+          .catch(function () { logout(); });
+      } else {
+        setTimeout(function () { tokenInput.focus(); }, 80);
+      }
+    })();
   </script>
 </body>
 </html>
