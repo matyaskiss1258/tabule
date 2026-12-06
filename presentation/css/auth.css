@@ -2,9 +2,9 @@
 .auth-modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 10000;
   display: flex;
   align-items: center;
@@ -22,13 +22,13 @@
 .auth-modal {
   background: linear-gradient(160deg, rgba(17, 22, 51, 0.95) 0%, rgba(10, 14, 39, 0.98) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.05),
     0 24px 80px rgba(0, 0, 0, 0.5),
     0 0 60px rgba(0, 51, 102, 0.15);
   width: 90%;
-  max-width: 460px;
+  max-width: 480px;
   max-height: 92vh;
   overflow-y: auto;
   position: relative;
@@ -79,44 +79,41 @@
 
 .auth-tabs {
   display: flex;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0 4px;
+  gap: 4px;
+  padding: 6px;
+  margin: 6px 6px 0;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .auth-tab {
   flex: 1;
-  padding: 18px 16px;
+  padding: 10px 14px;
   border: none;
   background: none;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-dim);
   cursor: pointer;
-  position: relative;
-  transition: color 0.25s;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
   letter-spacing: 0.02em;
 }
 
 .auth-tab:hover {
   color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .auth-tab.active {
-  color: var(--text);
-}
-
-.auth-tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px; left: 25%; right: 25%;
-  height: 2px;
-  background: linear-gradient(90deg, var(--primary-light), var(--accent));
-  border-radius: 2px;
-  animation: fadeInUp 0.25s var(--ease-out);
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+  box-shadow: 0 4px 12px rgba(0, 51, 102, 0.35);
 }
 
 .auth-body {
-  padding: 28px 28px 24px;
+  padding: 32px 32px 28px;
 }
 
 .auth-form {
@@ -139,16 +136,22 @@
 
 .auth-field {
   position: relative;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-field label {
+  order: -1;
 }
 
 .auth-field input,
 .auth-field textarea,
 .auth-field select {
   width: 100%;
-  padding: 14px 14px 14px 44px;
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  padding: 12px 14px 12px 42px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   font-size: 0.95rem;
@@ -189,28 +192,13 @@
 }
 
 .auth-field label {
-  position: absolute;
-  left: 44px;
-  top: 14px;
+  display: block;
+  margin-bottom: 6px;
   color: var(--text-dim);
-  font-size: 0.9rem;
-  pointer-events: none;
-  transition: all 0.25s var(--ease-out);
-}
-
-.auth-field input:focus ~ label,
-.auth-field input:not(:placeholder-shown) ~ label,
-.auth-field textarea:focus ~ label,
-.auth-field textarea:not(:placeholder-shown) ~ label,
-.auth-field select:focus ~ label,
-.auth-field select:valid ~ label {
-  top: -9px;
-  left: 12px;
-  font-size: 0.72rem;
-  color: var(--primary-light);
-  background: rgba(17, 22, 51, 0.95);
-  padding: 0 6px;
-  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .auth-field .auth-field-icon {
@@ -292,7 +280,7 @@
   width: 100%;
   padding: 14px 24px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
   color: #fff;
   font-size: 0.95rem;
@@ -481,4 +469,28 @@
     padding: 20px;
   }
 }
+
+/* Stavová zpráva, chybová pole a poznámka pod formulářem */
+.auth-note {
+  margin: 0 0 14px;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.auth-field.invalid input,
+.auth-field.invalid textarea,
+.auth-field.invalid select {
+  border-color: rgba(220, 53, 69, 0.6);
+}
+
+.auth-field.invalid label {
+  color: #f87171;
+}
+
+.auth-field.invalid input:focus,
+.auth-field.invalid textarea:focus,
+.auth-field.invalid select:focus {
+  border-color: rgba(220, 53, 69, 0.75);
+  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.12);
 }

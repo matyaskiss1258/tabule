@@ -98,3 +98,18 @@
 .stagger.visible > *:nth-child(5) { transition-delay: 0.5s; opacity: 1; transform: translateY(0); }
 .stagger.visible > *:nth-child(6) { transition-delay: 0.6s; opacity: 1; transform: translateY(0); }
 
+/* I sedmé a další děti musí být vidět – dřív zůstaly navždy skryté. */
+.stagger.visible > * {
+  opacity: 1;
+  transform: none;
+}
+.stagger.visible > *:nth-child(n+7) { transition-delay: 0.6s; }
+
+/* Bez animací (nebo když selže JS) musí být obsah rovnou čitelný. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal-left, .reveal-right, .reveal-scale, .stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+

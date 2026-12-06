@@ -20,7 +20,7 @@
 </head>
 <body>
     <!-- Scroll Progress Bar -->
-    <div id="scrollProgress" style="position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--primary),var(--accent),var(--secondary));z-index:9999;width:0%;transition:width 0.1s;"></div>
+    <div id="scrollProgress" class="scroll-progress"></div>
 
   <!-- Header -->
   <header class="header" id="header">
@@ -29,15 +29,15 @@
         <span class="icon">🚆</span>
         <span>Tabule</span>
       </a>
-      <button class="nav-toggle" onclick="toggleNav()" aria-label="Menu">☰</button>
+      <button type="button" class="nav-toggle" onclick="toggleNav()" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
       <ul class="nav-links" id="navLinks">
         <li><a href="#o-projektu">O projektu</a></li>
         <li><a href="#jak-funguje">Jak to funguje</a></li>
+        <li><a href="#cenik">Ceník</a></li>
         <li><a href="#historie">Historie</a></li>
-        <li><a href="#pro-skoly">Pro školy</a></li>
-        <li><a href="#dovednosti">Dovednosti</a></li>
+        <li><a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a></li>
         <li><a href="#faq">FAQ</a></li>
-        <li><a href="#registrace">Registrace</a></li>
+        <li><button type="button" onclick="openAuthModal('register')">Registrace</button></li>
         <li><a href="#kontakt">Kontakt</a></li>
       </ul>
     </nav>
@@ -51,10 +51,10 @@
         Projekt 2026 · Matyáš Kiss
       </div>
       <h1>Tabule – odjezdy<br>a <span class="gradient-text">příjezdy vlaků</span></h1>
-      <p class="subtitle">Webová aplikace simulující informační tabule Správy železnic v reálném čase. Bez přihlašování, bez databáze, bez ovládacího pultu – jen otevřete adresu a sledujete odjezdy.</p>
+      <p class="subtitle">Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou stanici v ČR. Ukázku si otevřete hned – vlastní tabule a nastavení po registraci.</p>
       <div class="cta-group">
         <a href="#o-projektu" class="btn btn-secondary">Více o projektu ↓</a>
-        <button onclick="openAuthModal('login')" class="btn btn-secondary" style="margin-left:8px;">🔐 Přihlásit se</button>
+        <button type="button" onclick="openAuthModal('login')" class="btn btn-secondary">🔐 Přihlásit se</button>
       </div>
 
       <div class="board-wrapper" id="boardWrapper">
@@ -152,13 +152,120 @@
         </div>
       </div>
 
-      <div class="tech-grid stagger" style="margin-top: 3rem;">
+      <div class="tech-grid stagger mt-3">
         <div class="tech-item reveal"><div class="label">Frontend</div><div class="value">HTML, CSS, JS (bez frameworku)</div></div>
         <div class="tech-item reveal"><div class="label">Backend</div><div class="value">Node.js nebo Cloudflare Worker</div></div>
         <div class="tech-item reveal"><div class="label">Data</div><div class="value">Správa železnic (SŽ)</div></div>
         <div class="tech-item reveal"><div class="label">Cache</div><div class="value">Service Worker (offline)</div></div>
         <div class="tech-item reveal"><div class="label">Testy</div><div class="value">25 testů (parser + API)</div></div>
         <div class="tech-item reveal"><div class="label">Závislosti</div><div class="value">Žádné</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ceník -->
+  <section id="cenik">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Ceník</span>
+        <h2>Jednoduché plány pro jednotlivce i školy</h2>
+        <p class="muted">Vyberte si podle toho, kolik tabulí potřebujete. Bez dlouhého závazku.</p>
+      </div>
+
+      <div class="pricing-grid stagger">
+        <article class="plan-card reveal-scale">
+          <div class="plan-head">
+            <div class="plan-icon">👤</div>
+            <span class="plan-kicker">Pro jednotlivce</span>
+          </div>
+          <span class="plan-soon">Připravujeme</span>
+          <h3>3 tabule</h3>
+          <div class="plan-price">
+            <span class="plan-amount">29 Kč</span>
+            <span class="plan-period">/ měsíc</span>
+          </div>
+          <p class="plan-desc">Pro domov, klubovnu nebo vlastní projekt. Tři tabule, všechny funkce.</p>
+          <ul class="plan-features">
+            <li>3 aktivní tabule</li>
+            <li>Odjezdy i příjezdy v reálném čase</li>
+            <li>Kiosk režim a offline cache</li>
+            <li>Pro domov, klubovnu i vlastní projekt</li>
+          </ul>
+          <button type="button" class="btn btn-primary plan-cta" onclick="openAuthModal('register')">Registrovat se</button>
+        </article>
+
+        <article class="plan-card plan-card--school reveal-scale">
+          <div class="plan-head">
+            <div class="plan-icon">🏫</div>
+            <span class="plan-kicker">Pro školy</span>
+          </div>
+          <span class="plan-soon">Připravujeme</span>
+          <h3>Více tabulí</h3>
+          <div class="plan-price">
+            <span class="plan-amount">Po domluvě</span>
+          </div>
+          <p class="plan-desc">Pro výuku, školní projekty a více tříd nebo obrazovek současně. Počet tabulí podle schválení.</p>
+          <ul class="plan-features">
+            <li>Více tabulí pod jednou školou</li>
+            <li>Počet tabulí podle schválení</li>
+            <li>Individuální nabídka na míru</li>
+            <li>Pomoc s nasazením ve výuce</li>
+          </ul>
+          <a href="#schoolFormWrap" class="btn btn-primary plan-cta" onclick="revealSchoolForm()">Poptat pro školu</a>
+        </article>
+      </div>
+
+      <p class="pricing-note">Plány zatím nejsou dostupné – připravujeme je. Registrace i poptávka vám zajistí místo v pořadí a ozveme se, až bude plán aktivní.</p>
+
+      <div class="school-form-wrap" id="schoolFormWrap" hidden>
+        <div class="school-form-head">
+          <span class="badge">Poptávka pro školy</span>
+          <h3>Řekněte nám, co potřebujete</h3>
+          <p class="muted">Vyplňte základní údaje o škole a počet tabulí. Ozveme se vám s nabídkou na míru; přístup pro školy aktivujeme po schválení.</p>
+        </div>
+
+        <form class="contact-form" id="schoolForm" onsubmit="handleSchoolInquiry(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolName">Název školy</label>
+              <input type="text" id="schoolName" name="schoolName" required maxlength="120" placeholder="např. Střední škola České Velenice">
+            </div>
+            <div class="form-group">
+              <label for="schoolIco">IČO (nepovinné)</label>
+              <input type="text" id="schoolIco" name="schoolIco" maxlength="20" placeholder="12345678">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolContact">Kontaktní osoba</label>
+              <input type="text" id="schoolContact" name="schoolContact" required maxlength="100" placeholder="Jméno a příjmení">
+            </div>
+            <div class="form-group">
+              <label for="schoolPhone">Telefon (nepovinné)</label>
+              <input type="tel" id="schoolPhone" name="schoolPhone" maxlength="30" placeholder="+420 123 456 789">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolEmail">E-mail</label>
+              <input type="email" id="schoolEmail" name="schoolEmail" required maxlength="120" placeholder="skola@skola.cz">
+            </div>
+            <div class="form-group">
+              <label for="schoolBoards">Počet tabulí</label>
+              <input type="number" id="schoolBoards" name="schoolBoards" required min="2" max="500" value="2">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="schoolMessage">Poznámka (nepovinné)</label>
+            <textarea id="schoolMessage" name="schoolMessage" maxlength="600" placeholder="Kolik tříd nebo obrazovek chcete obsluhovat? Máte konkrétní požadavek na nasazení?"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Odeslat poptávku ✉️</button>
+          <p id="schoolStatus" aria-live="polite" class="mt-4 text-center hidden"></p>
+        </form>
       </div>
     </div>
   </section>
@@ -195,102 +302,9 @@
         </div>
       </div>
 
-      <div class="highlight-box reveal" style="margin-top: 2rem;">
+      <div class="highlight-box reveal mt-2">
         <h3>Největší výzvy</h3>
         <p>Nápady a myšlenky, jak celý projekt zhotovit, čas, náročnost a zdroje. Parsing HTML stránky Správy železnic (která je určena lidem, ne programům), synchronizace dvou oken přes BroadcastChannel, a zajištění, že tabule přežije výpadky sítě bez paniky.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Pro školy -->
-  <section id="pro-skoly">
-    <div class="container">
-      <div class="section-header reveal">
-        <span class="badge">Pro školy</span>
-        <h2>Jak projekt vznikl, proč a na jaký způsob</h2>
-        <p class="muted">Vše, co potřebujete vědět pro výuku nebo inspiraci.</p>
-      </div>
-
-      <div class="card-grid stagger">
-        <div class="card reveal-scale">
-          <div class="icon">🎓</div>
-          <h3>Proč tento projekt</h3>
-          <p>Projekt vznikl z osobního zájmu o železnici a touhy vytvořit něco užitečného a zároveň vzdělávacího. Cílem bylo propojit hobby (vlaky) s programováním a vytvořit aplikaci s reálným využitím.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🔧</div>
-          <h3>Jak byl vytvořen</h3>
-          <p>Od základu v čistém HTML, CSS a JavaScriptu – bez frameworků, bez build nástrojů, bez závislostí. Server je napsaný v Node.js. Data se stahují ze Správy železnic a parsují se na serveru.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">📚</div>
-          <h3>Na jaký způsob</h3>
-          <p>Iterativní vývoj – projekt se průběžně vylepšoval na základě testování a zpětné vazby. Každá změna prošla kontrolou a testy. Verze se eviduje v několika souborech současně.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🧠</div>
-          <h3>Co se naučíte</h3>
-          <p>Frontend (HTML, CSS, JS bez frameworku), backend (Node.js, REST API), parsování HTML, service worker, offline režim, testování, CI/CD, a jak propojit hobby s technologií.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🤝</div>
-          <h3>Využití ve škole</h3>
-          <p>Projekt může sloužit jako ukázka reálného softwarového projektu – od návrhu přes implementaci po testování a nasazení. Učitelé mohou použít kód pro výuku programování nebo projektového řízení.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🔍</div>
-          <h3>Technické detaily</h3>
-          <p>Parser (board-parser.js), API (api-core.js), service worker (sw.js), testy (tests/), monitoring (monitor.mjs), kiosk skripty (kiosk/). Vše je open source a volně dostupné na GitHubu.</p>
-        </div>
-      </div>
-
-      <div class="highlight-box reveal" style="margin-top: 3rem;">
-        <h3>Pro učitele – shrnutí</h3>
-        <p>Tento projekt je reálná webová aplikace vytvořená středoškolákem. Demonstruje schopnost samostatně navrhnout, implementovat, otestovat a nasadit softwarový projekt. Učitel může projekt použít jako příklad dobré praxe – čistý kód, dokumentace, testy, CI/CD, verzování. Projekt je open source a lze ho použít pro výuku nebo jako inspiraci pro studentské projekty.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Dovednosti -->
-  <section id="dovednosti">
-    <div class="container">
-      <div class="section-header reveal">
-        <span class="badge">Dovednosti</span>
-        <h2>Co se naučíte</h2>
-        <p class="muted">Konkrétní dovednosti, které tento projekt rozvíjí.</p>
-      </div>
-
-      <div class="card-grid stagger">
-        <div class="card reveal-scale">
-          <div class="icon">💻</div>
-          <h3>Programování</h3>
-          <p>HTML, CSS, JavaScript (vanilla, bez frameworku), Node.js, REST API, parsování HTML, service worker, offline režim.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🧪</div>
-          <h3>Testování</h3>
-          <p>Unit testy (node:test), testování parseru nad reálnými daty, kontrola verzí, CI na GitHub Actions.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">📋</div>
-          <h3>Projektové řízení</h3>
-          <p>Iterativní vývoj, verzování, dokumentace, řešení problémů, zpětná vazba, refaktoring.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🎨</div>
-          <h3>UI/UX design</h3>
-          <p>Autentický vizuál nádražních tabulí, responzivní design, přístupnost, kiosk režim, dvě obrazovky.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">🌐</div>
-          <h3>Nasazení</h3>
-          <p>Vercel (produkce), Freebuff Sites (Cloudflare Workers), kiosk skripty pro Windows/Linux.</p>
-        </div>
-        <div class="card reveal-scale">
-          <div class="icon">📊</div>
-          <h3>Monitoring</h3>
-          <p>Health check endpoint, kiosk tep, sledování stavu zvuku, upozornění na výpadky.</p>
-        </div>
       </div>
     </div>
   </section>
@@ -340,67 +354,67 @@
 
       <div class="faq-list" id="faqList">
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Co je Tabule? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Co je Tabule? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice. Vizuál věrně kopíruje modro-zelené tabule Správy železnic.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Je Tabule zdarma? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ano, Tabule je open source a zdarma. Zdrojový kód je dostupný na GitHubu.</p></div>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Je Tabule zdarma? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Základní tabuli si můžete vyzkoušet zdarma. Pro stálý provoz je plán Jednotlivec za 29 Kč/měsíc (3 tabule); pro školy nabízíme více tabulí po domluvě a schválení. Plány zatím připravujeme. Zdrojový kód je open source na GitHubu.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Potřebuji se přihlásit? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ne, Tabule nevyžaduje žádné přihlašování, účet ani databázi. Stačí otevřít adresu a vybrat stanici.</p></div>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Potřebuji se přihlásit? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ukázkovou tabuli si prohlédnete bez přihlášení. Pro vlastní tabule a uložená nastavení je potřeba účet – zaregistrujete se přímo v přihlašovacím okně (tlačítko „Přihlásit se“ nahoře, záložka Registrace). Účty a plány zatím schvalujeme ručně.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Kde se berou data? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kde se berou data? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Data se stahují z webu Správy železnic (provoz.spravazeleznic.cz), kde jsou veřejně dostupná. Server je parsuje a posílá prohlížeči jako hotový JSON.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jak často se data aktualizují? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak často se data aktualizují? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Každou vteřinu. Tabule se tiše ptá serveru na pozadí – bez bliknutí nebo přenačítání stránky.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Funguje Tabule offline? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Funguje Tabule offline? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Ano, díky service workeru. Při výpadku sítě zobrazí poslední známá data a v patičce napíše, že jde o offline data.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Co je kiosk režim? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Co je kiosk režim? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Kiosk režim je režim pro nepřetržitý provoz – probuzená obrazovka, skrytý kurzor, automatické obnovování. Hodí se pro tabule na zdi nebo tabletu.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jak přidám svou stanici? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak přidám svou stanici? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Stačí napsat začátek názvu stanice do vyhledávacího pole. Našeptávač obsahuje 2 689 stanic a zastávek.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Můžu Tabuli nainstalovat na tablet? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Můžu Tabuli nainstalovat na tablet? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Ano, Tabule je PWA (Progressive Web App). Můžete ji přidat na plochu tabletu nebo telefonu a bude se chovat jako aplikace.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jak funguje živý zvuk? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak funguje živý zvuk? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Ke stanici lze připojit odkaz na YouTube stream. Tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští automaticky při otevření tabule stanice.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Kolik stanic má živý zvuk? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kolik stanic má živý zvuk? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Zatím 2 stanice: Praha hlavní nádraží a Ústí nad Orlicí. Další lze přidat do souboru audio.json.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jaké technologie projekt používá? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jaké technologie projekt používá? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Frontend: HTML, CSS, JavaScript (vanilla). Backend: Node.js (server.mjs) nebo Cloudflare Worker. Žádné frameworky, žádné závislosti.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jak můžu projekt spustit lokálně? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak můžu projekt spustit lokálně? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Potřebujete Node.js 18+. Stáhněte projekt, otevřete terminál ve složce projektu a spusťte <code>npm start</code>. Tabule poběží na http://localhost:3000.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Můžu projekt použít pro výuku? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ano, projekt je open source. Učitelé mohou použít kód pro výuku programování, webových technologií nebo projektového řízení. Viz sekce Pro školy.</p></div>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Můžu projekt použít pro výuku? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ano, projekt je open source. Učitelé mohou použít kód pro výuku programování, webových technologií nebo projektového řízení. Viz ceník a školní poptávka.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Kdo je autor? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kdo je autor? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Matyáš Kiss, student střední školy v Českých Velenicích, obor železničář. Projekt vznikl z osobního zájmu o vlaky a programování.</p></div>
         </div>
         <div class="faq-item reveal">
-          <button class="faq-question" onclick="toggleFaq(this)">Jak můžu kontaktovat autora? <span class="arrow">▼</span></button>
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak můžu kontaktovat autora? <span class="arrow">▼</span></button>
           <div class="faq-answer"><p>Přes kontaktní formulář níže nebo na email matyas.kiss@outlook.cz. Případně přes GitHub (matyaskiss1258).</p></div>
         </div>
       </div>
@@ -436,64 +450,6 @@
     </div>
   </section>
 
-  <!-- Registrace / Přístup k tabuli -->
-  <section id="registrace">
-    <div class="container">
-      <div class="section-header reveal">
-        <span class="badge">Registrace</span>
-        <h2>Přístup k tabuli</h2>
-        <p class="muted">Vyplňte registrační formulář a získejte přístup k živé tabuli odjezdů a příjezdů.</p>
-      </div>
-
-      <form class="contact-form reveal" id="registrationForm" onsubmit="handleRegistration(event)">
-        <input type="hidden" name="_subject" value="Nová registrace – Tabule">
-        <input type="hidden" name="_replyto" value="matyas.kiss@outlook.cz">
-        <div class="form-group">
-          <label for="regFirstName">Jméno</label>
-          <input type="text" id="regFirstName" name="firstName" required placeholder="Vaše jméno">
-        </div>
-        <div class="form-group">
-          <label for="regLastName">Příjmení</label>
-          <input type="text" id="regLastName" name="lastName" required placeholder="Vaše příjmení">
-        </div>
-        <div class="form-group">
-          <label for="regEmail">Email</label>
-          <input type="email" id="regEmail" name="email" required placeholder="vas@email.cz">
-        </div>
-        <div class="form-group">
-          <label for="regSource">Kde jste se o projektu dozvěděli?</label>
-          <select id="regSource" name="source" required>
-            <option value="" disabled selected>Vyberte možnost</option>
-            <option value="skola">Škola / učitel</option>
-            <option value="socialni-site">Sociální sítě</option>
-            <option value="pratele">Přátelé / známí</option>
-            <option value="internet">Internet / vyhledávač</option>
-            <option value="akce">Akce / soutěž</option>
-            <option value="jine">Jiné</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="regRole">Kdo jste?</label>
-          <select id="regRole" name="role" required>
-            <option value="" disabled selected>Vyberte možnost</option>
-            <option value="student">Student</option>
-            <option value="ucitel">Učitel</option>
-            <option value="zajemce">Zájemce o železnici</option>
-            <option value="vedeni">Vedení školy (ředitel, ...)</option>
-            <option value="vyvojar">Vývojář / programátor</option>
-            <option value="jine">Jiné</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="regMessage">Poznámka (volitelné)</label>
-          <textarea id="regMessage" name="message" placeholder="Vaše poznámka nebo dotaz..."></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Odeslat registraci ✉️</button>
-        <p id="regStatus" style="margin-top:16px;text-align:center;display:none;"></p>
-      </form>
-    </div>
-  </section>
-
   <!-- Kontakt -->
   <section id="kontakt">
     <div class="container">
@@ -518,44 +474,44 @@
           <label for="message">Zpráva</label>
           <textarea id="message" name="message" required placeholder="Vaše zpráva..."></textarea>
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Odeslat zprávu ✉️</button>
-        <p id="formStatus" style="margin-top:16px;text-align:center;display:none;"></p>
+        <button type="submit" class="btn btn-primary btn-block">Odeslat zprávu ✉️</button>
+        <p id="formStatus" class="mt-4 text-center hidden"></p>
       </form>
 
-      <div style="text-align:center;margin-top:2rem;" class="reveal">
-        <p style="color:var(--text-muted);">Nebo napište přímo na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a></p>
-        <p style="color:var(--text-muted);">GitHub: <a href="https://github.com/matyaskiss1258" target="_blank" rel="noopener">@matyaskiss1258</a></p>
+      <div class="reveal text-center mt-2">
+        <p class="text-muted">Nebo napište přímo na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a></p>
+        <p class="text-muted">GitHub: <a href="https://github.com/matyaskiss1258" target="_blank" rel="noopener">@matyaskiss1258</a></p>
       </div>
     </div>
   </section>
 
   <!-- Testimonials -->
-  <section class="section" id="testimonials" style="background:var(--bg-alt);">
+  <section class="section section-alt" id="testimonials">
     <div class="container">
       <div class="section-header reveal">
         <div class="section-label">Reference</div>
         <h2 class="section-title">Co říkají uživatelé</h2>
       </div>
-      <div class="stagger" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:40px;">
-        <div class="glass-card" style="padding:24px;">
-          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Tabule vypadá přesně jako na nádraží. Skvělá pomůcka pro výuku železniční dopravy."</p>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:40px;height:40px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">JN</div>
-            <div><strong>Jan Novák</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Učitel, SŠ České Velenice</span></div>
+      <div class="stagger grid-auto mt-10">
+        <div class="glass-card">
+          <p class="quote">"Tabule vypadá přesně jako na nádraží. Skvělá pomůcka pro výuku železniční dopravy."</p>
+          <div class="flex-row">
+            <div class="avatar avatar-primary">JN</div>
+            <div><strong>Jan Novák</strong><br><span class="meta">Učitel, SŠ České Velenice</span></div>
           </div>
         </div>
-        <div class="glass-card" style="padding:24px;">
-          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Konečně aplikace, která vypadá jako skutečná tabule. Děti ji milují."</p>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:40px;height:40px;border-radius:50%;background:var(--secondary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">PM</div>
-            <div><strong>Petra Malá</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Studentka, 3. ročník</span></div>
+        <div class="glass-card">
+          <p class="quote">"Konečně aplikace, která vypadá jako skutečná tabule. Děti ji milují."</p>
+          <div class="flex-row">
+            <div class="avatar avatar-secondary">PM</div>
+            <div><strong>Petra Malá</strong><br><span class="meta">Studentka, 3. ročník</span></div>
           </div>
         </div>
-        <div class="glass-card" style="padding:24px;">
-          <p style="font-style:italic;color:var(--text-muted);margin-bottom:16px;">"Impresivní projekt pro středoškoláka. Výborná práce s daty ČD."</p>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:40px;height:40px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">TK</div>
-            <div><strong>Tomáš Krejčí</strong><br><span style="color:var(--text-dim);font-size:0.85rem;">Vývojář, Praha</span></div>
+        <div class="glass-card">
+          <p class="quote">"Impresivní projekt pro středoškoláka. Výborná práce s daty ČD."</p>
+          <div class="flex-row">
+            <div class="avatar avatar-accent">TK</div>
+            <div><strong>Tomáš Krejčí</strong><br><span class="meta">Vývojář, Praha</span></div>
           </div>
         </div>
       </div>
@@ -563,18 +519,18 @@
   </section>
 
   <!-- Newsletter -->
-  <section class="section" id="newsletter" style="text-align:center;">
-    <div class="container" style="max-width:600px;">
+  <section class="section section-centered" id="newsletter">
+    <div class="container container-narrow">
       <div class="section-header reveal">
         <div class="section-label">Novinky</div>
         <h2 class="section-title">Zůstaňte v obraze</h2>
         <p class="section-desc">Přihlaste se k odběru novinek o projektu Tabule.</p>
       </div>
-      <form id="newsletterForm" onsubmit="handleNewsletter(event)" style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap;justify-content:center;">
-        <input type="email" placeholder="váš@email.cz" required style="flex:1;min-width:200px;padding:12px 16px;border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass-bg);color:var(--text);font-size:1rem;">
+      <form id="newsletterForm" onsubmit="handleNewsletter(event)" class="newsletter-form">
+        <input type="email" placeholder="váš@email.cz" required class="newsletter-input">
         <button type="submit" class="btn btn-primary">Odebírat</button>
       </form>
-      <p id="newsletterStatus" style="display:none;margin-top:12px;font-size:0.9rem;"></p>
+      <p id="newsletterStatus" class="newsletter-status"></p>
     </div>
   </section>
 
@@ -585,36 +541,38 @@
         <a href="https://tabule-two.vercel.app/tabule/" target="_blank" rel="noopener" class="tabule-link">Živá tabule</a>
         <a href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener">GitHub</a>
         <a href="#o-projektu">O projektu</a>
-        <a href="#pro-skoly">Pro školy</a>
-        <a href="#registrace">Registrace</a>
+        <a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a>
+        <a href="#cenik">Ceník</a>
+        <button type="button" onclick="openAuthModal('register')">Registrace</button>
         <a href="#kontakt">Kontakt</a>
       </div>
       <p class="copyright">© 2026 Matyáš Kiss · Tabule – odjezdy a příjezdy vlaků · Open source pod MIT licencí</p>
-      <p style="margin-top:8px;"><a href="/admin.html" style="color:var(--text-dim);font-size:0.8rem;">Admin</a></p>
+      <p class="mt-8"><a href="/admin.html" class="text-dim text-xs">Admin</a></p>
     </div>
   </footer>
 
   <!-- Auth Modal -->
-  <div id="authModal" class="auth-modal-overlay" onclick="if(event.target===this)closeAuthModal()">
+  <div id="authModal" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-label="Přihlášení a registrace" onclick="if(event.target===this)closeAuthModal()">
     <div class="auth-modal">
-      <button class="auth-close" onclick="closeAuthModal()">✕</button>
+      <button type="button" class="auth-close" onclick="closeAuthModal()">✕</button>
       <div class="auth-tabs">
-        <button class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">Přihlášení</button>
-        <button class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">Registrace</button>
+        <button type="button" class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">Přihlášení</button>
+        <button type="button" class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">Registrace</button>
       </div>
       <div class="auth-body">
+        <div id="authStatus" class="auth-status hidden" role="status" aria-live="polite"></div>
         <!-- Login Form -->
-        <form id="loginForm" class="auth-form active" onsubmit="handleLogin(event)">
+        <form id="loginForm" class="auth-form active" novalidate onsubmit="handleLogin(event)">
           <div class="auth-field">
-            <input type="email" id="loginEmail" required placeholder=" ">
+            <input type="email" id="loginEmail" autocomplete="email" required placeholder=" ">
             <label for="loginEmail">Email</label>
             <span class="auth-field-icon">✉</span>
           </div>
           <div class="auth-field">
-            <input type="password" id="loginPassword" required placeholder=" ">
+            <input type="password" id="loginPassword" autocomplete="current-password" required placeholder=" ">
             <label for="loginPassword">Heslo</label>
             <span class="auth-field-icon">🔒</span>
-            <button type="button" class="auth-toggle-pw" onclick="togglePw('loginPassword',this)">👁</button>
+            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('loginPassword',this)">👁</button>
           </div>
           <div class="auth-options">
             <label class="auth-checkbox"><input type="checkbox" id="rememberMe"> Zapamatovat si mě</label>
@@ -622,42 +580,43 @@
           </div>
           <button type="submit" class="auth-submit" id="loginBtn">
             <span class="btn-text">Přihlásit se</span>
-            <span class="btn-loader" style="display:none;">⏳</span>
+            <span class="btn-loader hidden">⏳</span>
           </button>
           <p class="auth-footer-text">Nemáte účet? <a href="#" onclick="switchAuthTab('register');return false;">Registrujte se</a></p>
         </form>
 
         <!-- Register Form -->
-        <form id="registerForm" class="auth-form" onsubmit="handleAuthRegister(event)">
+        <form id="registerForm" class="auth-form" novalidate onsubmit="handleAuthRegister(event)">
           <div class="auth-row">
             <div class="auth-field">
-              <input type="text" id="regFirstName" required placeholder=" ">
+              <input type="text" id="regFirstName" autocomplete="given-name" required placeholder=" ">
               <label for="regFirstName">Jméno</label>
             </div>
             <div class="auth-field">
-              <input type="text" id="regLastName" required placeholder=" ">
+              <input type="text" id="regLastName" autocomplete="family-name" required placeholder=" ">
               <label for="regLastName">Příjmení</label>
             </div>
           </div>
           <div class="auth-field">
-            <input type="email" id="regEmail" required placeholder=" ">
+            <input type="email" id="regEmail" autocomplete="email" required placeholder=" ">
             <label for="regEmail">Email</label>
             <span class="auth-field-icon">✉</span>
           </div>
           <div class="auth-field">
-            <input type="password" id="regPassword" required placeholder=" " oninput="checkPasswordStrength(this.value)">
+            <input type="password" id="regPassword" autocomplete="new-password" required minlength="6" placeholder=" " oninput="checkPasswordStrength(this.value);checkPasswordMatch();">
             <label for="regPassword">Heslo</label>
             <span class="auth-field-icon">🔒</span>
-            <button type="button" class="auth-toggle-pw" onclick="togglePw('regPassword',this)">👁</button>
+            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPassword',this)">👁</button>
           </div>
-          <div class="password-strength" id="pwStrength" style="display:none;">
+          <div class="password-strength hidden" id="pwStrength">
             <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
             <span class="strength-text" id="strengthText"></span>
           </div>
           <div class="auth-field">
-            <input type="password" id="regPasswordConfirm" required placeholder=" ">
+            <input type="password" id="regPasswordConfirm" autocomplete="new-password" required minlength="6" placeholder=" " oninput="checkPasswordMatch()">
             <label for="regPasswordConfirm">Potvrdit heslo</label>
             <span class="auth-field-icon">🔒</span>
+            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPasswordConfirm',this)">👁</button>
           </div>
           <div class="auth-row">
             <div class="auth-field auth-select-field">
@@ -685,26 +644,26 @@
             </div>
           </div>
           <div class="auth-field">
-            <textarea id="regMessage" placeholder=" " rows="2"></textarea>
+            <textarea id="regMessage" placeholder=" " rows="2" maxlength="500"></textarea>
             <label for="regMessage">Poznámka (volitelné)</label>
           </div>
-          <label class="auth-checkbox" style="margin-bottom:16px;">
+          <label class="auth-checkbox mb-3">
             <input type="checkbox" id="regTerms" required>
-            Souhlasím se <a href="#" class="auth-link">zpracováním osobních údajů</a>
+            Souhlasím se zpracováním osobních údajů
           </label>
+          <p class="auth-note">Účet se aktivuje po schválení. Plány zatím připravujeme.</p>
           <button type="submit" class="auth-submit" id="registerBtn">
             <span class="btn-text">Vytvořit účet</span>
-            <span class="btn-loader" style="display:none;">⏳</span>
+            <span class="btn-loader hidden">⏳</span>
           </button>
           <p class="auth-footer-text">Máte účet? <a href="#" onclick="switchAuthTab('login');return false;">Přihlaste se</a></p>
         </form>
       </div>
-      <div id="authStatus" class="auth-status" style="display:none;"></div>
     </div>
   </div>
 
   <!-- Back to Top Button -->
-  <button id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="position:fixed;bottom:24px;right:24px;width:48px;height:48px;border-radius:50%;background:var(--primary);color:#fff;border:none;font-size:20px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 0.3s,transform 0.3s;z-index:999;box-shadow:var(--shadow-md);">↑</button>
+  <button type="button" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="back-to-top">↑</button>
 
   <script src="script.js"></script>
 </body>

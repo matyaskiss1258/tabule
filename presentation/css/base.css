@@ -3,8 +3,6 @@
    Moderní redesign s animacemi a glassmorphism
    ========================================================= */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
-
 :root {
   /* Brand colors */
   --primary: #003366;
@@ -22,8 +20,8 @@
   --card-border: rgba(255, 255, 255, 0.1);
   --card-hover: rgba(255, 255, 255, 0.08);
   --text: #e8eaf0;
-  --text-muted: #9aa0b8;
-  --text-dim: #6b7094;
+  --text-muted: #a6abc4;
+  --text-dim: #8388aa;
 
   /* Glass */
   --glass-bg: rgba(255, 255, 255, 0.06);
@@ -36,6 +34,8 @@
   --radius-lg: 24px;
   --max-width: 1280px;
   --header-height: 72px;
+  /* O kolik výš má kotva zastavit, aby nadpis nezmizel pod hlavičkou. */
+  --anchor-offset: calc(var(--header-height) + 16px);
 
   /* Shadows */
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.15);
@@ -102,7 +102,7 @@ h2 { font-size: clamp(1.8rem, 4vw, 3rem); margin-bottom: 1rem; }
 h3 { font-size: clamp(1.2rem, 2.5vw, 1.6rem); margin-bottom: 0.5rem; }
 
 p { margin-bottom: 1rem; color: var(--text); }
-p.muted { color: var(--text-muted); font-size: 1.1rem; }
+p.muted { color: var(--text-muted); font-size: clamp(1rem, 1.4vw, 1.15rem); }
 
 a { color: var(--accent); text-decoration: none; transition: all 0.2s; }
 a:hover { color: #ffd633; text-decoration: none; }
@@ -124,6 +124,23 @@ a:hover { color: #ffd633; text-decoration: none; }
 section {
   padding: 100px 0;
   position: relative;
+}
+
+/* Kotvy (#cenik, #kontakt…) nesmí skončit pod fixní hlavičkou. */
+section[id], [id="schoolFormWrap"] {
+  scroll-margin-top: var(--anchor-offset);
+}
+
+/* Autofill v tmavém tématu – jinak prohlížeč vykreslí bílé pole. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px #10152e inset;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-out 0s;
 }
 
 /* ---------- Scrollbar ---------- */

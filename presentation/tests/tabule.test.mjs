@@ -523,3 +523,158 @@ test('F2 lease: release je idempotentní', async () => {
 
   fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
 });
+
+test('plány: admin nastaví školu, neplatné vstupy vrátí 400', async () => {
+  const adminHeaders = { 'content-type': 'application/json', authorization: 'Bearer test-admin' };
+  const list = async () => (await fetch(base + '/api/admin/registrations', { headers: adminHeaders })).json();
+  const target = (await list())[0];
+  assert.ok(target, 'v datech musí být alespoň jeden účet');
+
+  const noAuth = await fetch(base + '/api/admin/plan', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: target.id, plan: 'school', boardLimit: 5 })
+  });
+  assert.equal(noAuth.status, 401, 'plán smí měnit jen admin');
+
+  const zero = await fetch(base + '/api/admin/plan', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ id: target.id, plan: 'school', boardLimit: 0 })
+  });
+  assert.equal(zero.status, 400, 'škola bez počtu tabulí nesmí projít');
+
+  const okRes = await fetch(base + '/api/admin/plan', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ id: target.id, plan: 'school', boardLimit: 7 })
+  });
+  assert.equal(okRes.status, 200);
+  const saved = (await list()).find(r => r.id === target.id);
+  assert.equal(saved.plan, 'school');
+  assert.equal(saved.boardLimit, 7);
+
+  const badStatus = await fetch(base + '/api/admin/update-status', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ type: 'registration', id: target.id, status: 'hacked' })
+  });
+  assert.equal(badStatus.status, 400, 'neznámý stav se nesmí uložit');
+
+  const badType = await fetch(base + '/api/admin/update-status', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ type: 'nonsense', id: target.id, status: 'approved' })
+  });
+  assert.equal(badType.status, 400, 'neznámý typ se nesmí uložit');
+
+  await fetch(base + '/api/admin/plan', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ id: target.id, plan: 'individual' })
+  });
+  const restored = (await list()).find(r => r.id === target.id);
+  assert.equal(restored.plan, 'individual');
+  assert.equal(restored.boardLimit, undefined);
+});
+
+test('IP adresy účtu: zobrazí se a blokace platí jen pro danou IP', async () => {
+  const ipA = '203.0.113.201';
+  const ipB = '203.0.113.202';
+  const adminHeaders = { 'content-type': 'application/json', authorization: 'Bearer test-admin' };
+
+  const first = makeClient();
+  const loginA = await first.login(ADMIN_EMAIL, ADMIN_PASSWORD, { 'x-forwarded-for': ipA });
+  assert.equal(loginA.res.status, 200);
+
+  const regs = await (await fetch(base + '/api/admin/registrations', { headers: adminHeaders })).json();
+  const account = regs.find(r => r.email === ADMIN_EMAIL);
+  assert.ok(Array.isArray(account.ips) && account.ips.length > 0, 'účet má u sebe IP z přihlášení');
+  const targetIp = account.ips[0].ipHash;
+  assert.match(targetIp, /^v1:[a-f0-9]{32}$/);
+
+  const blocked = await fetch(base + '/api/admin/account-ip-block', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ email: ADMIN_EMAIL, ipHash: targetIp, minutes: 60 })
+  });
+  assert.equal(blocked.status, 200);
+
+  const retry = makeClient();
+  const sameIp = await retry.login(ADMIN_EMAIL, ADMIN_PASSWORD, { 'x-forwarded-for': ipA });
+  assert.equal(sameIp.res.status, 429, 'blokovaná IP účtu dostane 429');
+
+  const otherDevice = makeClient();
+  const otherIp = await otherDevice.login(ADMIN_EMAIL, ADMIN_PASSWORD, { 'x-forwarded-for': ipB });
+  assert.equal(otherIp.res.status, 200, 'jiná IP stejného účtu se přihlásí');
+
+  const removed = await fetch(base + '/api/admin/account-ip-unblock', {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ email: ADMIN_EMAIL, ipHash: targetIp })
+  });
+  assert.equal(removed.status, 200);
+
+  const after = makeClient();
+  const again = await after.login(ADMIN_EMAIL, ADMIN_PASSWORD, { 'x-forwarded-for': ipA });
+  assert.equal(again.res.status, 200, 'po odblokování se IP znovu přihlásí');
+});
+
+test('účet: přehled, změna jména a hesla, evidence platby a statistiky', async () => {
+  const email = 'ucet.test@example.com';
+  const password = 'TestHeslo123';
+  const client = makeClient();
+  const csrf = async () => (await (await client.req('/api/csrf-token')).json()).csrfToken;
+  async function postCsrf(pathname, body) {
+    return client.req(pathname, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': await csrf() },
+      body: JSON.stringify(body)
+    });
+  }
+
+  const reg = await postCsrf('/api/register', {
+    firstName: 'Účet', lastName: 'Test', email, source: 'internet', role: 'student', message: '', password, plan: 'individual'
+  });
+  assert.equal(reg.status, 200);
+
+  const anon = await makeClient().req('/api/account');
+  assert.equal(anon.status, 401, 'nepřihlášený účet nedostane data');
+
+  const login = await client.login(email, password);
+  assert.equal(login.res.status, 200);
+
+  const account = await client.req('/api/account');
+  assert.equal(account.status, 200);
+  const a = await account.json();
+  assert.equal(a.user.email, email);
+  assert.equal(a.pricePerMonth, 29);
+  assert.equal(a.paidUntil, null);
+  assert.ok(Array.isArray(a.leases) && Array.isArray(a.ips) && Array.isArray(a.payments));
+
+  const profile = await postCsrf('/api/account/profile', { firstName: 'Nové', lastName: 'Jméno' });
+  assert.equal(profile.status, 200);
+  assert.equal((await profile.json()).user.firstName, 'Nové');
+
+  const badPw = await postCsrf('/api/account/password', { currentPassword: 'spatne', newPassword: 'NoveHeslo123' });
+  assert.equal(badPw.status, 400, 'špatné současné heslo se odmítne');
+
+  const changed = await postCsrf('/api/account/password', { currentPassword: password, newPassword: 'NoveHeslo123' });
+  assert.equal(changed.status, 200);
+
+  const relogin = await makeClient().login(email, 'NoveHeslo123');
+  assert.equal(relogin.res.status, 200, 'nové heslo funguje');
+
+  const adminHeaders = { authorization: 'Bearer test-admin' };
+  const regs = await (await client.req('/api/admin/registrations', { headers: adminHeaders })).json();
+  const target = regs.find(r => r.email === email);
+  assert.ok(target, 'účet je v administraci');
+
+  const pay = await client.req('/api/admin/payment', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...adminHeaders },
+    body: JSON.stringify({ id: target.id, months: 1 })
+  });
+  assert.equal(pay.status, 200);
+  const payData = await pay.json();
+  assert.equal(payData.amount, 29);
+  assert.ok(new Date(payData.paidUntil).getTime() > Date.now(), 'uhrazeno do budoucnosti');
+
+  const stats = await (await client.req('/api/admin/stats', { headers: adminHeaders })).json();
+  assert.ok(stats.mrr >= 29, 'měsíční obrat počítá aktivní plán');
+  assert.ok(stats.revenue >= 29, 'celkový obrat počítá zaznamenané platby');
+  assert.equal(stats.dailyLogins.length, 7, 'graf přihlášení má 7 dní');
+  assert.ok(stats.health && stats.health.version, 'stav serveru je součástí statistik');
+});
