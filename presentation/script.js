@@ -226,19 +226,14 @@ function updateActiveNav() {
   });
 }
 
-window.addEventListener('scroll', updateActiveNav, { passive: true });
-window.addEventListener('load', updateActiveNav);
-updateActiveNav();
-
-// ---------- Scroll Progress Bar ----------
-window.addEventListener('scroll', () => {
+function onScroll() {
+  updateActiveNav();
   const scrollTop = window.scrollY;
   const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = (scrollTop / docHeight) * 100;
+  const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
   const bar = document.getElementById('scrollProgress');
   if (bar) bar.style.width = progress + '%';
 
-  // Back to top button
   const btn = document.getElementById('backToTop');
   if (btn) {
     if (scrollTop > 400) {
@@ -251,7 +246,12 @@ window.addEventListener('scroll', () => {
       btn.style.transform = 'translateY(10px)';
     }
   }
-});
+}
+
+window.addEventListener('scroll', onScroll, { passive: true });
+window.addEventListener('load', () => { updateActiveNav(); onScroll(); });
+updateActiveNav();
+onScroll();
 
 // ---------- Newsletter ----------
 async function handleNewsletter(e) {
