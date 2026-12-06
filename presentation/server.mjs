@@ -645,8 +645,8 @@ function serveBoardFile(req, res, subPath) {
 
 // Veřejné soubory prezentace. Všechno ostatní (server.mjs, seed, data, .env, tests)
 // se nikdy nevydává – jinak by šel stáhnout zdroják i hash hesla admina.
-const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'ucet.html', 'script.js', 'favicon.ico', 'manifest.webmanifest']);
-const PUBLIC_DIRS = ['css/', 'assets/', 'img/', 'images/', 'fonts/'];
+const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'ucet.html', 'script.js', 'favicon.ico', 'manifest.webmanifest', 'sitemap.xml', 'robots.txt', 'changelog.html', 'stats.html']);
+const PUBLIC_DIRS = ['css/', 'assets/', 'img/', 'images/', 'fonts/', 'avatars/'];
 
 function serveStatic(req, res) {
   let urlPath = req.url.split('?')[0];
@@ -861,6 +861,20 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { user: publicUser(user) });
   }
 
+  // ---------- Veřejné statistiky (bez autentizace) ----------
+  if (url.pathname === '/api/stats' && req.method === 'GET') {
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const leases = await pruneLeases();
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return jsonResponse(res, 200, {
+      users: regs.length,
+      approved: regs.filter(r => r.status === 'approved' || r.status === 'active').length,
+      pending: regs.filter(r => r.status === 'pending').length,
+      openBoards: leases.length,
+      stations: 2689
+    });
+  }
+
   // ---------- Účet uživatele: přehled, nastavení, uvolnění tabule ----------
   if (url.pathname === '/api/account' && req.method === 'GET') {
     const session = sessionFromReq(req);
@@ -892,6 +906,10 @@ const server = http.createServer(async (req, res) => {
       paidUntil: reg.paidUntil || null,
       payments: (Array.isArray(reg.payments) ? reg.payments : []).slice(-24).reverse(),
       leases: leases.map(l => ({ id: l.id, ua: l.ua || '', createdAt: l.createdAt, lastSeen: l.lastSeen })),
+      avatarUrl: reg.avatarUrl || null,
+      bio: reg.bio || '',
+      favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
+      boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
       ips
     });
   }
@@ -916,6 +934,158 @@ const server = http.createServer(async (req, res) => {
     if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
     await logSecurityAudit('account-profile', hashIp(clientIp(req)), session.email);
     return jsonResponse(res, 200, { success: true, user: publicUser(reg) });
+  }
+
+  // Avatar: výběr z knihovny nebo nahrání vlastního (base64, max ~200 KB)
+  if (url.pathname === '/api/account/avatar' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : '';
+    const avatarData = typeof body.avatar === 'string' ? body.avatar.trim() : '';
+    if (avatarUrl) {
+      if (!/^avatars\/avatar[1-6]\.jpg$/.test(avatarUrl) && !/^https?:\/\//.test(avatarUrl)) {
+        return jsonResponse(res, 400, { error: 'Neplatná URL avataru.' });
+      }
+      reg.avatarUrl = avatarUrl;
+    } else if (avatarData) {
+      if (!/^data:image\/(png|jpe?g|webp|gif);base64,/.test(avatarData)) {
+        return jsonResponse(res, 400, { error: 'Avatar musí být obrázek (PNG/JPEG/WebP/GIF).' });
+      }
+      if (avatarData.length > 280000) {
+        return jsonResponse(res, 400, { error: 'Avatar je příliš velký (max ~200 KB).' });
+      }
+      reg.avatarUrl = avatarData;
+    } else {
+      reg.avatarUrl = null;
+    }
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-avatar', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true, avatarUrl: reg.avatarUrl });
+  }
+
+  // Bio
+  if (url.pathname === '/api/account/bio' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const bio = sanitize(body.bio || '');
+    if (bio.length > 500) return jsonResponse(res, 400, { error: 'Bio může mít nejvýše 500 znaků.' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.bio = bio;
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-bio', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Export osobních dat (GDPR)
+  if (url.pathname === '/api/account/export' && req.method === 'GET') {
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leases = await userLeases(reg.email);
+    const events = await readJson(IP_EVENTS_FILE);
+    const key = String(reg.email || '').trim().toLowerCase();
+    const myEvents = events.filter(e => String(e.email || '').trim().toLowerCase() === key);
+    const exportData = {
+      exportedAt: new Date().toISOString(),
+      user: {
+        firstName: reg.firstName, lastName: reg.lastName, email: reg.email,
+        role: reg.role, plan: reg.plan || 'individual', status: reg.status,
+        createdAt: reg.createdAt, bio: reg.bio || '', avatarUrl: reg.avatarUrl || null
+      },
+      boards: { limit: boardLimitFor(reg), leases: leases.map(l => ({ id: l.id, ua: l.ua, createdAt: l.createdAt, lastSeen: l.lastSeen })) },
+      payments: Array.isArray(reg.payments) ? reg.payments : [],
+      paidUntil: reg.paidUntil || null,
+      favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
+      boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
+      ipEvents: myEvents.map(e => ({ at: e.at, event: e.event, ipHash: e.ipHash }))
+    };
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename="tabule-ucet-export.json"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(JSON.stringify(exportData, null, 2));
+  }
+
+  // Smazání účtu (s potvrzením heslem)
+  if (url.pathname === '/api/account/delete' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const password = typeof body.password === 'string' ? body.password : '';
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const idx = regs.findIndex(r => r.email === session.email);
+    if (idx === -1) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const reg = regs[idx];
+    if (reg.passwordHash && !verifyPassword(password, reg.passwordHash)) {
+      return jsonResponse(res, 400, { error: 'Nesprávné heslo.' });
+    }
+    // Uvolnit všechny tabule uživatele
+    const allLeases = await pruneLeases();
+    await writeJson(BOARD_LEASES_FILE, allLeases.filter(l => l.userId !== session.email));
+    // Odstranit registraci
+    regs.splice(idx, 1);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-delete', hashIp(clientIp(req)), session.email);
+    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 0 });
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Oblíbené stanice
+  if (url.pathname === '/api/account/favorites' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const action = body.action === 'remove' ? 'remove' : 'add';
+    const station = sanitize(body.station || '').slice(0, 120);
+    if (!station) return jsonResponse(res, 400, { error: 'Chybí název stanice.' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    if (!Array.isArray(reg.favoriteStations)) reg.favoriteStations = [];
+    if (action === 'add') {
+      if (!reg.favoriteStations.includes(station)) reg.favoriteStations.push(station);
+      if (reg.favoriteStations.length > 50) reg.favoriteStations = reg.favoriteStations.slice(-50);
+    } else {
+      reg.favoriteStations = reg.favoriteStations.filter(s => s !== station);
+    }
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    return jsonResponse(res, 200, { success: true, favoriteStations: reg.favoriteStations });
+  }
+
+  // Nastavení tabulí
+  if (url.pathname === '/api/account/board-settings' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const settings = (body.settings && typeof body.settings === 'object') ? body.settings : {};
+    const clean = {};
+    if (typeof settings.sound === 'boolean') clean.sound = settings.sound;
+    if (typeof settings.kiosk === 'boolean') clean.kiosk = settings.kiosk;
+    if (typeof settings.fontSize === 'string' && ['small','medium','large'].includes(settings.fontSize)) clean.fontSize = settings.fontSize;
+    if (typeof settings.theme === 'string' && ['dark','light','auto'].includes(settings.theme)) clean.theme = settings.theme;
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.boardSettings = Object.assign({}, reg.boardSettings || {}, clean);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    return jsonResponse(res, 200, { success: true, boardSettings: reg.boardSettings });
   }
 
   if (url.pathname === '/api/account/password' && req.method === 'POST') {

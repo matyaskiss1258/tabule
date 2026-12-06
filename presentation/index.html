@@ -9,6 +9,12 @@
   <meta property="og:title" content="Tabule – odjezdy a příjezdy vlaků">
   <meta property="og:description" content="Webová aplikace simulující informační tabule Správy železnic v reálném čase.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tabule-two.vercel.app/">
+  <meta property="og:image" content="https://tabule-two.vercel.app/avatars/avatar1.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tabule – odjezdy a příjezdy vlaků">
+  <meta name="twitter:description" content="Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou stanici v ČR.">
+  <link rel="canonical" href="https://tabule-two.vercel.app/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -191,7 +197,7 @@
             <li>Kiosk režim a offline cache</li>
             <li>Pro domov, klubovnu i vlastní projekt</li>
           </ul>
-          <button type="button" class="btn btn-primary plan-cta" onclick="openAuthModal('register')">Registrovat se</button>
+          <button type="button" class="btn btn-primary plan-cta" onclick="openAuthModal('register')" hidden>Registrovat se</button>
         </article>
 
         <article class="plan-card plan-card--school reveal-scale">
@@ -211,7 +217,7 @@
             <li>Individuální nabídka na míru</li>
             <li>Pomoc s nasazením ve výuce</li>
           </ul>
-          <a href="#schoolFormWrap" class="btn btn-primary plan-cta" onclick="revealSchoolForm()">Poptat pro školu</a>
+          <a href="#schoolFormWrap" class="btn btn-primary plan-cta" onclick="revealSchoolForm()" hidden>Poptat pro školu</a>
         </article>
       </div>
 
@@ -545,6 +551,8 @@
         <a href="#cenik">Ceník</a>
         <button type="button" onclick="openAuthModal('register')">Registrace</button>
         <a href="#kontakt">Kontakt</a>
+        <a href="/changelog.html">Changelog</a>
+        <a href="/stats.html">Statistiky</a>
       </div>
       <p class="copyright">© 2026 Matyáš Kiss · Tabule – odjezdy a příjezdy vlaků · Open source pod MIT licencí</p>
       <p class="mt-8"><a href="/admin.html" class="text-dim text-xs">Admin</a></p>

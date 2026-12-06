@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Changelog – Tabule</title>
+  <meta name="description" content="Historie verzí a změn projektu Tabule.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <style>
+    [hidden]{display:none !important;}
+    body{min-height:100vh;}
+    .wrap{width:100%;max-width:860px;margin:0 auto;padding:34px 20px 70px;}
+    .topbar{position:sticky;top:0;z-index:50;background:rgba(10,14,39,0.85);backdrop-filter:blur(18px);border-bottom:1px solid var(--glass-border);}
+    .topbar-inner{width:100%;max-width:860px;margin:0 auto;padding:0 20px;height:66px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+    .brand{display:inline-flex;align-items:center;gap:11px;color:var(--text);font-weight:800;}
+    .brand-icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:1.1rem;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-light) 100%);}
+    .brand small{display:block;font-size:0.68rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);font-weight:600;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 14px;border-radius:10px;border:1px solid transparent;font:inherit;font-size:0.84rem;font-weight:600;color:var(--text);background:rgba(255,255,255,0.07);cursor:pointer;text-decoration:none;}
+    .btn.ghost{border-color:var(--glass-border);background:transparent;}
+    .btn:hover{background:rgba(255,255,255,0.12);}
+    h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:12px 0 6px;}
+    .entry{border:1px solid var(--glass-border);border-radius:14px;padding:18px;margin-bottom:14px;background:rgba(255,255,255,0.03);}
+    .entry h2{font-size:1.05rem;margin-bottom:4px;}
+    .entry .ver{font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--accent);margin-bottom:8px;}
+    .entry ul{margin:8px 0 0 18px;color:var(--text-muted);font-size:0.88rem;}
+    .entry li{margin-bottom:4px;}
+    .muted{color:var(--text-muted);}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="brand-icon">🚆</span><span>Tabule<small>Changelog</small></span></a>
+      <a class="btn ghost" href="/">← Zpět na web</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Changelog</h1>
+    <p class="muted">Historie verzí a změn projektu Tabule.</p>
+
+    <div class="entry">
+      <div class="ver">v1.5.0 · 2026-12-06</div>
+      <h2>Vylepšení profilu a webu</h2>
+      <ul>
+        <li>Avatar: výběr z knihovny (6 železničních motivů) nebo nahrání vlastního obrázku</li>
+        <li>Bio / profilový text uživatele</li>
+        <li>Oblíbené stanice</li>
+        <li>Nastavení tabulí (zvuk, kiosk, velikost písma)</li>
+        <li>Export osobních dat (GDPR)</li>
+        <li>Smazání účtu uživatelem</li>
+        <li>SEO: sitemap.xml, robots.txt, meta tagy</li>
+        <li>Changelog stránka</li>
+        <li>Veřejné statistiky</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="ver">v1.4.0 · 2026-12-05</div>
+      <h2>KV/Redis zápisy a účet uživatele</h2>
+      <ul>
+        <li>Nativní Redis protokol (TLS/RESP) pro Vercel Redis</li>
+        <li>Stránka účtu (/ucet) s přehledem plánu, tabulí, plateb, IP</li>
+        <li>Serverové endpointy /api/account*</li>
+        <li>Registrace ukládá paidUntil a payments</li>
+        <li>Ceny: jednotlivec 29 Kč/měsíc, škola 29 Kč/tabuli</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="ver">v1.3.6 · 2026-11</div>
+      <h2>Stabilní verze</h2>
+      <ul>
+        <li>25 testů (parser + API)</li>
+        <li>CI na GitHub Actions</li>
+        <li>Kontrola verzí, týdenní kontrola odkazů na streamy</li>
+      </ul>
+    </div>
+  </main>
+</body>
+</html>
