@@ -118,6 +118,8 @@ before(async () => {
   delete env.KV_REST_API_TOKEN;
   delete env.UPSTASH_REDIS_REST_URL;
   delete env.UPSTASH_REDIS_REST_TOKEN;
+  delete env.REDIS_URL;
+  delete env.UPSTASH_REDIS_URL;
   env.NODE_ENV = 'test';
   env.PORT = String(presPort);
   env.DATA_DIR = dataDir;
@@ -238,6 +240,8 @@ test('bez BOARD_URL servíruje tabuli přímo (embed)', async () => {
   delete env.KV_REST_API_TOKEN;
   delete env.UPSTASH_REDIS_REST_URL;
   delete env.UPSTASH_REDIS_REST_TOKEN;
+  delete env.REDIS_URL;
+  delete env.UPSTASH_REDIS_URL;
   env.NODE_ENV = 'test';
   env.PORT = String(embedPort);
   env.DATA_DIR = embedData;

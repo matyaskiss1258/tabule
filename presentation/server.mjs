@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import net from 'node:net';
+import tls from 'node:tls';
 import { createBoardApi } from '../api-core.js';
 import { STATIONS } from '../stations-data.js';
 
@@ -82,16 +84,153 @@ const SECURITY_AUDIT_FILE = path.join(DATA_DIR, 'security-audit.json');
 const IP_RETENTION_DAYS = 90;
 const IP_EVENT_LIMIT = 5000;
 
+// Podpora Vercel/Redis Cloud (REDIS_URL, nativní protokol) i Upstash/Vercel KV (REST).
+const REDIS_URL = process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL || '';
+// Odvození REST endpointu z REDIS_URL ponecháváme pro případ, že někdo nastaví KV_REST_API_* ručně.
+function deriveKvFromRedisUrl(raw) {
+  if (!raw) return { url: '', token: '' };
+  try {
+    const u = new URL(raw);
+    const host = u.hostname;
+    const token = decodeURIComponent(u.password || u.username || '');
+    if (!host) return { url: '', token: '' };
+    return { url: `https://${host}`, token };
+  } catch {
+    return { url: '', token: '' };
+  }
+}
+const _derived = deriveKvFromRedisUrl(REDIS_URL);
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const USE_KV = !!(KV_URL && KV_TOKEN);
+// Preferujeme nativní Redis (REDIS_URL), protože Vercel Redis neposkytuje REST endpoint.
+const USE_NATIVE_REDIS = !!REDIS_URL;
+const USE_REST_KV = !USE_NATIVE_REDIS && !!(KV_URL && KV_TOKEN);
+const USE_KV = USE_NATIVE_REDIS || USE_REST_KV;
+console.log('[KV] USE_KV=', USE_KV, 'native=', USE_NATIVE_REDIS, 'rest=', USE_REST_KV, 'URL=', USE_NATIVE_REDIS ? REDIS_URL.replace(/:[^:@]+@/, ':***@') : (KV_URL || '(none)'));
+
+// TLS-based Redis klient (RESP protokol) bez externí závislosti, aby fungoval
+// na Vercelu (node_modules redis se do serverless výstupu nezahrne).
+function parseRedisUrl(raw) {
+  const u = new URL(raw);
+  return {
+    host: u.hostname,
+    port: Number(u.port) || (u.protocol === 'rediss:' ? 6380 : 6379),
+    username: decodeURIComponent(u.username || 'default'),
+    password: decodeURIComponent(u.password || ''),
+    tls: u.protocol === 'rediss:'
+  };
+}
+
+function encodeResp(args) {
+  let s = '*' + args.length + '\r\n';
+  for (const a of args) {
+    const str = String(a);
+    s += '$' + Buffer.byteLength(str, 'utf8') + '\r\n' + str + '\r\n';
+  }
+  return s;
+}
+
+function parseResp(buf, start) {
+  if (start >= buf.length) return null;
+  const type = buf[start];
+  if (type === '+') {
+    const end = buf.indexOf('\r\n', start);
+    return { value: buf.slice(start + 1, end), next: end + 2 };
+  }
+  if (type === '-') {
+    const end = buf.indexOf('\r\n', start);
+    return { error: buf.slice(start + 1, end), next: end + 2 };
+  }
+  if (type === ':') {
+    const end = buf.indexOf('\r\n', start);
+    return { value: parseInt(buf.slice(start + 1, end), 10), next: end + 2 };
+  }
+  if (type === '$') {
+    const end = buf.indexOf('\r\n', start);
+    const len = parseInt(buf.slice(start + 1, end), 10);
+    if (len === -1) return { value: null, next: end + 2 };
+    const s = end + 2;
+    const value = buf.slice(s, s + len);
+    return { value, next: s + len + 2 };
+  }
+  if (type === '*') {
+    const end = buf.indexOf('\r\n', start);
+    const count = parseInt(buf.slice(start + 1, end), 10);
+    if (count === -1) return { value: null, next: end + 2 };
+    let arr = [];
+    let pos = end + 2;
+    for (let k = 0; k < count; k++) {
+      const r = parseResp(buf, pos);
+      if (!r) return null;
+      arr.push(r.value);
+      pos = r.next;
+    }
+    return { value: arr, next: pos };
+  }
+  return null;
+}
+
+async function redisExec(args) {
+  const { host, port, username, password, tls: useTls } = parseRedisUrl(REDIS_URL);
+  return new Promise((resolve, reject) => {
+    const mod = useTls ? tls : net;
+    const opts = useTls ? { host, port, servername: host, rejectUnauthorized: false } : { host, port };
+    const socket = mod.connect(opts);
+    let buf = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; try { socket.destroy(); } catch {} reject(new Error('redis timeout')); }
+    }, 5000);
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { socket.destroy(); } catch {}
+      if (err) reject(err); else resolve(val);
+    };
+    socket.on(useTls ? 'secureConnect' : 'connect', () => {
+      let payload = '';
+      if (password) {
+        payload += encodeResp(username && username !== 'default' ? ['AUTH', username, password] : ['AUTH', password]);
+      }
+      payload += encodeResp(args);
+      payload += encodeResp(['QUIT']);
+      socket.write(payload);
+    });
+    socket.on('data', (chunk) => { buf += chunk.toString('utf8'); });
+    socket.on('end', () => finish(null, buf));
+    socket.on('close', () => { if (!settled) finish(null, buf); });
+    socket.on('error', (err) => finish(err));
+  });
+}
 
 async function kvGet(key) {
   if (!USE_KV) return null;
+  if (USE_NATIVE_REDIS) {
+    try {
+      const raw = await redisExec(['GET', key]);
+      let pos = 0;
+      if (parseRedisUrl(REDIS_URL).password) {
+        const r0 = parseResp(raw, pos);
+        if (r0) pos = r0.next;
+      }
+      const r = parseResp(raw, pos);
+      if (r && r.error) throw new Error(r.error);
+      if (!r || r.value === null || r.value === undefined) return null;
+      return JSON.parse(r.value);
+    } catch (err) {
+      console.error('[KV] GET error:', err && err.message ? err.message : err);
+      return null;
+    }
+  }
   try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
     const res = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
-      headers: { Authorization: `Bearer ${KV_TOKEN}` }
+      headers: { Authorization: `Bearer ${KV_TOKEN}` },
+      signal: ctrl.signal
     });
+    clearTimeout(t);
     const data = await res.json();
     if (data.result) {
       return JSON.parse(data.result);
@@ -105,12 +244,32 @@ async function kvGet(key) {
 
 async function kvSet(key, value) {
   if (!USE_KV) return false;
+  if (USE_NATIVE_REDIS) {
+    try {
+      const raw = await redisExec(['SET', key, JSON.stringify(value)]);
+      let pos = 0;
+      if (parseRedisUrl(REDIS_URL).password) {
+        const r0 = parseResp(raw, pos);
+        if (r0) pos = r0.next;
+      }
+      const r = parseResp(raw, pos);
+      if (r && r.error) throw new Error(r.error);
+      return r && r.value === 'OK';
+    } catch (err) {
+      console.error('[KV] SET error:', err && err.message ? err.message : err);
+      return false;
+    }
+  }
   try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
     const res = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(value)
+      body: JSON.stringify(value),
+      signal: ctrl.signal
     });
+    clearTimeout(t);
     const data = await res.json();
     return data.result === 'OK';
   } catch (err) {
