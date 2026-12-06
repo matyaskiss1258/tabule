@@ -45,11 +45,10 @@ const SESSION_MAX_AGE = 86400 * 7;
 const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
-const BOARD_URL = process.env.BOARD_URL || 'https://tabule-yxdoxc.freebuff.site';
+const BOARD_URL = process.env.BOARD_URL || '';
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
-// Bez explicitní BOARD_URL nebo bez sdíleného tajemství servírujeme tabuli přímo
-// z tohoto serveru – náhled tak nezávisí na konfiguraci jiného projektu.
-const EMBED_BOARD = !process.env.BOARD_URL || !BOARD_SECRET;
+// Bez sdíleného BOARD_URL/BOARD_SECRET servírujeme tabuli přímo z tohoto serveru.
+const EMBED_BOARD = !BOARD_URL || !BOARD_SECRET;
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
 
