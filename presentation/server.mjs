@@ -3,6 +3,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import tls from 'node:tls';
@@ -545,6 +546,34 @@ function verifySession(token) {
 // Email sending via Resend (server-side)
 async function sendEmail(to, subject, html, replyTo, attachments) {
   const safeAttachments = Array.isArray(attachments) ? attachments : [];
+  // SMTP (např. Gmail/Outlook) – zdarma, bez vlastní domény
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+      });
+      const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+      const info = await transporter.sendMail({
+        from,
+        to: to || NOTIFY_EMAIL,
+        subject,
+        html,
+        replyTo: replyTo || NOTIFY_EMAIL,
+        attachments: safeAttachments.map(a => ({ filename: a.filename, content: Buffer.from(a.content, 'base64') }))
+      });
+      console.log('[EMAIL] SMTP sent:', subject, '->', to, info.messageId);
+      return { ok: true, code: null };
+    } catch (err) {
+      console.error('[EMAIL] SMTP error:', err.message);
+      let code = 'send_failed';
+      if (/auth|login|credentials/i.test(err.message)) code = 'smtp_auth_failed';
+      else if (/recipient|address/i.test(err.message)) code = 'recipient_rejected';
+      return { ok: false, code };
+    }
+  }
   // Try Resend first (server-side, free tier 3000 emails/month)
   if (RESEND_API_KEY) {
     try {

@@ -168,6 +168,8 @@ function emailErrorText(code) {
   if (code === 'attachment_rejected') return 'příloha byla odmítnuta.';
   if (code === 'not_configured') return 'e-mailová služba není nastavena.';
   if (code === 'network_error') return 'chyba sítě při odesílání.';
+  if (code === 'smtp_auth_failed') return 'SMTP přihlášení selhalo (zkontrolujte heslo aplikace).';
+  if (code === 'recipient_rejected') return 'příjemce byl odmítnut (zkontrolujte adresu).';
   return 'e-mail se nepodařilo odeslat.';
 }
 
