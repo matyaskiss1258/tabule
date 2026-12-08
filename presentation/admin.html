@@ -1288,8 +1288,19 @@
               detail.innerHTML = '<div style="margin-bottom:8px;"><strong>' + esc(e.subject || '') + '</strong></div>'
                 + '<div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:8px;">Od: ' + esc(e.from || '') + '<br>Komu: ' + esc((e.to || []).join(', ')) + '<br>Datum: ' + esc(fmtDate(e.createdAt)) + '</div>'
                 + (e.attachments && e.attachments.length ? '<div style="margin-bottom:8px;font-size:0.85rem;">Přílohy: ' + e.attachments.map(a => '<span style="margin-right:8px;">' + esc(a.filename) + '</span>').join('') + '</div>' : '')
-                + '<div style="font-size:0.95rem;line-height:1.6;">' + (e.html || nl2br(e.text || '')) + '</div>'
+                + (e.html ? '<div id="emailHtmlHost" style="margin:8px 0;"></div>' : '<div style="font-size:0.95rem;line-height:1.6;">' + nl2br(e.text || '') + '</div>')
                 + '<div style="margin-top:12px;"><button class="btn small" type="button" id="replyEmailBtn">Odpovědět</button></div>';
+              if (e.html) {
+                const host = document.getElementById('emailHtmlHost');
+                if (host) {
+                  const iframe = document.createElement('iframe');
+                  iframe.sandbox = '';
+                  iframe.referrerPolicy = 'no-referrer';
+                  iframe.style.cssText = 'width:100%;min-height:320px;border:1px solid var(--glass-border);border-radius:8px;background:#fff;';
+                  iframe.srcdoc = e.html;
+                  host.appendChild(iframe);
+                }
+              }
               const replyBtn = document.getElementById('replyEmailBtn');
               if (replyBtn) replyBtn.addEventListener('click', () => {
                 document.getElementById('emailTo').value = e.from || '';
