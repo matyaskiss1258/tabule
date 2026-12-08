@@ -677,6 +677,8 @@
               <input id="adminEmailTo" type="email" placeholder="Příjemce" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
               <input id="adminEmailSubject" type="text" placeholder="Předmět" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
               <textarea id="adminEmailMessage" placeholder="Zpráva" required rows="4" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
+              <textarea id="adminEmailSignature" placeholder="Podpis (volitelné)" rows="2" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
+              <input id="adminEmailAttachments" type="file" multiple style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
               <div style="display:flex;gap:8px;align-items:center;">
                 <button class="btn small" type="submit">Odeslat</button>
                 <span id="adminEmailStatus" style="font-size:0.85rem;color:var(--text-muted);"></span>
@@ -1221,6 +1223,7 @@
             + '<div class="msg-foot"><span class="msg-hint">' + (unread ? 'Nová zpráva' : 'Přečteno') + '</span>'
             + '<div class="msg-actions">'
             + (unread ? '<button type="button" data-action="read" data-id="' + esc(c.id) + '">Přečteno</button>' : '')
+            + '<button type="button" data-action="reply" data-id="' + esc(c.id) + '">Odpovědět</button>'
             + '<button type="button" class="danger" data-action="delete" data-id="' + esc(c.id) + '">Smazat</button>'
             + '</div></div></article>';
         }).join('');
@@ -1514,12 +1517,26 @@
           const status = document.getElementById('adminEmailStatus');
           status.textContent = 'Odesílám...';
           try {
+            const fileInput = document.getElementById('adminEmailAttachments');
+            const files = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+            const attachments = [];
+            for (const f of files) {
+              const b64 = await new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+                r.onerror = () => reject(r.error);
+                r.readAsDataURL(f);
+              });
+              attachments.push({ filename: f.name, content: b64 });
+            }
             const data = await api('/api/admin/send-email', {
               method: 'POST',
               body: JSON.stringify({
                 to: document.getElementById('adminEmailTo').value,
                 subject: document.getElementById('adminEmailSubject').value,
-                message: document.getElementById('adminEmailMessage').value
+                message: document.getElementById('adminEmailMessage').value,
+                signature: document.getElementById('adminEmailSignature').value,
+                attachments: attachments
               })
             });
             status.textContent = data.emailSent ? 'Odesláno.' : 'Odesláno do fronty, ale e-mail se nepodařilo doručit.';
@@ -1597,6 +1614,17 @@
         const btn = event.target.closest('[data-action]');
         if (btn) {
           event.stopPropagation();
+          if (btn.dataset.action === 'reply') {
+            const c = state.contacts.find(x => x.id === btn.dataset.id);
+            if (c) {
+              document.getElementById('adminEmailTo').value = c.email || '';
+              document.getElementById('adminEmailSubject').value = 'Re: ' + (c.message || '').slice(0, 40);
+              document.getElementById('adminEmailMessage').value = '';
+              const status = document.getElementById('adminEmailStatus');
+              if (status) status.textContent = 'Odpověď na zprávu od ' + (c.name || c.email);
+            }
+            return;
+          }
           handleAction(btn.dataset.action, 'contact', btn.dataset.id);
           return;
         }

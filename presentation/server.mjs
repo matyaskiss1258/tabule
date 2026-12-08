@@ -542,7 +542,8 @@ function verifySession(token) {
 }
 
 // Email sending via Resend (server-side)
-async function sendEmail(to, subject, html, replyTo) {
+async function sendEmail(to, subject, html, replyTo, attachments) {
+  const safeAttachments = Array.isArray(attachments) ? attachments : [];
   // Try Resend first (server-side, free tier 3000 emails/month)
   if (RESEND_API_KEY) {
     try {
@@ -552,13 +553,13 @@ async function sendEmail(to, subject, html, replyTo) {
           'Authorization': `Bearer ${RESEND_API_KEY}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
+        body: JSON.stringify(Object.assign({
           from: EMAIL_FROM,
           to: [to || NOTIFY_EMAIL],
           subject: subject,
           html: html,
           reply_to: replyTo || NOTIFY_EMAIL
-        })
+        }, safeAttachments.length ? { attachments: safeAttachments.map(a => ({ filename: a.filename, content: a.content })) } : {}))
       });
       const data = await res.json();
       if (res.ok && data.id) {
@@ -1693,13 +1694,26 @@ const server = http.createServer(async (req, res) => {
     const to = String(body.to || '').trim().toLowerCase();
     const subject = String(body.subject || '').trim();
     const message = String(body.message || '').trim();
+    const signature = String(body.signature || '').trim();
+    const attachments = Array.isArray(body.attachments) ? body.attachments : [];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
       return jsonResponse(res, 400, { error: 'Neplatný e-mail příjemce' });
     }
     if (!subject) return jsonResponse(res, 400, { error: 'Chybí předmět' });
     if (!message) return jsonResponse(res, 400, { error: 'Chybí zpráva' });
-    const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;"><div style="max-width:600px;margin:0 auto;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;padding:24px;"><h1 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(subject)}</h1><div style="font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}</div><p style="margin-top:20px;font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</p></div></body></html>`;
-    const ok = await sendEmail(to, subject, html);
+    // Validace příloh (max 5, každá max 5 MB base64).
+    const validAttachments = [];
+    for (const a of attachments) {
+      if (!a || typeof a.filename !== 'string' || typeof a.content !== 'string') continue;
+      if (a.content.length > 5 * 1024 * 1024 * 4 / 3) {
+        return jsonResponse(res, 400, { error: 'Příloha ' + a.filename + ' je příliš velká (max 5 MB).' });
+      }
+      validAttachments.push({ filename: a.filename, content: a.content });
+      if (validAttachments.length >= 5) break;
+    }
+    const sigHtml = signature ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);font-size:14px;color:#a7b2c7;">${nl2br(signature)}</div>` : '';
+    const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;
+    const ok = await sendEmail(to, subject, html, undefined, validAttachments);
     return jsonResponse(res, 200, { success: true, emailSent: !!ok });
   }
 
