@@ -360,12 +360,18 @@
     .btn svg { flex: 0 0 auto; }
     .btn.small { padding: 6px 11px; font-size: 0.75rem; border-radius: 8px; min-height: 30px; }
 
-    .msg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; padding: 18px 20px 22px; }
+    .contacts-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--glass-border); flex-wrap: wrap; }
+    .contacts-summary { color: var(--text-muted); font-size: 0.85rem; }
+    .contacts-toolbar-actions { display: flex; gap: 8px; }
+    .msg-grid { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 18px 20px 22px; }
     .msg-card {
-      display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; cursor: pointer;
-      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--glass-border);
-      transition: transform 0.15s var(--ease-out), border-color 0.2s, background 0.2s;
+      display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 14px; cursor: pointer;
+      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.02));
+      border: 1px solid var(--glass-border);
+      transition: transform 0.15s var(--ease-out), border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
     }
+    .msg-card:hover { transform: translateY(-1px); border-color: rgba(255, 204, 0, 0.35); background: rgba(255, 255, 255, 0.06); }
     .msg-card:hover { transform: translateY(-2px); border-color: rgba(255, 204, 0, 0.3); background: rgba(255, 255, 255, 0.06); }
     .msg-card.unread { border-left: 3px solid var(--accent); }
     .msg-head { display: flex; align-items: center; gap: 11px; }
@@ -380,6 +386,11 @@
     }
     .msg-actions button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
     .msg-actions .danger:hover { background: rgba(220, 53, 69, 0.16); border-color: rgba(220, 53, 69, 0.4); color: #ff8f9b; }
+    .msg-meta { display: flex; align-items: center; gap: 10px; font-size: 0.74rem; color: var(--text-dim); }
+    .msg-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; opacity: 0.7; }
+    .msg-hint { font-size: 0.74rem; color: var(--text-dim); }
+    .msg-card a { color: var(--accent); text-decoration: none; }
+    .msg-card a:hover { text-decoration: underline; }
 
     .empty { text-align: center; padding: 54px 20px; color: var(--text-muted); }
     .empty .empty-icon { display: inline-flex; margin-bottom: 10px; color: var(--text-dim); }
@@ -654,6 +665,12 @@
         </div>
 
         <div id="contactsPanel" hidden>
+          <div class="contacts-toolbar">
+            <div class="contacts-summary" id="contactsSummary">Zprávy z kontaktního formuláře</div>
+            <div class="contacts-toolbar-actions">
+              <button class="btn small ghost" type="button" id="markAllReadBtn">Označit vše jako přečtené</button>
+            </div>
+          </div>
           <div class="msg-grid" id="msgGrid"></div>
         </div>
 
@@ -1177,14 +1194,19 @@
             + '</strong><span>' + (state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Zprávy z kontaktního formuláře se objeví tady.') + '</span></div>';
           return;
         }
+        const summary = $('#contactsSummary');
+        if (summary) summary.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.contacts.length + ' zpráv' + (state.contacts.filter(c => c.status !== 'read').length ? ' · ' + state.contacts.filter(c => c.status !== 'read').length + ' nepřečtených' : '');
         msgGrid.innerHTML = rows.map(c => {
           const unread = c.status !== 'read';
           return '<article class="msg-card' + (unread ? ' unread' : '') + '" data-id="' + esc(c.id) + '" tabindex="0">'
             + '<div class="msg-head"><span class="avatar">' + esc(initials(c.name)) + '</span>'
-            + '<span class="person-text"><strong>' + esc(c.name || 'Bez jména') + '</strong><small>' + esc(c.email) + '</small></span>'
+            + '<span class="person-text"><strong>' + esc(c.name || 'Bez jména') + '</strong>'
+            + '<small><a href="mailto:' + esc(c.email) + '" onclick="event.stopPropagation()">' + esc(c.email) + '</a></small></span>'
             + statusBadge(c.status) + '</div>'
+            + '<div class="msg-meta"><span class="date">' + esc(fmtDate(c.createdAt)) + '</span>'
+            + '<span class="msg-id">#' + esc(String(c.id).slice(-6)) + '</span></div>'
             + '<p class="msg-text">' + esc(c.message) + '</p>'
-            + '<div class="msg-foot"><span class="date">' + esc(fmtDate(c.createdAt)) + '</span>'
+            + '<div class="msg-foot"><span class="msg-hint">' + (unread ? 'Nová zpráva' : 'Přečteno') + '</span>'
             + '<div class="msg-actions">'
             + (unread ? '<button type="button" data-action="read" data-id="' + esc(c.id) + '">Přečteno</button>' : '')
             + '<button type="button" class="danger" data-action="delete" data-id="' + esc(c.id) + '">Smazat</button>'
@@ -1554,6 +1576,25 @@
         event.preventDefault();
         openDetail('contact', card.dataset.id);
       });
+
+      const markAllReadBtn = $('#markAllReadBtn');
+      if (markAllReadBtn) {
+        markAllReadBtn.addEventListener('click', async function () {
+          const unread = state.contacts.filter(c => c.status !== 'read');
+          if (!unread.length) return;
+          markAllReadBtn.disabled = true;
+          try {
+            for (const c of unread) {
+              await api('/api/admin/update-status', { method: 'POST', body: JSON.stringify({ type: 'contact', id: c.id, status: 'read' }) });
+              c.status = 'read';
+            }
+            renderContacts();
+            renderStats();
+          } finally {
+            markAllReadBtn.disabled = false;
+          }
+        });
+      }
 
       detailFoot.addEventListener('click', function (event) {
         const btn = event.target.closest('[data-action]');
