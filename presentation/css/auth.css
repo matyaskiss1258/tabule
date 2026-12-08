@@ -30,7 +30,10 @@
   width: 90%;
   max-width: 480px;
   max-height: 92vh;
+  /* dynamická výška – s otevřenou klávesnicí na iOS jinak modal přeteče */
+  max-height: 92dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   position: relative;
   transform: translateY(30px) scale(0.92);
   transition: transform 0.4s var(--ease-out), opacity 0.4s var(--ease-out);
@@ -81,7 +84,8 @@
   display: flex;
   gap: 4px;
   padding: 6px;
-  margin: 6px 6px 0;
+  /* Vpravo necháváme místo pro zavírací křížek, aby ho tab nepřekrýval. */
+  margin: 6px 46px 0 6px;
   background: rgba(0, 0, 0, 0.28);
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -197,6 +201,7 @@
   color: var(--text-dim);
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -204,8 +209,10 @@
 .auth-field .auth-field-icon {
   position: absolute;
   left: 14px;
-  top: 14px;
+  /* Label je nad polem, ikona patří doprostřed inputu. */
+  top: 40px;
   font-size: 15px;
+  line-height: 1;
   pointer-events: none;
   opacity: 0.5;
   transition: opacity 0.2s;
@@ -219,7 +226,9 @@
 .auth-toggle-pw {
   position: absolute;
   right: 12px;
-  top: 12px;
+  /* Zarovnáno na střed inputu pod labelem. */
+  top: 38px;
+  line-height: 1;
   background: none;
   border: none;
   cursor: pointer;
@@ -459,14 +468,31 @@
 @media (max-width: 480px) {
   .auth-row {
     flex-direction: column;
+    gap: 0;
   }
   .auth-modal {
     width: 95%;
     max-height: 96vh;
+    max-height: 96dvh;
     border-radius: 16px;
   }
   .auth-body {
     padding: 20px;
+  }
+  .auth-tabs {
+    margin: 6px 42px 0 6px;
+  }
+  .auth-close {
+    top: 10px;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (max-width: 600px) {
+  .auth-modal-overlay {
+    padding: max(8px, env(safe-area-inset-top, 0px)) 0 max(8px, env(safe-area-inset-bottom, 0px));
   }
 }
 

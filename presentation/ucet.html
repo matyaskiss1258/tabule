@@ -7,7 +7,7 @@
   <title>Můj účet – Tabule</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
   <style>
@@ -16,7 +16,7 @@
 
     .topbar {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(10, 14, 39, 0.85);
+      background: rgba(7, 11, 22, 0.92);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--glass-border);
     }
@@ -24,15 +24,21 @@
       width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px;
       height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
     }
-    .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); font-weight: 800; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); font-family: var(--font-display); font-weight: 700; }
     .brand:hover { color: var(--text); }
     .brand-icon {
-      width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 1.1rem;
+      width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #fff;
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
       box-shadow: 0 6px 16px rgba(0, 85, 170, 0.35);
     }
+    .brand-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .brand small { display: block; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
     .topbar-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 480px) {
+      .brand span:last-child { display: none; }
+      .topbar-inner { gap: 10px; }
+      .topbar-links .btn { padding: 8px 10px; font-size: 0.78rem; }
+    }
 
         .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -43,8 +49,9 @@
       transition: background 0.2s, border-color 0.2s, transform 0.15s;
     }
     .btn:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); color: var(--text); }
-    .btn.primary { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); border-color: rgba(255, 204, 0, 0.25); }
-    .btn.primary:hover { box-shadow: 0 8px 22px rgba(0, 85, 170, 0.35); }
+    .btn.primary { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); border-color: rgba(255, 196, 46, 0.45); color: #1a1204; }
+    .btn.primary:hover { background: linear-gradient(135deg, #ffd45c 0%, var(--accent) 100%); box-shadow: 0 8px 22px rgba(255, 159, 28, 0.3); }
+    .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .btn.ghost { border-color: var(--glass-border); background: transparent; }
     .btn.danger { border-color: rgba(220, 53, 69, 0.4); color: #ff9aa5; background: rgba(220, 53, 69, 0.08); }
     .btn.danger:hover { background: rgba(220, 53, 69, 0.16); }
@@ -61,6 +68,8 @@
     .head h1 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin: 12px 0 6px; }
     .head p { color: var(--text-muted); font-size: 0.94rem; }
     .head-status { margin-top: 12px; }
+    .head-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+    #passwordCard { scroll-margin-top: 84px; }
     #payList { overflow-x: auto; }
     .badge {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px;
@@ -141,6 +150,23 @@
       .grid { grid-template-columns: 1fr; }
       .wrap { padding-top: 24px; }
     }
+    @media (max-width: 560px) {
+      /* Hlavička se na úzkém displeji zalomí, aby se tlačítka nepřekrývala. */
+      .topbar-inner {
+        height: auto; min-height: 60px; padding: 10px 16px; flex-wrap: wrap;
+      }
+      .topbar-links { flex-wrap: wrap; }
+      .brand small { display: none; }
+      .btn { min-height: 36px; padding: 8px 12px; font-size: 0.82rem; }
+      .wrap { padding: 22px 16px 56px; }
+      .card { padding: 16px; }
+      .row { flex-wrap: wrap; }
+      .row .main { flex: 1 1 150px; }
+      .fav-row { flex-wrap: wrap; }
+      .fav-input { min-width: 0; flex: 1 1 140px; }
+      .avatar-picker { gap: 6px; }
+      .head h1 { margin-top: 8px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
     }
@@ -150,12 +176,12 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-icon">🚆</span>
+        <span class="brand-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 9h14M9 3v6M15 3v6"/><path d="m7 16-2 4M17 16l2 4M9 20h6"/><circle cx="9.5" cy="12.5" r=".7"/><circle cx="14.5" cy="12.5" r=".7"/></svg></span>
         <span>Tabule<small>Můj účet</small></span>
       </a>
       <div class="topbar-links">
-        <a class="btn ghost" href="/">← Zpět na web</a>
-        <button class="btn ghost" type="button" id="logoutBtn">⏻ Odhlásit</button>
+        <a class="btn ghost" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5l-7 7 7 7"/></svg> Zpět na web</a>
+        <button class="btn ghost" type="button" id="logoutBtn" aria-label="Odhlásit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.6a8 8 0 1 0 11 0"/></svg> Odhlásit</button>
       </div>
     </div>
   </header>
@@ -169,6 +195,7 @@
         <h1 id="userName">—</h1>
         <p id="userMeta">—</p>
         <p class="head-status"><span class="badge wait" id="statusBadge">—</span></p>
+        <p class="head-actions"><a class="btn small ghost" href="#passwordCard">Změnit heslo</a></p>
       </div>
 
       <div class="summary" id="summary"></div>
@@ -227,13 +254,13 @@
           </form>
         </section>
 
-        <section class="card">
+        <section class="card" id="passwordCard">
           <div class="card-head"><h2>Změna hesla</h2></div>
           <p class="sub">Heslo chrání váš účet a otevřené tabule.</p>
           <form id="passwordForm" novalidate>
             <div class="field"><label for="currentPassword">Současné heslo</label><input id="currentPassword" type="password" autocomplete="current-password" required></div>
-            <div class="field"><label for="newPassword">Nové heslo (min. 6 znaků)</label><input id="newPassword" type="password" autocomplete="new-password" required minlength="6"></div>
-            <div class="field"><label for="newPassword2">Nové heslo znovu</label><input id="newPassword2" type="password" autocomplete="new-password" required minlength="6"></div>
+            <div class="field"><label for="newPassword">Nové heslo (min. 6 znaků)</label><input id="newPassword" type="password" autocomplete="new-password" required minlength="6" maxlength="100"></div>
+            <div class="field"><label for="newPassword2">Nové heslo znovu</label><input id="newPassword2" type="password" autocomplete="new-password" required minlength="6" maxlength="100"></div>
             <button class="btn primary" type="submit" id="passwordBtn">Změnit heslo</button>
             <p class="form-msg" id="passwordMsg" hidden></p>
           </form>
@@ -336,8 +363,10 @@
         el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'err');
         el.hidden = !message;
       }
-      function planName(plan) {
-        return plan === 'school' ? 'Škola – více tabulí' : 'Jednotlivec – 3 tabule';
+      function planName(plan, boards) {
+        const n = Number(boards) || 3;
+        if (plan === 'school') return 'Škola · ' + n + ' tabulí';
+        return n > 3 ? 'Licence · ' + n + ' tabulí' : 'Jednotlivec · 3 tabule';
       }
       function statusInfo(status) {
         if (status === 'approved' || status === 'active') return { label: 'Aktivní účet', cls: 'ok' };
@@ -372,6 +401,14 @@
       function render() {
         const a = state.account;
         const user = a.user || {};
+        // Starší/neúplná odpověď API nesmí stránku zablokovat na „Načítám účet…“.
+        const leases = Array.isArray(a.leases) ? a.leases : [];
+        const payments = Array.isArray(a.payments) ? a.payments : [];
+        const ips = Array.isArray(a.ips) ? a.ips : [];
+        const favorites = Array.isArray(a.favoriteStations) ? a.favoriteStations : [];
+        const boardLimit = Number.isFinite(a.boardLimit) ? a.boardLimit : 0;
+        const lic = a.license || { boards: boardLimit || 3, total: 49, paid: false, paidAt: null, paidPrice: 0 };
+        const paid = !!lic.paid;
         const status = statusInfo(a.status);
         $('#userName').textContent = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Můj účet';
         $('#userMeta').textContent = user.email + ' · ' + (ROLES[user.role] || user.role || 'Neuvedeno');
@@ -380,19 +417,18 @@
         badge.className = 'badge ' + status.cls;
 
         $('#summary').innerHTML = [
-          { label: 'Plán', value: planName(a.plan), note: a.status === 'pending' ? 'čeká na schválení' : 'přístup k tabulím' },
-          { label: 'Tabule', value: a.leases.length + ' / ' + a.boardLimit, note: a.boardLimit ? 'otevřené / limit' : 'zatím bez přístupu' },
-          { label: 'Měsíčně', value: money(a.pricePerMonth), note: 'cena plánu' },
-          { label: 'Uhrazeno do', value: a.paidUntil ? fmtDate(a.paidUntil) : 'neuhrazeno', note: a.paidUntil ? 'platba evidována' : 'čeká na platbu' }
+          { label: 'Licence', value: planName(a.plan, lic.boards), note: a.status === 'pending' ? 'čeká na schválení' : 'přístup k tabulím' },
+          { label: 'Tabule', value: leases.length + ' / ' + boardLimit, note: boardLimit ? 'otevřené / limit' : 'zatím bez přístupu' },
+          { label: 'Cena licence', value: money(lic.total), note: 'jednorázově, navždy' },
+          { label: 'Platba', value: paid ? 'Zaplaceno' : 'Nezaplaceno', note: paid ? 'evidováno ' + fmtDate(lic.paidAt) : 'čeká na platbu' }
         ].map(item => '<div class="stat"><span>' + esc(item.label) + '</span><b>' + esc(item.value) + '</b><small>' + esc(item.note) + '</small></div>').join('');
 
         const planBadge = $('#planBadge');
         planBadge.textContent = a.plan === 'school' ? 'Škola' : 'Jednotlivec';
         planBadge.className = 'badge wait';
-        $('#planName').textContent = planName(a.plan) + (a.plan === 'school' ? ' (' + a.boardLimit + ' tabulí)' : '');
-        const perBoard = a.plan === 'school' && a.boardLimit ? Math.round(a.pricePerMonth / a.boardLimit) : 0;
-        $('#planPrice').textContent = money(a.pricePerMonth) + ' / měsíc' + (perBoard ? ' (' + money(perBoard) + ' za tabuli)' : '');
-        $('#planPaid').textContent = a.paidUntil ? fmtDate(a.paidUntil) : 'neuhrazeno';
+        $('#planName').textContent = planName(a.plan, lic.boards);
+        $('#planPrice').textContent = money(lic.total) + ' jednorázově (' + money(Math.round(lic.total / Math.max(1, lic.boards) * 10) / 10) + ' za tabuli)';
+        $('#planPaid').textContent = paid ? fmtDate(lic.paidAt) : 'nezaplaceno';
         $('#planCreated').textContent = fmtDate(a.createdAt);
         $('#planHint').textContent = a.status === 'pending'
           ? 'Účet čeká na schválení. Plány zatím připravujeme – jakmile bude účet schválený, půjde otevřít tabule.'
@@ -401,30 +437,29 @@
             : 'Přístup je aktivní. Tabule otevírejte v prohlížeči na adrese /tabule/.';
 
         const boardsBadge = $('#boardsBadge');
-        boardsBadge.textContent = a.leases.length + ' / ' + a.boardLimit;
-        boardsBadge.className = 'badge ' + (a.leases.length >= a.boardLimit && a.boardLimit ? 'wait' : 'ok');
-        $('#boardList').innerHTML = a.leases.length
-          ? a.leases.map(l =>
+        boardsBadge.textContent = leases.length + ' / ' + boardLimit;
+        boardsBadge.className = 'badge ' + (leases.length >= boardLimit && boardLimit ? 'wait' : 'ok');
+        $('#boardList').innerHTML = leases.length
+          ? leases.map(l =>
               '<div class="row"><div class="main"><strong>' + esc(deviceLabel(l.ua)) + '</strong>'
               + '<small>otevřeno ' + esc(fmtDateTime(l.createdAt)) + ' · naposledy ' + esc(fmtDateTime(l.lastSeen)) + '</small></div>'
               + '<button class="btn small ghost" type="button" data-release="' + esc(l.id) + '">Uvolnit</button></div>'
             ).join('')
-          : '<p class="empty">' + (a.boardLimit ? 'Zatím nemáte otevřenou žádnou tabuli.' : 'Tabule se zpřístupní po schválení účtu a plánu.') + '</p>';
+          : '<p class="empty">' + (boardLimit ? 'Zatím nemáte otevřenou žádnou tabuli.' : 'Tabule se zpřístupní po schválení účtu a plánu.') + '</p>';
 
         const payBadge = $('#payBadge');
-        const paid = a.paidUntil && new Date(a.paidUntil).getTime() > Date.now();
-        payBadge.textContent = paid ? 'Uhrazeno' : 'Neuhrazeno';
+        payBadge.textContent = paid ? 'Zaplaceno' : 'Nezaplaceno';
         payBadge.className = 'badge ' + (paid ? 'ok' : 'wait');
-        $('#payList').innerHTML = a.payments.length
-          ? '<table class="pay"><thead><tr><th>Datum</th><th>Období</th><th>Částka</th><th>Uhrazeno do</th></tr></thead><tbody>'
-            + a.payments.map(p =>
-              '<tr><td>' + esc(fmtDate(p.at)) + '</td><td>' + esc(p.months) + ' měs.</td>'
-              + '<td class="num">' + esc(money(p.amount)) + '</td><td class="num">' + esc(fmtDate(p.until)) + '</td></tr>'
+        $('#payList').innerHTML = payments.length
+          ? '<table class="pay"><thead><tr><th>Datum</th><th>Licence</th><th>Částka</th><th>Stav</th></tr></thead><tbody>'
+            + payments.map(p =>
+              '<tr><td>' + esc(fmtDate(p.at)) + '</td><td>' + esc(Number(p.boards) || lic.boards) + ' tabulí</td>'
+              + '<td class="num">' + esc(money(p.amount)) + '</td><td>uhrazeno</td></tr>'
             ).join('') + '</tbody></table>'
-          : '<p class="empty">Zatím žádné platby. ' + (a.pricePerMonth ? 'Měsíční cena plánu je ' + esc(money(a.pricePerMonth)) + '.' : '') + '</p>';
+          : '<p class="empty">Zatím žádná platba. Licence stojí ' + esc(money(lic.total)) + ' jednorázově.</p>';
 
-        $('#ipList').innerHTML = a.ips.length
-          ? a.ips.map(ip =>
+        $('#ipList').innerHTML = ips.length
+          ? ips.map(ip =>
               '<div class="row"><div class="main"><strong class="mono" title="' + esc(ip.ipHash) + '">' + esc(shortHash(ip.ipHash)) + '</strong>'
               + '<small>' + esc(ip.events) + '× přihlášení · naposledy ' + esc(fmtDateTime(ip.lastAt)) + '</small></div></div>'
             ).join('')
@@ -455,10 +490,10 @@
 
         // Oblíbené stanice
         const favBadge = $('#favBadge');
-        favBadge.textContent = (a.favoriteStations || []).length;
+        favBadge.textContent = favorites.length;
         favBadge.className = 'badge ok';
-        $('#favList').innerHTML = (a.favoriteStations || []).length
-          ? a.favoriteStations.map(s =>
+        $('#favList').innerHTML = favorites.length
+          ? favorites.map(s =>
               '<div class="row"><div class="main"><strong>' + esc(s) + '</strong></div>'
               + '<button class="btn small ghost" type="button" data-fav-remove="' + esc(s) + '">Odebrat</button></div>'
             ).join('')
@@ -491,7 +526,7 @@
           state.account = await api('/api/account');
           render();
         } catch (err) {
-          if (err.status === 401) { window.location.replace('/'); return; }
+          if (err.status === 401) { window.location.replace('/?prihlaseni=1&next=/ucet'); return; }
           $('#loading').textContent = err.message;
         }
       }

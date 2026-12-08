@@ -7,14 +7,14 @@
   <title>Administrace – Tabule</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
   <style>
     /* ---------- Admin shell ---------- */
     [hidden] { display: none !important; }
     .admin { min-height: 100vh; }
-    .admin section:not(.card) { padding: 0; }
+    .admin section:not(.card):not(.login-card):not(.act-col) { padding: 0; }
     .text-right { text-align: right; }
     .pt-110 { padding-top: 110px; }
     .admin h1 { font-size: clamp(1.7rem, 3.2vw, 2.35rem); }
@@ -26,7 +26,7 @@
     .topbar {
       position: fixed; inset: 0 0 auto 0; height: 68px; z-index: 100;
       display: flex; align-items: center;
-      background: rgba(10, 14, 39, 0.82);
+      background: rgba(7, 11, 22, 0.93);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--glass-border);
     }
@@ -34,15 +34,21 @@
       width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
     }
-    .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); font-weight: 800; font-size: 1.08rem; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); font-family: var(--font-display); font-weight: 700; font-size: 1.08rem; }
     .brand:hover { color: var(--text); }
     .brand-icon {
-      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff;
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-      box-shadow: 0 6px 18px rgba(0, 85, 170, 0.35); font-size: 1.15rem;
+      box-shadow: 0 6px 18px rgba(0, 85, 170, 0.35);
     }
+    .brand-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .brand small { display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
     .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    @media (max-width: 720px) {
+      .brand span:last-child { display: none; }
+      .topbar-actions .label { display: none; }
+      .topbar-actions .btn { width: 42px; padding: 0; justify-content: center; }
+    }
     .topbar-actions .logout { display: none; }
     body.is-auth .topbar-actions .logout { display: inline-flex; }
 
@@ -63,14 +69,18 @@
     .kpi:focus-visible, tr[data-id]:focus-visible, .msg-card:focus-visible {
       outline: 2px solid var(--accent); outline-offset: 2px;
     }
-    .btn.primary { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); border-color: rgba(0, 119, 255, 0.4); }
-    .btn.primary:hover { box-shadow: 0 10px 26px rgba(0, 85, 170, 0.4); }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      border-color: rgba(255, 196, 46, 0.45); color: #1a1204;
+    }
+    .btn.primary:hover { background: linear-gradient(135deg, #ffd45c 0%, var(--accent) 100%); box-shadow: 0 10px 26px rgba(255, 159, 28, 0.3); }
     .btn.ghost { background: transparent; border-color: var(--glass-border); }
     .btn.ghost:hover { background: rgba(255, 255, 255, 0.06); }
     .btn.danger { background: rgba(220, 53, 69, 0.16); border-color: rgba(220, 53, 69, 0.45); color: #ff9aa5; }
     .btn.danger:hover { background: rgba(220, 53, 69, 0.28); }
     .btn[disabled] { opacity: 0.6; cursor: wait; transform: none; }
-    .btn-glyph { font-size: 1rem; line-height: 1; }
+    .btn-glyph { display: inline-flex; align-items: center; line-height: 1; }
+    .btn-glyph svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .is-busy .btn-glyph { display: none; }
     .spinner {
       display: none; width: 15px; height: 15px; border-radius: 50%;
@@ -117,9 +127,11 @@
     }
     .login-card .lock {
       width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
-      font-size: 1.5rem; background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.25);
+      color: var(--accent); background: rgba(255, 196, 46, 0.1); border: 1px solid rgba(255, 196, 46, 0.25);
       margin-bottom: 20px;
     }
+    .login-card .lock svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .token-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .login-card h2 { margin-bottom: 6px; }
     .login-card .sub { color: var(--text-muted); font-size: 0.92rem; margin-bottom: 26px; }
     .field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
@@ -179,7 +191,8 @@
       background: linear-gradient(100deg, rgba(255, 204, 0, 0.13), rgba(255, 204, 0, 0.04));
       border: 1px solid rgba(255, 204, 0, 0.28);
     }
-    .alert-banner .alert-icon { font-size: 1.35rem; }
+    .alert-banner .alert-icon { color: var(--accent); display: inline-flex; }
+    .alert-banner .alert-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .alert-banner strong { display: block; font-size: 0.95rem; }
     .alert-banner small { color: var(--text-muted); font-size: 0.82rem; }
     .alert-banner .alert-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -195,11 +208,12 @@
     .kpi:hover { transform: translateY(-3px); border-color: rgba(255, 204, 0, 0.35); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28); }
     .kpi-icon {
       width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px; display: grid; place-items: center;
-      font-size: 1.3rem; background: rgba(0, 85, 170, 0.18); border: 1px solid rgba(0, 119, 255, 0.25);
+      color: #7fb8ff; background: rgba(0, 85, 170, 0.18); border: 1px solid rgba(0, 119, 255, 0.25);
     }
-    .kpi.amber .kpi-icon { background: rgba(255, 204, 0, 0.12); border-color: rgba(255, 204, 0, 0.3); }
-    .kpi.green .kpi-icon { background: rgba(0, 136, 68, 0.16); border-color: rgba(74, 222, 128, 0.28); }
-    .kpi.red .kpi-icon { background: rgba(220, 53, 69, 0.14); border-color: rgba(220, 53, 69, 0.3); }
+    .kpi-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .kpi.amber .kpi-icon { color: var(--accent); background: rgba(255, 196, 46, 0.12); border-color: rgba(255, 196, 46, 0.3); }
+    .kpi.green .kpi-icon { color: #64e08b; background: rgba(0, 136, 68, 0.16); border-color: rgba(74, 222, 128, 0.28); }
+    .kpi.red .kpi-icon { color: #ff8f9b; background: rgba(220, 53, 69, 0.14); border-color: rgba(220, 53, 69, 0.3); }
     .kpi-value { display: block; font-size: 1.85rem; font-weight: 800; line-height: 1.1; font-family: 'JetBrains Mono', monospace; }
     .kpi-label { display: block; font-size: 0.86rem; font-weight: 600; color: var(--text); margin-top: 3px; }
     .kpi-note { display: block; font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
@@ -253,9 +267,12 @@
       background: transparent; color: var(--text-muted); font: inherit; font-size: 0.88rem; font-weight: 600; transition: background 0.2s, color 0.2s;
     }
     .tab-btn:hover { color: var(--text); }
-    .tab-btn.active { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(0, 51, 102, 0.5); }
+    .tab-btn.active {
+      background: rgba(255, 196, 46, 0.16); color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(255, 196, 46, 0.38);
+    }
     .tab-count { font-size: 0.72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-family: 'JetBrains Mono', monospace; }
-    .tab-btn.active .tab-count { background: rgba(255, 255, 255, 0.2); }
+    .tab-btn.active .tab-count { background: rgba(255, 196, 46, 0.2); }
     .tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
     .tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -281,7 +298,15 @@
     .chip.active { background: rgba(255, 204, 0, 0.14); border-color: rgba(255, 204, 0, 0.42); color: var(--accent); }
     .list-meta { padding: 12px 20px 0; font-size: 0.76rem; color: var(--text-dim); }
 
-    .table-wrap { overflow-x: auto; }
+    .table-wrap {
+      overflow-x: auto; scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+      -webkit-overflow-scrolling: touch;
+    }
+    .table-wrap::-webkit-scrollbar { height: 8px; }
+    .table-wrap::-webkit-scrollbar-track { background: transparent; }
+    .table-wrap::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 8px; }
+    .table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(255, 196, 46, 0.45); }
     table.data { width: 100%; border-collapse: collapse; min-width: 760px; }
     table.data th {
       text-align: left; padding: 11px 16px; font-size: 0.68rem; font-weight: 700;
@@ -328,13 +353,14 @@
       transition: background 0.15s, color 0.15s, border-color 0.15s; margin-left: 5px;
     }
     .icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+    .icon-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .icon-btn.ok:hover { background: rgba(40, 167, 69, 0.18); border-color: rgba(40, 167, 69, 0.45); color: #64e08b; }
     .icon-btn.no:hover { background: rgba(255, 193, 7, 0.16); border-color: rgba(255, 193, 7, 0.4); color: #ffd15c; }
     .icon-btn.danger:hover { background: rgba(220, 53, 69, 0.18); border-color: rgba(220, 53, 69, 0.45); color: #ff8f9b; }
     .btn svg { flex: 0 0 auto; }
     .btn.small { padding: 6px 11px; font-size: 0.75rem; border-radius: 8px; min-height: 30px; }
 
-    .msg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding: 18px 20px 22px; }
+    .msg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; padding: 18px 20px 22px; }
     .msg-card {
       display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; cursor: pointer;
       background: rgba(255, 255, 255, 0.035); border: 1px solid var(--glass-border);
@@ -356,7 +382,8 @@
     .msg-actions .danger:hover { background: rgba(220, 53, 69, 0.16); border-color: rgba(220, 53, 69, 0.4); color: #ff8f9b; }
 
     .empty { text-align: center; padding: 54px 20px; color: var(--text-muted); }
-    .empty .empty-icon { font-size: 2rem; display: block; margin-bottom: 10px; opacity: 0.8; }
+    .empty .empty-icon { display: inline-flex; margin-bottom: 10px; color: var(--text-dim); }
+    .empty .empty-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .empty strong { display: block; color: var(--text); font-size: 0.98rem; margin-bottom: 4px; }
     .empty span { font-size: 0.84rem; }
 
@@ -367,8 +394,8 @@
       animation: fadeIn 0.18s ease-out;
     }
     .modal-card {
-      width: 100%; max-width: 560px; max-height: min(86vh, 760px); overflow: auto;
-      background: linear-gradient(180deg, #121a3d 0%, #0c1230 100%);
+      width: 100%; max-width: 560px; max-height: min(86vh, 760px); max-height: min(86dvh, 760px); overflow: auto;
+      background: linear-gradient(180deg, #0e1728 0%, #0a1120 100%);
       border: 1px solid var(--glass-border); border-radius: 20px; box-shadow: var(--shadow-lg);
       animation: slideUp 0.22s var(--ease-out);
     }
@@ -448,6 +475,7 @@
     }
     @media (max-width: 860px) {
       .col-md { display: none; }
+      table.data { min-width: 560px; }
       .bar-row { grid-template-columns: 104px minmax(0, 1fr) auto; gap: 12px; }
     }
     @media (max-width: 640px) {
@@ -466,6 +494,24 @@
       .msg-grid { padding: 14px; }
       .detail-meta { grid-template-columns: 1fr; }
       .col-lg { display: none; }
+      /* Na mobilu je IP adresa to poslední, co potřebujete. */
+      #registrationsTable th:nth-child(7), #registrationsTable td:nth-child(7) { display: none; }
+
+      /* Tabulky se na mobilu změní na přehledné karty – žádné vodorovné skrolování. */
+      .tabs { width: 100%; flex-wrap: wrap; overflow: visible; }
+      .data-card .table-wrap { overflow: visible; }
+      table.data { min-width: 0; }
+      table.data thead {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip: rect(0 0 0 0); white-space: nowrap;
+      }
+      table.data, table.data tbody, table.data tr, table.data td { display: block; width: auto; }
+      table.data td.col-md, table.data td.col-lg { display: none; }
+      table.data tr { padding: 14px 14px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+      table.data tr:last-child { border-bottom: 0; }
+      table.data td { border: 0; padding: 2px 0; }
+      table.data td.actions { padding-top: 9px; text-align: left; }
+      table.data td.actions .icon-btn { width: 38px; height: 38px; font-size: 0.92rem; margin: 0 6px 0 0; }
       .kpi { padding: 16px; }
       .kpi-value { font-size: 1.6rem; }
     }
@@ -478,15 +524,15 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-icon">🚆</span>
+        <span class="brand-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 9h14M9 3v6M15 3v6"/><path d="m7 16-2 4M17 16l2 4M9 20h6"/><circle cx="9.5" cy="12.5" r=".7"/><circle cx="14.5" cy="12.5" r=".7"/></svg></span>
         <span>Tabule<small>Administrace</small></span>
       </a>
       <div class="topbar-actions">
-        <a class="btn ghost" href="/"><span>←</span><span class="label">Zpět na web</span></a>
+        <a class="btn ghost" href="/" aria-label="Zpět na web"><span class="btn-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></span><span class="label">Zpět na web</span></a>
         <button class="btn ghost" id="refreshBtn" type="button" title="Obnovit data" aria-label="Obnovit data">
-          <span class="btn-glyph" aria-hidden="true">⟳</span><span class="spinner" aria-hidden="true"></span><span class="label">Obnovit</span>
+          <span class="btn-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.5-1L20 12M4 12l2.4 5a7 7 0 0 0 11.5-1"/></svg></span><span class="spinner" aria-hidden="true"></span><span class="label">Obnovit</span>
         </button>
-        <button class="btn ghost logout" id="logoutBtn" type="button"><span>⏻</span><span class="label">Odhlásit</span></button>
+        <button class="btn ghost logout" id="logoutBtn" type="button" aria-label="Odhlásit"><span class="btn-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.5 6.6a8 8 0 1 0 11 0"/></svg></span><span class="label">Odhlásit</span></button>
       </div>
     </div>
   </header>
@@ -506,7 +552,7 @@
     </section>
 
     <section class="login-card" id="loginCard">
-      <div class="lock" aria-hidden="true">🔐</div>
+      <div class="lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
       <h2>Přihlášení do administrace</h2>
       <p class="sub">Zadej administrátorský token z proměnné <code>ADMIN_TOKEN</code>.</p>
 
@@ -514,7 +560,7 @@
         <label class="field-label" for="adminToken">Admin token</label>
         <div class="token-field">
           <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="Zadej admin token" aria-describedby="loginError">
-          <button class="token-toggle" id="toggleToken" type="button" aria-label="Zobrazit token" title="Zobrazit / skrýt token">👁</button>
+          <button class="token-toggle" id="toggleToken" type="button" aria-label="Zobrazit token" title="Zobrazit / skrýt token"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
         <p class="hint" id="capsHint" hidden>⚠ Caps Lock je zapnutý</p>
         <label class="remember"><input type="checkbox" id="rememberToken" checked> Zapamatovat si mě na tomto zařízení</label>
@@ -537,7 +583,7 @@
           <div class="meta"><span class="meta-dot"></span><span id="lastUpdated">Načítám data…</span></div>
         </div>
         <button class="btn primary" id="refreshBtn2" type="button">
-          <span class="btn-glyph" aria-hidden="true">⟳</span><span class="spinner" aria-hidden="true"></span><span>Obnovit data</span>
+          <span class="btn-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.5-1L20 12M4 12l2.4 5a7 7 0 0 0 11.5-1"/></svg></span><span class="spinner" aria-hidden="true"></span><span>Obnovit data</span>
         </button>
       </div>
 
@@ -618,8 +664,8 @@
                 <tr>
                   <th>Účet</th>
                   <th class="col-md">Plán</th>
-                  <th class="col-md">Měsíčně</th>
-                  <th class="col-md">Uhrazeno do</th>
+                  <th class="col-md">Licence</th>
+                  <th class="col-md">Zaplaceno</th>
                   <th>Platba</th>
                   <th class="text-right">Zaznamenat</th>
                 </tr>
@@ -790,13 +836,34 @@
         return parts.map(p => p[0]).join('').toUpperCase() || '?';
       }
       const ICON_TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg>';
+      const ICON = {
+        users: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 20a5 5 0 0 1 5-4"/></svg>',
+        checkCircle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
+        clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>',
+        alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 17.5v.5"/></svg>',
+        monitor: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+        lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+        bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>',
+        clipboard: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>',
+        chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-5a8 8 0 1 1 18-6Z"/></svg>',
+        tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>',
+        cross: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+      };
       const roleLabel = v => ROLES[v] || v || 'Neuvedeno';
       const planLabel = r => r.plan === 'school'
         ? 'Škola · ' + (Number(r.boardLimit) || 0) + ' tabulí'
         : 'Jednotlivec · 3 tabule';
       const sourceLabel = v => SOURCES[v] || v || 'Neuvedeno';
-      const priceOf = r => r.plan === 'school' ? (Number(r.boardLimit) || 0) * 29 : 29;
-      const isPaid = r => !!(r.paidUntil && new Date(r.paidUntil).getTime() > Date.now());
+      const boardsOf = r => Math.max(3, Math.min(500, Number(r.boardLimit) || 3));
+      const licensePrice = boards => {
+        const n = Math.max(3, Math.min(500, Number(boards) || 3));
+        const list = 49 + (n - 3) * 19;
+        const rate = n >= 50 ? 0.20 : n >= 25 ? 0.15 : n >= 10 ? 0.10 : 0;
+        return Math.round(list * (1 - rate));
+      };
+      const priceOf = r => licensePrice(boardsOf(r));
+      const isPaid = r => !!(r.licensePaidAt || (r.paidUntil && new Date(r.paidUntil).getTime() > Date.now()));
       const fullName = r => [r.firstName, r.lastName].filter(Boolean).join(' ').trim() || r.name || 'Bez jména';
       function statusBadge(status) {
         const s = STATUS[status] || { label: status || 'Neznámý', cls: 'muted' };
@@ -962,19 +1029,19 @@
         const pending = Number(s.pendingRegistrations) || 0;
         const active = Number(s.activeAccounts) || 0;
         const unread = Number(s.unreadContacts) || 0;
-        const mrr = Number(s.mrr) || 0;
+        const licenseValue = Number(s.licenseValue) || 0;
         const unpaid = Number(s.unpaidActive) || 0;
         const boards = Number(s.activeBoards) || 0;
         const logins = Number(s.logins7d) || 0;
         statsCards.innerHTML = [
-          kpiCard({ icon: '👥', value: total, label: 'Účty', note: 'celkem registrovaných', tone: '', goto: 'registrations', filter: 'all' }),
-          kpiCard({ icon: '✅', value: active, label: 'Aktivní', note: 'mají přístup', tone: 'green', goto: 'registrations', filter: 'approved' }),
-          kpiCard({ icon: '⏳', value: pending, label: 'Čekající', note: pending ? 'čekají na vyřízení' : 'vše vyřízeno', tone: 'amber', goto: 'registrations', filter: 'pending' }),
-          kpiCard({ icon: '💳', value: mrr + ' Kč', label: 'Měsíčně', note: 'aktivní plány', tone: 'green', goto: 'payments', filter: 'all' }),
-          kpiCard({ icon: '⚠️', value: unpaid, label: 'Neuhrazené', note: unpaid ? 'aktivní bez platby' : 'vše uhrazeno', tone: 'red', goto: 'payments', filter: 'unpaid' }),
-          kpiCard({ icon: '🖥️', value: boards, label: 'Aktivní tabule', note: 'otevřené teď', tone: '', goto: 'activity', filter: 'all' }),
-          kpiCard({ icon: '🔐', value: logins, label: 'Přihlášení', note: 'za posledních 7 dní', tone: '', goto: 'activity', filter: 'all' }),
-          kpiCard({ icon: '🔔', value: unread, label: 'Nepřečtené', note: unread ? 'nové zprávy' : 'žádné nové', tone: 'red', goto: 'contacts', filter: 'unread' })
+          kpiCard({ icon: ICON.users, value: total, label: 'Účty', note: 'celkem registrovaných', tone: '', goto: 'registrations', filter: 'all' }),
+          kpiCard({ icon: ICON.checkCircle, value: active, label: 'Aktivní', note: 'mají přístup', tone: 'green', goto: 'registrations', filter: 'approved' }),
+          kpiCard({ icon: ICON.clock, value: pending, label: 'Čekající', note: pending ? 'čekají na vyřízení' : 'vše vyřízeno', tone: 'amber', goto: 'registrations', filter: 'pending' }),
+          kpiCard({ icon: ICON.card, value: licenseValue + ' Kč', label: 'Hodnota licencí', note: 'jednorázově', tone: 'green', goto: 'payments', filter: 'all' }),
+          kpiCard({ icon: ICON.alert, value: unpaid, label: 'Neuhrazené', note: unpaid ? 'aktivní bez platby' : 'vše uhrazeno', tone: 'red', goto: 'payments', filter: 'unpaid' }),
+          kpiCard({ icon: ICON.monitor, value: boards, label: 'Aktivní tabule', note: 'otevřené teď', tone: '', goto: 'activity', filter: 'all' }),
+          kpiCard({ icon: ICON.lock, value: logins, label: 'Přihlášení', note: 'za posledních 7 dní', tone: '', goto: 'activity', filter: 'all' }),
+          kpiCard({ icon: ICON.bell, value: unread, label: 'Nepřečtené', note: unread ? 'nové zprávy' : 'žádné nové', tone: 'red', goto: 'contacts', filter: 'unread' })
         ].join('');
 
         const dot = $('#msgDot');
@@ -990,7 +1057,7 @@
         const sentence = 'Máš ' + parts.join(' a ') + '.';
         alertBanner.hidden = false;
         alertBanner.innerHTML =
-          '<span class="alert-icon" aria-hidden="true">🔔</span>'
+          '<span class="alert-icon" aria-hidden="true">' + ICON.bell + '</span>'
           + '<div><strong>' + esc(sentence) + '</strong><small>Klikni a rovnou je vyřiď.</small></div>'
           + '<div class="alert-actions">'
           + (pending ? '<button class="btn ghost" type="button" data-goto="registrations" data-filter="pending">Zobrazit registrace</button>' : '')
@@ -1058,8 +1125,7 @@
           .sort((a, b) => (Number(isPaid(a)) - Number(isPaid(b))) || fullName(a).localeCompare(fullName(b), 'cs'));
       }
       function payButtons(r) {
-        return '<button class="btn small ghost" type="button" data-action="pay" data-id="' + esc(r.id) + '" data-months="1">+1 měsíc</button>'
-          + '<button class="btn small ghost" type="button" data-action="pay" data-id="' + esc(r.id) + '" data-months="12">+12 měsíců</button>';
+        return '<button class="btn small ghost" type="button" data-action="pay" data-id="' + esc(r.id) + '">Zaznamenat platbu</button>';
       }
       function emptyRow(colspan, icon, title, text) {
         return '<tr><td colspan="' + colspan + '"><div class="empty"><span class="empty-icon">' + icon + '</span><strong>'
@@ -1068,9 +1134,9 @@
       function actionButtons(type, item) {
         if (type === 'registration') {
           const approve = (item.status !== 'approved' && item.status !== 'active')
-            ? '<button class="icon-btn ok" type="button" data-action="approve" data-id="' + esc(item.id) + '" title="Schválit" aria-label="Schválit">✓</button>' : '';
+            ? '<button class="icon-btn ok" type="button" data-action="approve" data-id="' + esc(item.id) + '" title="Schválit" aria-label="Schválit">' + ICON.tick + '</button>' : '';
           const reject = item.status !== 'rejected'
-            ? '<button class="icon-btn no" type="button" data-action="reject" data-id="' + esc(item.id) + '" title="Zamítnout" aria-label="Zamítnout">✕</button>' : '';
+            ? '<button class="icon-btn no" type="button" data-action="reject" data-id="' + esc(item.id) + '" title="Zamítnout" aria-label="Zamítnout">' + ICON.cross + '</button>' : '';
           return approve + reject + '<button class="icon-btn danger" type="button" data-action="delete" data-id="' + esc(item.id) + '" title="Smazat" aria-label="Smazat">' + ICON_TRASH + '</button>';
         }
         const read = item.status !== 'read'
@@ -1081,7 +1147,7 @@
         const rows = filteredRegistrations();
         listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.registrations.length + ' registrací';
         if (!rows.length) {
-          regBody.innerHTML = emptyRow(8, '📋', state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné registrace',
+          regBody.innerHTML = emptyRow(8, ICON.clipboard, state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné registrace',
             state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Jakmile se někdo zaregistruje, objeví se tady.');
           return;
         }
@@ -1106,7 +1172,7 @@
         const rows = filteredContacts();
         listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.contacts.length + ' zpráv';
         if (!rows.length) {
-          msgGrid.innerHTML = '<div class="empty" style="grid-column:1/-1;"><span class="empty-icon">💬</span><strong>'
+          msgGrid.innerHTML = '<div class="empty" style="grid-column:1/-1;"><span class="empty-icon">' + ICON.chat + '</span><strong>'
             + (state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné zprávy')
             + '</strong><span>' + (state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Zprávy z kontaktního formuláře se objeví tady.') + '</span></div>';
           return;
@@ -1127,10 +1193,10 @@
       }
       function renderPayments() {
         const rows = filteredPayments();
-        const mrr = Number((state.stats || {}).mrr) || 0;
-        listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.registrations.length + ' účtů · měsíční obrat ' + mrr + ' Kč';
+        const licenseValue = Number((state.stats || {}).licenseValue) || 0;
+        listMeta.textContent = 'Zobrazeno ' + rows.length + ' z ' + state.registrations.length + ' účtů · hodnota licencí ' + licenseValue + ' Kč';
         if (!rows.length) {
-          payBody.innerHTML = emptyRow(6, '💳', state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné účty',
+          payBody.innerHTML = emptyRow(6, ICON.card, state.query || state.status !== 'all' ? 'Nic nenalezeno' : 'Zatím žádné účty',
             state.query || state.status !== 'all' ? 'Zkus jiný filtr nebo hledaný výraz.' : 'Po registraci se tu objeví plán a stav platby.');
           return;
         }
@@ -1141,7 +1207,7 @@
             + '<span class="person-text"><strong>' + esc(fullName(r)) + '</strong><small>' + esc(r.email) + '</small></span></div></td>'
             + '<td class="col-md"><span class="tag tag-muted">' + esc(planLabel(r)) + '</span></td>'
             + '<td class="col-md nowrap">' + priceOf(r) + ' Kč</td>'
-            + '<td class="col-md nowrap">' + (r.paidUntil ? esc(fmtDate(r.paidUntil)) : '<span class="dim">—</span>') + '</td>'
+            + '<td class="col-md nowrap">' + (isPaid(r) ? esc(fmtDate(r.licensePaidAt || r.paidUntil)) : '<span class="dim">—</span>') + '</td>'
             + '<td>' + statusBadge(paid ? 'paid' : 'unpaid') + '</td>'
             + '<td class="actions">' + payButtons(r) + '</td>'
             + '</tr>';
@@ -1256,12 +1322,12 @@
           + (isReg ? '<div class="detail-tags"><span class="tag">' + esc(roleLabel(item.role)) + '</span><span class="tag tag-muted">' + esc(sourceLabel(item.source)) + '</span></div>' : '')
           + (isReg ? '<div class="detail-section"><h4>Plán</h4><div class="sec-form">'
             + '<label class="sec-field">Plán<select id="detailPlan">'
-            + '<option value="individual"' + (item.plan === 'school' ? '' : ' selected') + '>Jednotlivec – 3 tabule</option>'
-            + '<option value="school"' + (item.plan === 'school' ? ' selected' : '') + '>Škola – více tabulí</option>'
+            + '<option value="individual"' + (item.plan === 'school' ? '' : ' selected') + '>Jednotlivec – licence</option>'
+            + '<option value="school"' + (item.plan === 'school' ? ' selected' : '') + '>Škola – faktura na IČO</option>'
             + '</select></label>'
-            + '<label class="sec-field">Počet tabulí (škola)<input id="detailBoards" type="number" min="1" max="500" value="' + (Number(item.boardLimit) || 3) + '"></label>'
-            + '<button class="btn ghost" type="button" data-action="save-plan" data-id="' + esc(item.id) + '">Uložit plán</button>'
-            + '</div><p class="dim" style="font-size:0.78rem;">Počet tabulí platí pro schválený účet; do schválení jsou plány nedostupné.</p></div>' : '')
+            + '<label class="sec-field">Počet tabulí (3–500)<input id="detailBoards" type="number" min="3" max="500" value="' + boardsOf(item) + '"></label>'
+            + '<button class="btn ghost" type="button" data-action="save-plan" data-id="' + esc(item.id) + '">Uložit licenci</button>'
+            + '</div><p class="dim" style="font-size:0.78rem;">Cena se počítá z počtu tabulí: 49 Kč za 3, každá další 19 Kč, slevy od 10 tabulí.</p></div>' : '')
           + (isReg ? renderPaymentsDetail(item) : '')
           + (isReg ? renderAccountIps(item) : '')
           + '<div class="detail-section"><h4>' + (isReg ? 'Poznámka' : 'Zpráva') + '</h4>'
@@ -1292,7 +1358,7 @@
         const boardLimit = Number(boardsEl && boardsEl.value) || 0;
         try {
           await api('/api/admin/plan', { method: 'POST', body: JSON.stringify({ id: id, plan: plan, boardLimit: boardLimit }) });
-          toast(plan === 'school' ? 'Plán školy uložen: ' + boardLimit + ' tabulí.' : 'Plán Jednotlivec uložen: 3 tabule.');
+          toast('Licence uložena: ' + boardLimit + ' tabulí, ' + licensePrice(boardLimit) + ' Kč.');
           closeDetail();
           await refreshAll();
         } catch (err) {
@@ -1323,17 +1389,16 @@
       function renderPaymentsDetail(item) {
         const payments = (Array.isArray(item.payments) ? item.payments : []).slice().reverse();
         const paid = isPaid(item);
-        return '<div class="detail-section"><h4>Platby</h4>'
-          + '<p class="dim" style="font-size:0.82rem;">' + esc(planLabel(item)) + ' · ' + priceOf(item) + ' Kč / měsíc · '
-          + (paid ? 'uhrazeno do ' + esc(fmtDate(item.paidUntil)) : 'zatím neuhrazeno') + '</p>'
+        return '<div class="detail-section"><h4>Licence a platby</h4>'
+          + '<p class="dim" style="font-size:0.82rem;">' + esc(planLabel(item)) + ' · ' + priceOf(item) + ' Kč jednorázově · '
+          + (paid ? 'zaplaceno ' + esc(fmtDate(item.licensePaidAt || item.paidUntil)) : 'zatím nezaplaceno') + '</p>'
           + '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">'
-          + '<button class="btn ghost" type="button" data-action="pay" data-id="' + esc(item.id) + '" data-months="1">Zaznamenat 1 měsíc</button>'
-          + '<button class="btn ghost" type="button" data-action="pay" data-id="' + esc(item.id) + '" data-months="12">Zaznamenat 12 měsíců</button>'
+          + '<button class="btn ghost" type="button" data-action="pay" data-id="' + esc(item.id) + '">Zaznamenat platbu</button>'
           + '</div>'
           + (payments.length
             ? '<div class="sec-list">' + payments.slice(0, 8).map(p =>
                 '<div class="sec-row"><div class="sec-row-main"><strong>' + esc(fmtDate(p.at)) + '</strong>'
-                + '<small>' + esc(Number(p.months) || 1) + ' měs. · ' + esc(Number(p.amount) || 0) + ' Kč · do ' + esc(fmtDate(p.until)) + '</small></div></div>'
+                + '<small>' + esc(Number(p.amount) || 0) + ' Kč · ' + esc(Number(p.boards) || boardsOf(item)) + ' tabulí</small></div></div>'
               ).join('') + '</div>'
             : '<p class="dim" style="font-size:0.8rem;margin-top:10px;">Zatím žádná platba.</p>')
           + '</div>';
@@ -1356,14 +1421,14 @@
       }
 
       /* ---------- actions ---------- */
-      async function recordPayment(id, months, btn) {
+      async function recordPayment(id, btn) {
         if (btn) btn.disabled = true;
         try {
-          const result = await api('/api/admin/payment', {
+          const result = await api('/api/admin/license-payment', {
             method: 'POST',
-            body: JSON.stringify({ id: id, months: Number(months) || 1 })
+            body: JSON.stringify({ id: id })
           });
-          toast('Platba zaznamenána: ' + (Number(result.amount) || 0) + ' Kč, uhrazeno do ' + fmtDate(result.paidUntil) + '.');
+          toast(result.alreadyPaid ? 'Licence už je zaplacená.' : 'Platba zaznamenána: ' + (Number(result.amount) || 0) + ' Kč.');
           await refreshAll();
           if (detail) openDetail(detail.type, detail.id);
         } catch (err) {
@@ -1398,8 +1463,8 @@
           if (err.message !== 'unauthorized') toast('Smazání se nepodařilo.', 'error');
         }
       }
-      function handleAction(action, type, id, months) {
-        if (action === 'pay') return recordPayment(id, months, null);
+      function handleAction(action, type, id) {
+        if (action === 'pay') return recordPayment(id, null);
         if (action === 'approve') return setStatus(type, id, 'approved');
         if (action === 'reject') return setStatus(type, id, 'rejected');
         if (action === 'read') return setStatus(type, id, 'read');
@@ -1411,7 +1476,9 @@
       $('#toggleToken').addEventListener('click', function () {
         const visible = tokenInput.type === 'text';
         tokenInput.type = visible ? 'password' : 'text';
-        this.textContent = visible ? '👁' : '🙈';
+        this.innerHTML = visible
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.9 10.9 0 0 1 12 6c6.5 0 10 6 10 6a17.3 17.3 0 0 1-3.1 3.8M6.2 6.3A17.6 17.6 0 0 0 2 12s3.5 6 10 6c1.7 0 3.2-.4 4.5-1"/></svg>';
         this.setAttribute('aria-label', visible ? 'Zobrazit token' : 'Skrýt token');
         tokenInput.focus();
       });
@@ -1498,7 +1565,7 @@
         const btn = event.target.closest('[data-action="pay"]');
         if (btn) {
           event.stopPropagation();
-          recordPayment(btn.dataset.id, btn.dataset.months, btn);
+          recordPayment(btn.dataset.id, btn);
           return;
         }
         const row = event.target.closest('tr[data-id]');
@@ -1514,7 +1581,7 @@
 
       detailBody.addEventListener('click', async function (event) {
         const payBtn = event.target.closest('[data-action="pay"]');
-        if (payBtn) { recordPayment(payBtn.dataset.id, payBtn.dataset.months, payBtn); return; }
+        if (payBtn) { recordPayment(payBtn.dataset.id, payBtn); return; }
         const planBtn = event.target.closest('[data-action="save-plan"]');
         if (planBtn) { savePlan(planBtn.dataset.id); return; }
         const ipBtn = event.target.closest('[data-ip-block], [data-ip-unblock]');

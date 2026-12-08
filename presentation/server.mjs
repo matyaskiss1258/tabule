@@ -8,6 +8,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { createBoardApi } from '../api-core.js';
 import { STATIONS } from '../stations-data.js';
+import { PRICING, calcLicense } from './pricing.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -62,6 +63,7 @@ try {
 }
 
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
 const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
@@ -69,11 +71,10 @@ const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
 const ACCOUNT_BLOCKS_FILE = path.join(DATA_DIR, 'account-blocks.json');
 const ACCOUNT_IP_BLOCKS_FILE = path.join(DATA_DIR, 'account-ip-blocks.json');
 const BOARD_LEASES_FILE = path.join(DATA_DIR, 'board-leases.json');
-// Plán Jednotlivec = 3 tabule, škola dostane počet tabulí podle schválení.
-const INDIVIDUAL_BOARD_LIMIT = 3;
-const SCHOOL_BOARD_LIMIT_MAX = 500;
-const PRICE_INDIVIDUAL = 29;        // Kč / měsíc
-const PRICE_PER_SCHOOL_BOARD = 29;  // Kč / měsíc za tabuli
+// Jednorázová licence: 3 tabule za 49 Kč, každá další 19 Kč (viz pricing.js).
+const PAID_ACCOUNT_TTL_DAYS = 3650;
+const PAYMENT_IBAN = (process.env.PAYMENT_IBAN || '').replace(/\s+/g, '');
+const PAYMENT_ACCOUNT_NAME = process.env.PAYMENT_ACCOUNT_NAME || 'Matyáš Kiss';
 const APP_VERSION = '1.4.0';
 const LEASE_TTL_MS = 90000;
 const ALLOWED_STATUS = {
@@ -428,21 +429,41 @@ async function userLeases(email) {
   return all.filter(l => l.userId === email);
 }
 
-// Kolik tabulí účet smí mít otevřených. Neschválený účet má 0 – plány připravujeme.
+// Kolik tabulí účet smí mít otevřených. Neschválený účet má 0.
 function boardLimitFor(reg) {
   if (!reg || (reg.status !== 'approved' && reg.status !== 'active')) return 0;
-  if (reg.plan === 'school') {
-    const boards = Math.floor(Number(reg.boardLimit) || 0);
-    return Math.max(0, Math.min(SCHOOL_BOARD_LIMIT_MAX, boards));
-  }
-  return INDIVIDUAL_BOARD_LIMIT;
+  const boards = Math.floor(Number(reg.boardLimit) || PRICING.baseBoards);
+  return Math.max(PRICING.baseBoards, Math.min(PRICING.maxSchoolBoards, boards));
 }
 
-// Měsíční cena účtu: jednotlivec 29 Kč, škola 29 Kč za schválenou tabuli.
-function pricePerMonth(reg) {
+// Jednorázová cena licence pro daný účet (za aktuální počet tabulí).
+function licensePriceFor(reg) {
   if (!reg) return 0;
-  if (reg.plan === 'school') return Math.max(0, Math.floor(Number(reg.boardLimit) || 0)) * PRICE_PER_SCHOOL_BOARD;
-  return PRICE_INDIVIDUAL;
+  const boards = Math.floor(Number(reg.boardLimit) || PRICING.baseBoards);
+  return calcLicense(boards).total;
+}
+
+function licensePaidFor(reg) {
+  if (!reg) return false;
+  if (reg.licensePaidAt) return true;
+  // Staré měsíční účty považujeme za zaplacené do vypršení paidUntil.
+  return !!(reg.paidUntil && new Date(reg.paidUntil).getTime() > Date.now());
+}
+
+function licenseSummary(reg) {
+  const boards = boardLimitFor(reg) || Math.max(PRICING.baseBoards, Math.floor(Number(reg.boardLimit) || PRICING.baseBoards));
+  const price = calcLicense(boards);
+  return {
+    boards,
+    list: price.list,
+    total: price.total,
+    discount: price.discount,
+    rate: price.rate,
+    perBoard: price.perBoard,
+    paid: licensePaidFor(reg),
+    paidAt: reg.licensePaidAt || null,
+    paidPrice: Math.max(0, Number(reg.licensePrice) || 0)
+  };
 }
 
 function publicUser(reg) {
@@ -645,7 +666,7 @@ function serveBoardFile(req, res, subPath) {
 
 // Veřejné soubory prezentace. Všechno ostatní (server.mjs, seed, data, .env, tests)
 // se nikdy nevydává – jinak by šel stáhnout zdroják i hash hesla admina.
-const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'ucet.html', 'script.js', 'favicon.ico', 'manifest.webmanifest', 'sitemap.xml', 'robots.txt', 'changelog.html', 'stats.html']);
+const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'ucet.html', 'script.js', 'pricing.js', 'pricing-ui.js', 'favicon.ico', 'manifest.webmanifest', 'sitemap.xml', 'robots.txt', 'changelog.html', 'stats.html']);
 const PUBLIC_DIRS = ['css/', 'assets/', 'img/', 'images/', 'fonts/', 'avatars/'];
 
 function serveStatic(req, res) {
@@ -739,7 +760,8 @@ const server = http.createServer(async (req, res) => {
       status: 'pending',
       plan,
       boardLimit: null,
-      paidUntil: null,
+      licensePaidAt: null,
+      licensePrice: null,
       payments: []
     };
     registrations.push(entry);
@@ -902,8 +924,7 @@ const server = http.createServer(async (req, res) => {
       createdAt: reg.createdAt,
       plan: reg.plan || 'individual',
       boardLimit: boardLimitFor(reg),
-      pricePerMonth: pricePerMonth(reg),
-      paidUntil: reg.paidUntil || null,
+      license: licenseSummary(reg),
       payments: (Array.isArray(reg.payments) ? reg.payments : []).slice(-24).reverse(),
       leases: leases.map(l => ({ id: l.id, ua: l.ua || '', createdAt: l.createdAt, lastSeen: l.lastSeen })),
       avatarUrl: reg.avatarUrl || null,
@@ -1006,7 +1027,7 @@ const server = http.createServer(async (req, res) => {
       },
       boards: { limit: boardLimitFor(reg), leases: leases.map(l => ({ id: l.id, ua: l.ua, createdAt: l.createdAt, lastSeen: l.lastSeen })) },
       payments: Array.isArray(reg.payments) ? reg.payments : [],
-      paidUntil: reg.paidUntil || null,
+      license: licenseSummary(reg),
       favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
       boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
       ipEvents: myEvents.map(e => ({ at: e.at, event: e.event, ipHash: e.ipHash }))
@@ -1176,6 +1197,83 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána' });
   }
 
+  // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
+  if (url.pathname === '/api/order' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const name = sanitize(body.name);
+    const email = sanitize(body.email).toLowerCase();
+    const schoolName = sanitize(body.schoolName);
+    const ico = sanitize(body.ico).replace(/\s+/g, '');
+    const note = sanitize(body.note).slice(0, 600);
+    const plan = body.plan === 'school' ? 'school' : 'individual';
+    const boards = Math.floor(Number(body.boards) || 0);
+    if (name.length < 2) return jsonResponse(res, 400, { error: 'Vyplň jméno.' });
+    if (!isValidEmail(email)) return jsonResponse(res, 400, { error: 'Vyplň platný e-mail.' });
+    if (boards < PRICING.baseBoards || boards > 100) {
+      return jsonResponse(res, 400, { error: 'Počet tabulí musí být ' + PRICING.baseBoards + '–100.' });
+    }
+    if (plan === 'school' && schoolName.length < 2) {
+      return jsonResponse(res, 400, { error: 'U školní objednávky vyplň název školy.' });
+    }
+    if (ico && !/^\d{8}$/.test(ico)) return jsonResponse(res, 400, { error: 'IČO má 8 číslic.' });
+
+    const price = calcLicense(boards);
+    const orders = await readJson(ORDERS_FILE);
+    const sequence = String(orders.length + 1).padStart(3, '0');
+    const orderNumber = 'TAB-' + new Date().getFullYear() + '-' + sequence;
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      orderNumber, name, email, plan, boards, schoolName, ico, note,
+      price, status: 'new', createdAt: new Date().toISOString()
+    };
+    orders.push(entry);
+    const saved = await writeJson(ORDERS_FILE, orders);
+    if (!saved) return jsonResponse(res, 500, { error: 'Objednávku teď nejde uložit, napiš na matyas.kiss@outlook.cz.' });
+
+    // Objednávka se objeví i mezi zprávami v administraci, aby se neztratila.
+    const contacts = await readJson(CONTACTS_FILE);
+    contacts.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name,
+      email,
+      message: `Objednávka ${orderNumber}: ${boards} tabulí za ${price.total} Kč (${plan === 'school' ? 'škola' : 'jednotlivec'}).`
+        + (schoolName ? ` Škola: ${schoolName}${ico ? ', IČO ' + ico : ''}.` : '')
+        + (note ? ` Poznámka: ${note}` : ''),
+      createdAt: entry.createdAt,
+      status: 'unread'
+    });
+    await writeJson(CONTACTS_FILE, contacts);
+
+    const summary = `${boards} tabulí za ${price.total} Kč (jednorázově)`;
+    await sendEmail(NOTIFY_EMAIL, `Nová objednávka ${orderNumber}: ${name}`,
+      `<h2>Nová objednávka licence</h2>
+       <p><strong>Číslo:</strong> ${orderNumber}</p>
+       <p><strong>Zákazník:</strong> ${name} (${email})</p>
+       <p><strong>Typ:</strong> ${plan === 'school' ? 'škola' : 'jednotlivec'}</p>
+       ${schoolName ? `<p><strong>Škola:</strong> ${schoolName}${ico ? ' · IČO ' + ico : ''}</p>` : ''}
+       <p><strong>Rozsah:</strong> ${summary}</p>
+       ${note ? `<p><strong>Poznámka:</strong> ${note.replace(/\n/g, '<br>')}</p>` : ''}`, email);
+    await sendEmail(email, `Objednávka ${orderNumber} – Tabule`,
+      `<h2>Objednávka přijata</h2>
+       <p>Ahoj ${name},</p>
+       <p>díky za objednávku. Připravuji licenci na <strong>${summary}</strong>.</p>
+       <p>Platební údaje ti pošlu e-mailem do 24 hodin. Licence platí jednorázově, bez předplatného.</p>
+       <p>Číslo objednávky: <strong>${orderNumber}</strong></p>
+       <p>Matyáš Kiss · Tabule</p>`);
+
+    const payment = PAYMENT_IBAN ? {
+      iban: PAYMENT_IBAN,
+      accountName: PAYMENT_ACCOUNT_NAME,
+      amount: price.total,
+      variableSymbol: orderNumber.replace(/\D/g, '').slice(-8),
+      spayd: `SPD*1.0*ACC:${PAYMENT_IBAN}*AM:${price.total}.00*CC:CZK*X-VS:${orderNumber.replace(/\D/g, '').slice(-8)}*MSG:Tabule licence ${boards} tabuli`
+    } : null;
+    return jsonResponse(res, 200, { success: true, orderNumber, boards, price, payment, email });
+  }
+
   // Admin auth check
   function checkAdmin(req) {
     const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -1328,11 +1426,14 @@ const server = http.createServer(async (req, res) => {
     const audit = await readJson(SECURITY_AUDIT_FILE);
     const now = Date.now();
     const weekAgo = now - 7 * 86400000;
+    const orders = await readJson(ORDERS_FILE);
     const activeAccounts = regs.filter(r => r.status === 'approved' || r.status === 'active');
-    const paidActive = activeAccounts.filter(r => r.paidUntil && new Date(r.paidUntil).getTime() > now);
-    const mrr = activeAccounts.reduce((sum, r) => sum + pricePerMonth(r), 0);
+    const paidActive = activeAccounts.filter(licensePaidFor);
+    const licenseValue = activeAccounts.reduce((sum, r) => sum + licensePriceFor(r), 0);
     const revenue = regs.reduce((sum, r) => sum + (Array.isArray(r.payments) ? r.payments : [])
       .reduce((a, p) => a + (Number(p.amount) || 0), 0), 0);
+    const ordersRevenue = orders.filter(o => o.status === 'paid')
+      .reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
     const logins = events.filter(e => e.event === 'login_ok');
     const dailyLogins = [];
     for (let i = 6; i >= 0; i--) {
@@ -1353,8 +1454,11 @@ const server = http.createServer(async (req, res) => {
       unreadContacts: conts.filter(c => c.status === 'unread').length,
       schoolAccounts: regs.filter(r => r.plan === 'school').length,
       schoolBoards: regs.filter(r => r.plan === 'school').reduce((s, r) => s + (Number(r.boardLimit) || 0), 0),
-      mrr,
+      licenseValue,
       revenue,
+      ordersRevenue,
+      newOrders: orders.filter(o => o.status === 'new').length,
+      paidOrders: orders.filter(o => o.status === 'paid').length,
       paidAccounts: paidActive.length,
       unpaidActive: activeAccounts.length - paidActive.length,
       activeBoards: leases.length,
@@ -1376,27 +1480,31 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // Ruční zaznamenání platby: prodlouží uhrazeno do a zapíše ji do historie účtu.
-  if (url.pathname === '/api/admin/payment' && req.method === 'POST') {
+  // Jednorázová licence: zaznamená platbu za aktuální počet tabulí.
+  // Pokud už účet zaplatil a počet tabulí se zvýšil, vystaví jen doplatek rozdílu.
+  if (url.pathname === '/api/admin/license-payment' && req.method === 'POST') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
     const body = await parseBody(req);
     const regs = await readJson(REGISTRATIONS_FILE);
     const reg = regs.find(r => r.id === body.id);
     if (!reg) return jsonResponse(res, 404, { error: 'Účet nenalezen' });
-    const months = Math.floor(Number(body.months) || 1);
-    if (months < 1 || months > 12) return jsonResponse(res, 400, { error: 'Počet měsíců musí být 1–12.' });
-    const now = Date.now();
-    const base = reg.paidUntil && new Date(reg.paidUntil).getTime() > now ? new Date(reg.paidUntil).getTime() : now;
-    const until = new Date(base + months * 30 * 86400000).toISOString();
-    const amount = pricePerMonth(reg) * months;
-    reg.paidUntil = until;
+    const boards = Math.max(PRICING.baseBoards, Math.floor(Number(reg.boardLimit) || PRICING.baseBoards));
+    const price = calcLicense(boards).total;
+    const alreadyPaid = licensePaidFor(reg) ? Math.max(0, Number(reg.licensePrice) || 0) : 0;
+    const amount = Math.max(0, price - alreadyPaid);
+    if (amount === 0 && licensePaidFor(reg)) {
+      return jsonResponse(res, 200, { success: true, alreadyPaid: true, amount: 0, license: licenseSummary(reg) });
+    }
+    reg.licensePaidAt = new Date().toISOString();
+    reg.licensePrice = price;
+    delete reg.paidUntil;
     reg.payments = Array.isArray(reg.payments) ? reg.payments : [];
-    reg.payments.push({ at: new Date().toISOString(), amount, months, until, method: 'manual' });
+    reg.payments.push({ at: reg.licensePaidAt, amount, boards, price, type: 'license', method: 'manual' });
     if (reg.payments.length > 60) reg.payments = reg.payments.slice(-60);
     const saved = await writeJson(REGISTRATIONS_FILE, regs);
     if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
-    await logSecurityAudit('payment', '', `${reg.email} +${months} měs. (${amount} Kč), uhrazeno do ${until.slice(0, 10)}`);
-    return jsonResponse(res, 200, { success: true, paidUntil: until, amount, months });
+    await logSecurityAudit('license-payment', '', `${reg.email} ${boards} tabulí, ${amount} Kč`);
+    return jsonResponse(res, 200, { success: true, amount, license: licenseSummary(reg) });
   }
 
   if (url.pathname === '/api/admin/update-status' && req.method === 'POST') {
@@ -1414,7 +1522,7 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true });
   }
 
-  // Plán účtu: jednotlivec (3 tabule) nebo škola s počtem tabulí podle schválení.
+  // Licence účtu: počet tabulí (3–500) a typ zákazníka (jednotlivec/škola).
   if (url.pathname === '/api/admin/plan' && req.method === 'POST') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
     const body = await parseBody(req);
@@ -1422,18 +1530,15 @@ const server = http.createServer(async (req, res) => {
     const reg = regs.find(r => r.id === body.id);
     if (!reg) return jsonResponse(res, 404, { error: 'Nenalezeno' });
     const plan = body.plan === 'school' ? 'school' : 'individual';
-    if (plan === 'school') {
-      const boards = Math.floor(Number(body.boardLimit) || 0);
-      if (boards < 1 || boards > SCHOOL_BOARD_LIMIT_MAX) {
-        return jsonResponse(res, 400, { error: 'Počet tabulí pro školu musí být 1–' + SCHOOL_BOARD_LIMIT_MAX + '.' });
-      }
-      reg.boardLimit = boards;
-    } else {
-      delete reg.boardLimit;
+    const raw = body.boardLimit;
+    const boards = raw === undefined || raw === null || raw === '' ? PRICING.baseBoards : Math.floor(Number(raw));
+    if (!Number.isFinite(boards) || boards < PRICING.baseBoards || boards > PRICING.maxSchoolBoards) {
+      return jsonResponse(res, 400, { error: 'Počet tabulí musí být ' + PRICING.baseBoards + '–' + PRICING.maxSchoolBoards + '.' });
     }
     reg.plan = plan;
+    reg.boardLimit = boards;
     await writeJson(REGISTRATIONS_FILE, regs);
-    return jsonResponse(res, 200, { success: true, plan, limit: boardLimitFor(reg) });
+    return jsonResponse(res, 200, { success: true, plan, limit: boardLimitFor(reg), license: licenseSummary(reg) });
   }
 
   if (url.pathname === '/api/admin/delete' && req.method === 'POST') {

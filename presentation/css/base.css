@@ -1,52 +1,58 @@
 /* =========================================================
    Prezentace projektu "Tabule – odjezdy a příjezdy vlaků"
-   Moderní redesign s animacemi a glassmorphism
+   Odvážný železniční styl: tmavá modrá, jantarová, editorial
    ========================================================= */
 
 :root {
   /* Brand colors */
-  --primary: #003366;
-  --primary-light: #0055aa;
-  --primary-dark: #001a33;
-  --secondary: #006633;
-  --secondary-light: #008844;
-  --accent: #ffcc00;
-  --accent-glow: rgba(255, 204, 0, 0.4);
+  --primary: #0b3f6b;
+  --primary-light: #1478c8;
+  --primary-dark: #04121f;
+  --secondary: #0f6b4f;
+  --secondary-light: #1c9a72;
+  --accent: #ffc42e;
+  --accent-2: #ff9f1c;
+  --accent-glow: rgba(255, 196, 46, 0.35);
 
   /* Neutrals */
-  --bg: #0a0e27;
-  --bg-alt: #111633;
-  --card: rgba(255, 255, 255, 0.05);
-  --card-border: rgba(255, 255, 255, 0.1);
-  --card-hover: rgba(255, 255, 255, 0.08);
-  --text: #e8eaf0;
-  --text-muted: #a6abc4;
-  --text-dim: #8388aa;
+  --bg: #070b16;
+  --bg-alt: #0a1120;
+  --panel: #0e1728;
+  --card: rgba(255, 255, 255, 0.045);
+  --card-border: rgba(255, 255, 255, 0.09);
+  --card-hover: rgba(255, 255, 255, 0.075);
+  --text: #eef2f8;
+  --text-muted: #a7b2c7;
+  --text-dim: #7c879e;
 
   /* Glass */
-  --glass-bg: rgba(255, 255, 255, 0.06);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-blur: 16px;
+  --glass-bg: rgba(14, 23, 40, 0.66);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-blur: 18px;
 
-  /* Spacing */
-  --radius: 16px;
-  --radius-sm: 10px;
-  --radius-lg: 24px;
-  --max-width: 1280px;
+  /* Typography */
+  --font-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Layout */
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --max-width: 1240px;
   --header-height: 72px;
-  /* O kolik výš má kotva zastavit, aby nadpis nezmizel pod hlavičkou. */
-  --anchor-offset: calc(var(--header-height) + 16px);
+  --anchor-offset: calc(var(--header-height) + 18px);
 
   /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.15);
-  --shadow-md: 0 8px 32px rgba(0,0,0,0.25);
-  --shadow-lg: 0 16px 64px rgba(0,0,0,0.35);
-  --shadow-glow: 0 0 40px rgba(0, 51, 102, 0.3);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 14px 44px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 28px 90px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 60px rgba(20, 120, 200, 0.22);
 
   /* Transitions */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  --duration: 0.4s;
+  --duration: 0.45s;
 }
 
 /* ---------- Reset ---------- */
@@ -59,75 +65,118 @@
 html {
   scroll-behavior: smooth;
   font-size: 16px;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-body);
   color: var(--text);
   background: var(--bg);
-  line-height: 1.6;
+  line-height: 1.62;
+  width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
 }
 
-/* ---------- Animated Background ---------- */
+img, iframe, video, svg { max-width: 100%; }
+
+/* Atribut hidden musí vyhrát i nad display: flex/inline-flex u tlačítek. */
+[hidden] { display: none !important; }
+
+/* ---------- Atmosphéra pozadí ---------- */
 body::before {
   content: '';
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
+  inset: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 20% 40%, rgba(0, 51, 102, 0.3) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 40% at 80% 60%, rgba(0, 102, 51, 0.2) 0%, transparent 50%),
-    radial-gradient(ellipse 50% 50% at 50% 100%, rgba(255, 204, 0, 0.05) 0%, transparent 50%);
+    radial-gradient(ellipse 70% 45% at 15% 8%, rgba(20, 120, 200, 0.2) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 40% at 88% 22%, rgba(15, 107, 79, 0.16) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 45% at 50% 105%, rgba(255, 196, 46, 0.07) 0%, transparent 60%);
   pointer-events: none;
-  z-index: -1;
-  animation: bgShift 20s ease-in-out infinite alternate;
+  z-index: -2;
 }
 
-@keyframes bgShift {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(-2%, -2%) scale(1.05); }
+/* Velmi jemné zrno – plochy nepůsobí jako sterilní gradient. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* ---------- Typography ---------- */
 h1, h2, h3, h4 {
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); }
-h2 { font-size: clamp(1.8rem, 4vw, 3rem); margin-bottom: 1rem; }
-h3 { font-size: clamp(1.2rem, 2.5vw, 1.6rem); margin-bottom: 0.5rem; }
+h1 { font-size: clamp(2.6rem, 5.6vw, 5rem); }
+h2 { font-size: clamp(1.9rem, 3.6vw, 3.1rem); margin-bottom: 1rem; }
+h3 { font-size: clamp(1.15rem, 1.7vw, 1.45rem); margin-bottom: 0.5rem; letter-spacing: -0.02em; }
 
 p { margin-bottom: 1rem; color: var(--text); }
-p.muted { color: var(--text-muted); font-size: clamp(1rem, 1.4vw, 1.15rem); }
+p.muted { color: var(--text-muted); font-size: clamp(1rem, 1.3vw, 1.12rem); }
 
-a { color: var(--accent); text-decoration: none; transition: all 0.2s; }
-a:hover { color: #ffd633; text-decoration: none; }
+a { color: var(--accent); text-decoration: none; transition: color 0.2s; }
+a:hover { color: #ffd469; text-decoration: none; }
 
 .gradient-text {
-  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+  background: linear-gradient(100deg, #fff 8%, var(--accent) 62%, var(--accent-2) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+/* Malý nadpis nad obsahem – méně „šablonovité“ než badge uprostřed. */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 26px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
 }
 
 /* ---------- Layout ---------- */
 .container {
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0 32px;
+  padding: 0 clamp(18px, 4vw, 40px);
+}
+
+.container-wide {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 clamp(18px, 4vw, 48px);
 }
 
 section {
-  padding: 100px 0;
+  padding: clamp(56px, 8vw, 96px) 0;
   position: relative;
 }
 
 /* Kotvy (#cenik, #kontakt…) nesmí skončit pod fixní hlavičkou. */
-section[id], [id="schoolFormWrap"] {
+section[id], [id="schoolFormWrap"], #passwordCard {
   scroll-margin-top: var(--anchor-offset);
 }
 
@@ -138,19 +187,20 @@ input:-webkit-autofill:focus,
 textarea:-webkit-autofill,
 select:-webkit-autofill {
   -webkit-text-fill-color: var(--text);
-  -webkit-box-shadow: 0 0 0 1000px #10152e inset;
+  -webkit-box-shadow: 0 0 0 1000px #0f1829 inset;
   caret-color: var(--text);
   transition: background-color 9999s ease-out 0s;
 }
 
 /* ---------- Scrollbar ---------- */
-::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb {
-  background: var(--primary);
-  border-radius: 4px;
+  background: #1c2b45;
+  border-radius: 999px;
+  border: 2px solid var(--bg);
 }
-::-webkit-scrollbar-thumb:hover { background: var(--primary-light); }
+::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 
 /* ---------- Selection ---------- */
 ::selection {
@@ -158,9 +208,26 @@ select:-webkit-autofill {
   color: var(--primary-dark);
 }
 
+/* ---------- Malé displeje (iPhone) ---------- */
+@media (max-width: 600px) {
+  h1 { font-size: clamp(2.05rem, 9.5vw, 2.9rem); }
+  h2 { font-size: clamp(1.6rem, 7vw, 2.1rem); }
+  .container, .container-wide { padding: 0 18px; }
+
+  /* iOS při zaostření pole automaticky přiblíží stránku, pokud má písmo méně
+     než 16 px. Zvětšení poli zabrání skoku a rozházení layoutu. */
+  input, textarea, select { font-size: 16px !important; }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  body::before { animation: none; }
+}
+
 /* ---------- Print ---------- */
 @media print {
-  body::before, .header, .hero .cta-group, .contact-form, .board-wrapper { display: none; }
+  body::before, body::after, .header, .hero .cta-group, .contact-form, .board-wrapper { display: none; }
   section { padding: 20px 0; }
   body { background: white; color: black; }
 }

@@ -2,22 +2,30 @@
 function closeNav() {
   const nav = document.getElementById('navLinks');
   const toggle = document.querySelector('.nav-toggle');
+  const scrim = document.getElementById('navScrim');
   if (!nav) return;
   nav.classList.remove('open');
+  if (scrim) scrim.classList.remove('open');
+  document.body.classList.remove('nav-open');
   if (toggle) {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Menu');
+    toggle.textContent = '☰';
   }
 }
 
 function toggleNav() {
   const nav = document.getElementById('navLinks');
   const toggle = document.querySelector('.nav-toggle');
+  const scrim = document.getElementById('navScrim');
   if (!nav) return;
   const open = nav.classList.toggle('open');
+  if (scrim) scrim.classList.toggle('open', open);
+  document.body.classList.toggle('nav-open', open);
   if (toggle) {
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     toggle.setAttribute('aria-label', open ? 'Zavřít menu' : 'Menu');
+    toggle.textContent = open ? '✕' : '☰';
   }
 }
 
@@ -46,6 +54,41 @@ window.addEventListener('scroll', () => {
     header.classList.remove('scrolled');
   }
 });
+
+// ---------- Náhled tabule na úzkém displeji ----------
+// Tabule má širokou hlavičku (název + hodiny). V náhledu užším než 420 px se
+// začala překrývat, proto ji vykreslíme v logické šířce 420 px a plynule
+// zmenšíme. Samotná tabule se tím nemění.
+const BOARD_LOGICAL = 420;
+let boardFitWidth = -1;
+
+function fitBoardFrame() {
+  const viewport = document.getElementById('boardViewport');
+  const frame = document.getElementById('boardFrame');
+  if (!viewport || !frame) return;
+
+  const width = Math.round(viewport.getBoundingClientRect().width);
+  if (!width || width === boardFitWidth) return;
+  boardFitWidth = width;
+
+  if (width >= BOARD_LOGICAL) {
+    frame.style.width = '';
+    frame.style.height = '';
+    frame.style.transform = '';
+    viewport.style.height = '';
+    return;
+  }
+
+  const scale = width / BOARD_LOGICAL;
+  frame.style.width = BOARD_LOGICAL + 'px';
+  frame.style.height = BOARD_LOGICAL + 'px';
+  frame.style.transform = 'scale(' + scale + ')';
+  viewport.style.height = Math.round(BOARD_LOGICAL * scale) + 'px';
+}
+
+window.addEventListener('resize', fitBoardFrame);
+window.addEventListener('orientationchange', fitBoardFrame);
+fitBoardFrame();
 
 // ---------- Scroll Reveal (IntersectionObserver) ----------
 const revealElements = document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-scale');
@@ -527,8 +570,12 @@ async function handleLogin(e) {
     if (res.ok) {
       if (remember && remember.checked) localStorage.setItem('tabule.login.email', email);
       else localStorage.removeItem('tabule.login.email');
-      showAuthStatus('✓ Přihlášení úspěšné!', 'success');
-      setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 1000);
+      showAuthStatus('✓ Přihlášení úspěšné! Otevírám váš účet…', 'success');
+      // Po přihlášení rovnou na účet – dřív se jen zavřelo okno a uživatel
+      // neměl jasnou cestu, kde heslo změnit nebo spravovat tabule.
+      const next = new URLSearchParams(window.location.search).get('next');
+      const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/ucet';
+      setTimeout(() => { closeAuthModal(); window.location.href = target; }, 800);
     } else {
       showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
       if (res.status === 401) markAuthField('loginPassword');
@@ -610,29 +657,69 @@ async function handleAuthRegister(e) {
   setBtnLoading(btn, false);
 }
 
+let authPromptShown = false;
+
 async function updateAuthUI() {
   const loginBtn = document.querySelector('.cta-group button[onclick*="openAuthModal"]');
-  if (!loginBtn) return;
+  const navAuth = document.getElementById('navAuthLink');
+  const navCta = document.getElementById('navRegisterCta');
+  const wantsLogin = new URLSearchParams(window.location.search).get('prihlaseni') === '1';
+
+  const setNav = (user) => {
+    // Přihlášený uživatel nepotřebuje výzvu k registraci.
+    if (navCta) navCta.hidden = !!user;
+    if (!navAuth) return;
+    if (user) {
+      navAuth.textContent = 'Můj účet';
+      navAuth.setAttribute('href', '/ucet');
+      navAuth.title = 'Otevřít můj účet';
+      navAuth.onclick = null;
+    } else {
+      navAuth.textContent = 'Přihlásit se';
+      navAuth.setAttribute('href', '#');
+      navAuth.title = '';
+      navAuth.onclick = (event) => { event.preventDefault(); openAuthModal('login'); };
+    }
+  };
+
+  const setHero = (user) => {
+    if (!loginBtn) return;
+    loginBtn.textContent = user ? 'Můj účet' : 'Vytvořit účet';
+    loginBtn.title = user ? 'Otevřít můj účet' : '';
+    loginBtn.onclick = user
+      ? () => { window.location.href = '/ucet'; }
+      : () => openAuthModal('register');
+  };
+
   try {
     const res = await fetch('/api/me', { credentials: 'include' });
     if (res.ok) {
       const data = await res.json();
       const user = data.user;
-      loginBtn.textContent = '👤 ' + user.firstName;
-      loginBtn.title = 'Otevřít můj účet';
-      loginBtn.onclick = () => { window.location.href = '/ucet.html'; };
+      setNav(user);
+      setHero(user);
+      // Přihlášený uživatel, který přišel na ?prihlaseni=1, patří na účet.
+      if (wantsLogin && !authPromptShown) {
+        authPromptShown = true;
+        window.location.replace('/ucet');
+      }
     } else {
-      loginBtn.textContent = '🔐 Přihlásit se';
-      loginBtn.onclick = () => openAuthModal('login');
+      setNav(null);
+      setHero(null);
+      if (wantsLogin && !authPromptShown) {
+        authPromptShown = true;
+        openAuthModal('login');
+        showAuthStatus('Pro zobrazení účtu se nejdřív přihlaste.', 'error');
+      }
     }
   } catch {
-    loginBtn.textContent = '🔐 Přihlásit se';
-    loginBtn.onclick = () => openAuthModal('login');
+    setNav(null);
+    setHero(null);
   }
 }
 
 function showForgotPassword() {
-  showAuthStatus('Obnovení hesla bude brzy dostupné. Napište na matyas.kiss@outlook.cz.', 'error');
+  showAuthStatus('Heslo vám obnovíme ručně. Napište na matyas.kiss@outlook.cz z adresy, kterou jste se registrovali.', 'error');
 }
 
 // ---------- Tabule (board) URL ----------
@@ -641,8 +728,10 @@ const TABULE_URL = 'https://tabule-two.vercel.app/tabule/';
 
 function initTabuleLinks() {
   const iframe = document.getElementById('boardFrame');
-  if (iframe) {
-    iframe.src = '/tabule/?key=3444&mode=dep&kiosk=1&demo=1';
+  const boardSrc = '/tabule/?key=3444&mode=dep&kiosk=1&demo=1';
+  // Nastavovat src znovu stejnou adresou zbytečně ruší a znovu načítá tabuli.
+  if (iframe && iframe.getAttribute('src') !== boardSrc) {
+    iframe.src = boardSrc;
   }
   document.querySelectorAll('.tabule-link').forEach(a => {
     a.href = TABULE_URL;
@@ -665,3 +754,24 @@ window.addEventListener('scroll', () => {
     hero.style.backgroundPosition = `center ${rate}px`;
   }
 });
+
+// ---------- Cookie lišta ----------
+// Ukládáme jen technické cookies; lišta se zobrazí jednou a volbu si pamatuje.
+(function initCookieBar() {
+  const bar = document.getElementById('cookieBar');
+  const accept = document.getElementById('cookieAccept');
+  if (!bar || !accept) return;
+
+  let agreed = false;
+  try { agreed = localStorage.getItem('tabule.cookies') === '1'; } catch { /* soukromý režim */ }
+  if (agreed) return;
+
+  bar.hidden = false;
+  requestAnimationFrame(() => bar.classList.add('show'));
+
+  accept.addEventListener('click', () => {
+    try { localStorage.setItem('tabule.cookies', '1'); } catch { /* nevadí */ }
+    bar.classList.remove('show');
+    setTimeout(() => { bar.hidden = true; }, 450);
+  });
+})();

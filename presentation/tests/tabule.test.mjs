@@ -528,7 +528,7 @@ test('F2 lease: release je idempotentní', async () => {
   fs.writeFileSync(path.join(dataDir, 'board-leases.json'), '[]');
 });
 
-test('plány: admin nastaví školu, neplatné vstupy vrátí 400', async () => {
+test('licence: admin nastaví počet tabulí, neplatné vstupy vrátí 400', async () => {
   const adminHeaders = { 'content-type': 'application/json', authorization: 'Bearer test-admin' };
   const list = async () => (await fetch(base + '/api/admin/registrations', { headers: adminHeaders })).json();
   const target = (await list())[0];
@@ -544,7 +544,7 @@ test('plány: admin nastaví školu, neplatné vstupy vrátí 400', async () => 
     method: 'POST', headers: adminHeaders,
     body: JSON.stringify({ id: target.id, plan: 'school', boardLimit: 0 })
   });
-  assert.equal(zero.status, 400, 'škola bez počtu tabulí nesmí projít');
+  assert.equal(zero.status, 400, 'licence pod 3 tabule nesmí projít');
 
   const okRes = await fetch(base + '/api/admin/plan', {
     method: 'POST', headers: adminHeaders,
@@ -573,7 +573,7 @@ test('plány: admin nastaví školu, neplatné vstupy vrátí 400', async () => 
   });
   const restored = (await list()).find(r => r.id === target.id);
   assert.equal(restored.plan, 'individual');
-  assert.equal(restored.boardLimit, undefined);
+  assert.equal(restored.boardLimit, 3);
 });
 
 test('IP adresy účtu: zobrazí se a blokace platí jen pro danou IP', async () => {
@@ -644,8 +644,9 @@ test('účet: přehled, změna jména a hesla, evidence platby a statistiky', as
   assert.equal(account.status, 200);
   const a = await account.json();
   assert.equal(a.user.email, email);
-  assert.equal(a.pricePerMonth, 29);
-  assert.equal(a.paidUntil, null);
+  assert.equal(a.license.total, 49, '3 tabule stojí 49 Kč jednorázově');
+  assert.equal(a.license.paid, false);
+  assert.equal(a.license.boards, 3);
   assert.ok(Array.isArray(a.leases) && Array.isArray(a.ips) && Array.isArray(a.payments));
 
   const profile = await postCsrf('/api/account/profile', { firstName: 'Nové', lastName: 'Jméno' });
@@ -666,19 +667,19 @@ test('účet: přehled, změna jména a hesla, evidence platby a statistiky', as
   const target = regs.find(r => r.email === email);
   assert.ok(target, 'účet je v administraci');
 
-  const pay = await client.req('/api/admin/payment', {
+  const pay = await client.req('/api/admin/license-payment', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...adminHeaders },
-    body: JSON.stringify({ id: target.id, months: 1 })
+    body: JSON.stringify({ id: target.id })
   });
   assert.equal(pay.status, 200);
   const payData = await pay.json();
-  assert.equal(payData.amount, 29);
-  assert.ok(new Date(payData.paidUntil).getTime() > Date.now(), 'uhrazeno do budoucnosti');
+  assert.equal(payData.amount, 49, 'platba za 3 tabule je 49 Kč');
+  assert.equal(payData.license.paid, true);
 
   const stats = await (await client.req('/api/admin/stats', { headers: adminHeaders })).json();
-  assert.ok(stats.mrr >= 29, 'měsíční obrat počítá aktivní plán');
-  assert.ok(stats.revenue >= 29, 'celkový obrat počítá zaznamenané platby');
+  assert.ok(stats.licenseValue >= 49, 'hodnota licencí počítá aktivní účet');
+  assert.ok(stats.revenue >= 49, 'celkový obrat počítá zaznamenané platby');
   assert.equal(stats.dailyLogins.length, 7, 'graf přihlášení má 7 dní');
   assert.ok(stats.health && stats.health.version, 'stav serveru je součástí statistik');
 });
