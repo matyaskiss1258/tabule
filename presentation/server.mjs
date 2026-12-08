@@ -1771,15 +1771,60 @@ const server = http.createServer(async (req, res) => {
     }
     if (!subject) return jsonResponse(res, 400, { error: 'Chybí předmět' });
     if (!message) return jsonResponse(res, 400, { error: 'Chybí zpráva' });
-    // Validace příloh (max 5, každá max 5 MB base64).
+    // Validace příloh podle omezení Resendu.
+    const UNSUPPORTED_EXTENSIONS = new Set(['adp','app','asp','bas','bat','cer','chm','cmd','com','cpl','crt','csh','der','exe','fxp','gadget','hlp','hta','inf','ins','isp','its','js','jse','ksh','lib','lnk','mad','maf','mag','mam','maq','mar','mas','mat','mau','mav','maw','mda','mdb','mde','mdt','mdw','mdz','msc','msh','msh1','msh2','mshxml','msh1xml','msh2xml','msi','msp','mst','ops','pcd','pif','plg','prf','prg','reg','scf','scr','sct','shb','shs','sys','ps1','ps1xml','ps2','ps2xml','psc1','psc2','tmp','url','vb','vbe','vbs','vps','vsmacros','vss','vst','vsw','vxd','ws','wsc','wsf','wsh','xnk']);
+    const DANGEROUS_MIME_TYPES = new Set(['application/x-msdownload','application/x-sh','application/javascript','application/x-javascript','text/javascript','application/x-executable','application/x-bat']);
+    const MAX_ATTACHMENTS = 10;
+    const MAX_TOTAL_BASE64_BYTES = 40 * 1024 * 1024;
     const validAttachments = [];
+    let totalBase64Bytes = 0;
     for (const a of attachments) {
-      if (!a || typeof a.filename !== 'string' || typeof a.content !== 'string') continue;
-      if (a.content.length > 5 * 1024 * 1024 * 4 / 3) {
-        return jsonResponse(res, 400, { error: 'Příloha ' + a.filename + ' je příliš velká (max 5 MB).' });
+      if (!a || typeof a.filename !== 'string' || typeof a.content !== 'string') {
+        return jsonResponse(res, 400, { error: 'Neplatná příloha' });
       }
-      validAttachments.push({ filename: a.filename, content: a.content });
-      if (validAttachments.length >= 5) break;
+      const filename = a.filename.trim();
+      if (!filename || filename.length > 255) {
+        return jsonResponse(res, 400, { error: 'Neplatný název přílohy' });
+      }
+      if (/[\\/]/.test(filename) || filename.includes('..') || /[\x00-\x1f\x7f]/.test(filename)) {
+        return jsonResponse(res, 400, { error: 'Nebezpečný název přílohy: ' + filename });
+      }
+      const ext = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
+      if (ext && UNSUPPORTED_EXTENSIONS.has(ext)) {
+        return jsonResponse(res, 400, { error: 'Nepodporovaný typ přílohy: .' + ext });
+      }
+      const b64 = a.content.replace(/\s/g, '');
+      if (!b64 || !/^[A-Za-z0-9+\/=]+$/.test(b64)) {
+        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' není platný base64 obsah' });
+      }
+      // Base64 délka musí být násobkem 4.
+      if (b64.length % 4 !== 0) {
+        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' má neplatnou base64 délku' });
+      }
+      let decoded;
+      try { decoded = Buffer.from(b64, 'base64'); } catch {
+        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' nelze dekódovat' });
+      }
+      if (!decoded || decoded.length === 0) {
+        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' je prázdná' });
+      }
+      const contentType = typeof a.contentType === 'string' ? a.contentType.trim() : (typeof a.content_type === 'string' ? a.content_type.trim() : '');
+      if (contentType) {
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*\/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*$/.test(contentType)) {
+          return jsonResponse(res, 400, { error: 'Neplatný MIME typ přílohy: ' + filename });
+        }
+        if (DANGEROUS_MIME_TYPES.has(contentType.toLowerCase())) {
+          return jsonResponse(res, 400, { error: 'Nepodporovaný MIME typ přílohy: ' + contentType });
+        }
+      }
+      totalBase64Bytes += b64.length;
+      if (totalBase64Bytes > MAX_TOTAL_BASE64_BYTES) {
+        return jsonResponse(res, 400, { error: 'Celková velikost příloh přesahuje 40 MB' });
+      }
+      const attachment = { filename, content: b64 };
+      if (contentType) attachment.content_type = contentType;
+      validAttachments.push(attachment);
+      if (validAttachments.length >= MAX_ATTACHMENTS) break;
     }
     const sigHtml = signature ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);font-size:14px;color:#a7b2c7;">${nl2br(signature)}</div>` : '';
     const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;

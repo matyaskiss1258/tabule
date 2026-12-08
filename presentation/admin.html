@@ -1619,7 +1619,7 @@
                 r.onerror = () => reject(r.error);
                 r.readAsDataURL(f);
               });
-              attachments.push({ filename: f.name, content: b64 });
+              attachments.push({ filename: f.name, content: b64, contentType: f.type || '' });
             }
             const data = await api('/api/admin/send-email', {
               method: 'POST',
@@ -1670,7 +1670,7 @@
                 r.onerror = () => reject(r.error);
                 r.readAsDataURL(f);
               });
-              attachments.push({ filename: f.name, content: b64 });
+              attachments.push({ filename: f.name, content: b64, contentType: f.type || '' });
             }
             const data = await api('/api/admin/send-email', {
               method: 'POST',
