@@ -881,7 +881,7 @@ const server = http.createServer(async (req, res) => {
     setCookie(res, 'tabule_session', signSession(entry.email), {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok), emailError: regAdminEmailRes.ok && regUserEmailRes.ok ? null : (regAdminEmailRes.error || regUserEmailRes.error) });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok) });
   }
 
   // Newsletter – přihlášení k odběru novinek
@@ -916,7 +916,7 @@ const server = http.createServer(async (req, res) => {
       unsubscribeUrl: unsubUrl
     });
     const emailRes = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
-    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok, emailError: emailRes.ok ? null : emailRes.error });
+    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok });
   }
 
   // Newsletter – odhlášení
@@ -1347,7 +1347,7 @@ const server = http.createServer(async (req, res) => {
        <p>${message.replace(/\n/g, '<br>')}</p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
-    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok), emailError: contactAdminEmailRes.ok && contactUserEmailRes.ok ? null : (contactAdminEmailRes.error || contactUserEmailRes.error) });
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok) });
   }
 
   // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
