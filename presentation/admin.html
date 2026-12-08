@@ -692,10 +692,42 @@
               <div style="margin-top:12px;border-top:1px solid var(--glass-border);padding-top:12px;">
                 <h4 style="margin:0 0 8px;">Nový e-mail</h4>
                 <form id="emailComposeForm" style="display:grid;gap:8px;">
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <label style="font-size:0.85rem;color:var(--text-muted);">Šablona:</label>
+                    <select id="emailTemplate" style="padding:6px 8px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <option value="">Vlastní</option>
+                      <option value="invite">Pozvánka</option>
+                      <option value="reply">Odpověď</option>
+                      <option value="newsletter">Newsletter</option>
+                      <option value="thanks">Poděkování</option>
+                    </select>
+                  </div>
                   <input id="emailTo" type="email" placeholder="Příjemce" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
                   <input id="emailSubject" type="text" placeholder="Předmět" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
-                  <textarea id="emailMessage" placeholder="Zpráva" required rows="4" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
-                  <textarea id="emailSignature" placeholder="Podpis (volitelné)" rows="2" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
+                  <div style="border:1px solid var(--glass-border);border-radius:8px;overflow:hidden;">
+                    <div style="display:flex;gap:4px;padding:6px;border-bottom:1px solid var(--glass-border);background:var(--bg-alt);">
+                      <button type="button" class="btn small ghost" data-cmd="bold" title="Tučné"><b>B</b></button>
+                      <button type="button" class="btn small ghost" data-cmd="italic" title="Kurzíva"><i>I</i></button>
+                      <button type="button" class="btn small ghost" data-cmd="underline" title="Podtržené"><u>U</u></button>
+                      <button type="button" class="btn small ghost" data-cmd="insertUnorderedList" title="Seznam">•</button>
+                      <button type="button" class="btn small ghost" data-cmd="createLink" title="Odkaz">🔗</button>
+                      <button type="button" class="btn small ghost" id="insertSignatureBtn" title="Vložit podpis">✍</button>
+                    </div>
+                    <div id="emailEditor" contenteditable="true" style="min-height:120px;padding:8px 10px;background:var(--bg-alt);color:var(--text);outline:none;" data-placeholder="Zpráva"></div>
+                  </div>
+                  <details style="border:1px solid var(--glass-border);border-radius:8px;padding:8px;">
+                    <summary style="cursor:pointer;font-size:0.9rem;">Vizitka / podpis</summary>
+                    <div style="display:grid;gap:6px;margin-top:8px;">
+                      <input id="sigName" type="text" placeholder="Jméno" style="padding:6px 8px;border-radius:6px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <input id="sigTitle" type="text" placeholder="Pozice / firma" style="padding:6px 8px;border-radius:6px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <input id="sigPhone" type="text" placeholder="Telefon" style="padding:6px 8px;border-radius:6px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <input id="sigEmail" type="email" placeholder="E-mail" style="padding:6px 8px;border-radius:6px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <input id="sigWeb" type="text" placeholder="Web" style="padding:6px 8px;border-radius:6px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                      <label style="font-size:0.85rem;display:flex;align-items:center;gap:6px;">
+                        <input id="attachVcard" type="checkbox"> Přiložit vizitku (.vcf)
+                      </label>
+                    </div>
+                  </details>
                   <input id="emailAttachments" type="file" multiple style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
                   <div style="display:flex;gap:8px;align-items:center;">
                     <button class="btn small" type="submit">Odeslat</button>
@@ -1305,7 +1337,7 @@
               if (replyBtn) replyBtn.addEventListener('click', () => {
                 document.getElementById('emailTo').value = e.from || '';
                 document.getElementById('emailSubject').value = 'Re: ' + (e.subject || '');
-                document.getElementById('emailMessage').value = '';
+                document.getElementById('emailEditor').innerHTML = '';
               });
               // mark read in UI
               const item = state.emails.find(x => x.id === e.id);
@@ -1611,6 +1643,73 @@
         return 'e-mail se nepodařilo odeslat.';
       }
       loginForm.addEventListener('submit', handleLogin);
+      function buildSignatureHtml() {
+        const name = (document.getElementById('sigName') || {}).value || '';
+        const title = (document.getElementById('sigTitle') || {}).value || '';
+        const phone = (document.getElementById('sigPhone') || {}).value || '';
+        const email = (document.getElementById('sigEmail') || {}).value || '';
+        const web = (document.getElementById('sigWeb') || {}).value || '';
+        if (!name && !title && !phone && !email && !web) return '';
+        let html = '<div style="margin-top:12px;padding-top:12px;border-top:1px solid #ddd;font-size:14px;color:#333;line-height:1.5;">';
+        if (name) html += '<strong>' + esc(name) + '</strong><br>';
+        if (title) html += esc(title) + '<br>';
+        if (phone) html += 'Tel: ' + esc(phone) + '<br>';
+        if (email) html += 'E-mail: ' + esc(email) + '<br>';
+        if (web) html += '<a href="' + esc(web) + '">' + esc(web) + '</a>';
+        html += '</div>';
+        return html;
+      }
+      function buildVCard() {
+        const name = (document.getElementById('sigName') || {}).value || '';
+        const title = (document.getElementById('sigTitle') || {}).value || '';
+        const phone = (document.getElementById('sigPhone') || {}).value || '';
+        const email = (document.getElementById('sigEmail') || {}).value || '';
+        const web = (document.getElementById('sigWeb') || {}).value || '';
+        if (!name) return '';
+        return 'BEGIN:VCARD\nVERSION:3.0\nFN:' + name + '\nTITLE:' + title + '\nTEL:' + phone + '\nEMAIL:' + email + '\nURL:' + web + '\nEND:VCARD';
+      }
+      // Toolbar
+      document.querySelectorAll('#emailComposeForm [data-cmd]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const cmd = btn.dataset.cmd;
+          if (cmd === 'createLink') {
+            const url = prompt('URL odkazu:');
+            if (url) document.execCommand('createLink', false, url);
+          } else {
+            document.execCommand(cmd, false, null);
+          }
+          document.getElementById('emailEditor').focus();
+        });
+      });
+      const insertSigBtn = document.getElementById('insertSignatureBtn');
+      if (insertSigBtn) insertSigBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const sig = buildSignatureHtml();
+        if (sig) {
+          const editor = document.getElementById('emailEditor');
+          editor.focus();
+          document.execCommand('insertHTML', false, sig);
+        }
+      });
+      const templateSelect = document.getElementById('emailTemplate');
+      if (templateSelect) {
+        templateSelect.addEventListener('change', () => {
+          const v = templateSelect.value;
+          const subject = document.getElementById('emailSubject');
+          const editor = document.getElementById('emailEditor');
+          const templates = {
+            invite: { subject: 'Pozvánka', body: '<p>Dobrý den,</p><p>srdečně vás zveme na...</p>' },
+            reply: { subject: 'Re: ', body: '<p>Dobrý den,</p><p>děkuji za zprávu.</p>' },
+            newsletter: { subject: 'Novinky', body: '<p>Dobrý den,</p><p>přinášíme novinky...</p>' },
+            thanks: { subject: 'Poděkování', body: '<p>Dobrý den,</p><p>děkujeme za spolupráci.</p>' }
+          };
+          if (templates[v]) {
+            subject.value = templates[v].subject;
+            editor.innerHTML = templates[v].body;
+          }
+        });
+      }
       const emailForm = document.getElementById('emailComposeForm');
       if (emailForm) {
         emailForm.addEventListener('submit', async function (e) {
@@ -1635,13 +1734,29 @@
               body: JSON.stringify({
                 to: document.getElementById('emailTo').value,
                 subject: document.getElementById('emailSubject').value,
-                message: document.getElementById('emailMessage').value,
-                signature: document.getElementById('emailSignature').value,
-                attachments: attachments
+                message: (function () {
+                  let html = document.getElementById('emailEditor').innerHTML || '';
+                  const sig = buildSignatureHtml();
+                  if (sig) html += '<br><br>' + sig;
+                  return html;
+                })(),
+                signature: '',
+                attachments: (function () {
+                  const out = attachments.slice();
+                  if (document.getElementById('attachVcard') && document.getElementById('attachVcard').checked) {
+                    const vcf = buildVCard();
+                    if (vcf) out.push({ filename: 'vizitka.vcf', content: btoa(unescape(encodeURIComponent(vcf))), contentType: 'text/vcard' });
+                  }
+                  return out;
+                })()
               })
             });
             status.textContent = data.emailSent ? 'Odesláno.' : ('Chyba: ' + emailErrorCodeText(data.emailErrorCode));
-            if (data.emailSent) emailForm.reset();
+            if (data.emailSent) {
+              emailForm.reset();
+              document.getElementById('emailEditor').innerHTML = '';
+              document.getElementById('emailTemplate').value = '';
+            }
             loadEmails();
           } catch (err) {
             status.textContent = (err && err.message) ? err.message : 'Chyba při odesílání.';
