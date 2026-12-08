@@ -1392,7 +1392,7 @@
         const ips = Array.isArray(item.ips) ? item.ips : [];
         const rows = ips.length
           ? '<div class="sec-list">' + ips.map(ip =>
-              '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(ip.ipHash) + '">' + esc(ip.ip || shortHash(ip.ipHash)) + '</strong>'
+              '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(ip.ipHash) + '">' + esc(shortHash(ip.ipHash)) + '</strong>'
               + (ip.blockedUntil ? '<span class="sec-tag blocked">blokováno do ' + esc(fmtDate(ip.blockedUntil)) + '</span>' : '')
               + '<small>' + esc(ip.events) + '× přihlášení · naposledy ' + esc(fmtDate(ip.lastAt)) + '</small></div>'
               + '<div class="sec-row-actions">'

@@ -463,7 +463,7 @@
 
         $('#ipList').innerHTML = ips.length
           ? ips.map(ip =>
-              '<div class="row"><div class="main"><strong class="mono" title="' + esc(ip.ipHash) + '">' + esc(ip.ip || shortHash(ip.ipHash)) + '</strong>'
+              '<div class="row"><div class="main"><strong class="mono" title="' + esc(ip.ipHash) + '">' + esc(shortHash(ip.ipHash)) + '</strong>'
               + '<small>' + esc(ip.events) + '× přihlášení · naposledy ' + esc(fmtDateTime(ip.lastAt)) + '</small></div></div>'
             ).join('')
           : '<p class="empty">Zatím žádná přihlášení.</p>';
