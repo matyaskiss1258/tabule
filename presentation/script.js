@@ -177,8 +177,13 @@ async function submitForm(endpoint, data, statusEl, successMsg) {
     const result = await response.json();
 
     if (response.ok) {
-      statusEl.style.color = '#28a745';
-      statusEl.textContent = successMsg;
+      if (result.emailSent === false) {
+        statusEl.style.color = '#b45309';
+        statusEl.textContent = successMsg + ' (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)';
+      } else {
+        statusEl.style.color = '#28a745';
+        statusEl.textContent = successMsg;
+      }
       return true;
     } else {
       statusEl.style.color = '#dc3545';
@@ -313,9 +318,15 @@ async function handleNewsletter(e) {
       credentials: 'include',
       body: JSON.stringify({ email })
     });
+    const result = await res.json().catch(() => ({}));
     if (res.ok) {
-      status.style.color = '#28a745';
-      status.textContent = '✓ Přihlášeno k odběru novinek!';
+      if (result.emailSent === false) {
+        status.style.color = '#b45309';
+        status.textContent = '✓ Přihlášeno k odběru novinek! (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)';
+      } else {
+        status.style.color = '#28a745';
+        status.textContent = '✓ Přihlášeno k odběru novinek!';
+      }
       form.reset();
     } else {
       status.style.color = '#dc3545';
@@ -647,7 +658,11 @@ async function handleAuthRegister(e) {
       document.getElementById('registerForm').reset();
       const strength = document.getElementById('pwStrength');
       if (strength) strength.style.display = 'none';
-      showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
+      if (data.emailSent === false) {
+        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě… (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)', 'warning');
+      } else {
+        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
+      }
       // Registrace rovnou vytvoří session, takže uživatel nemusí znovu zadávat heslo.
       setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 700);
     } else {
