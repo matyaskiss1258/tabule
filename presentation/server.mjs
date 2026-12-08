@@ -605,7 +605,23 @@ function proxyToBoard(req, res, targetPath) {
   delete headers.connection;
   if (BOARD_SECRET) headers['x-board-secret'] = BOARD_SECRET;
   const proxyReq = mod.request(target, { method: req.method, headers }, (proxyRes) => {
-    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    const statusCode = proxyRes.statusCode || 502;
+    const contentType = String(proxyRes.headers['content-type'] || '');
+    const isBoardDocument = target.pathname === '/' || target.pathname === '/index.html' || target.pathname.endsWith('/');
+    if (isBoardDocument && contentType.includes('text/html')) {
+      let body = '';
+      proxyRes.setEncoding('utf8');
+      proxyRes.on('data', chunk => { body += chunk; });
+      proxyRes.on('end', () => {
+        const injected = injectBoardReturnScript(body);
+        const headers = { ...proxyRes.headers };
+        headers['content-length'] = Buffer.byteLength(injected);
+        res.writeHead(statusCode, headers);
+        res.end(injected);
+      });
+      return;
+    }
+    res.writeHead(statusCode, proxyRes.headers);
     proxyRes.pipe(res);
   });
   proxyReq.on('error', (err) => {
@@ -641,6 +657,37 @@ const BOARD_TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
+function injectBoardReturnScript(html) {
+  if (typeof html !== 'string' || !html.includes('</body>')) return html;
+  const script = `\n<script>
+(function () {
+  if (window.__tabuleReturnInjected) return;
+  window.__tabuleReturnInjected = true;
+  function showReturnButton() {
+    if (document.getElementById('tabuleReturnToPresentation')) return;
+    var btn = document.createElement('button');
+    btn.id = 'tabuleReturnToPresentation';
+    btn.type = 'button';
+    btn.textContent = 'Zpět na prezentaci';
+    btn.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 14px;border-radius:12px;border:0;background:#ffc42e;color:#04121f;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);font-family:inherit';
+    btn.addEventListener('click', async function () {
+      btn.disabled = true;
+      try {
+        var csrfRes = await fetch('/api/csrf-token', { credentials: 'include' });
+        var csrf = (await csrfRes.json()).csrfToken;
+        await fetch('/api/account/board-redirect', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ enabled: false }) });
+      } catch (e) { /* best effort */ }
+      window.location.href = '/';
+    });
+    document.body.appendChild(btn);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showReturnButton);
+  else showReturnButton();
+})();
+</script>\n`;
+  return html.replace('</body>', script + '</body>');
+}
+
 function serveBoardFile(req, res, subPath) {
   let relativePath;
   try {
@@ -659,6 +706,12 @@ function serveBoardFile(req, res, subPath) {
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.html' && (relativePath === '' || relativePath === 'index.html')) {
+      const injected = injectBoardReturnScript(data.toString('utf8'));
+      res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
+      res.end(injected);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
     res.end(data);
   });
@@ -889,7 +942,7 @@ const server = http.createServer(async (req, res) => {
     const registrations = await readJson(REGISTRATIONS_FILE);
     const user = registrations.find(r => r.email === session.email);
     if (!user) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
-    return jsonResponse(res, 200, { user: publicUser(user) });
+    return jsonResponse(res, 200, { user: publicUser(user), openBoardOnVisit: !!user.openBoardOnVisit, status: user.status, boardLimit: boardLimitFor(user) });
   }
 
   // ---------- Veřejné statistiky (bez autentizace) ----------
@@ -940,6 +993,7 @@ const server = http.createServer(async (req, res) => {
       bio: reg.bio || '',
       favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
       boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
+      openBoardOnVisit: !!reg.openBoardOnVisit,
       ips
     });
   }
@@ -1142,6 +1196,22 @@ const server = http.createServer(async (req, res) => {
     await logSecurityAudit('account-password', hashIp(clientIp(req)), reg.email);
     await logIpEvent(req, { event: 'password_change', email: reg.email });
     return jsonResponse(res, 200, { success: true });
+  }
+
+  // Přepínač automatického otevření tabule při návštěvě prezentace
+  if (url.pathname === '/api/account/board-redirect' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.openBoardOnVisit = !!body.enabled;
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-board-redirect', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true, openBoardOnVisit: reg.openBoardOnVisit });
   }
 
   if (url.pathname === '/api/account/release-board' && req.method === 'POST') {

@@ -282,6 +282,7 @@
           <p class="sub">Výchozí nastavení pro vaše tabule.</p>
           <div class="field"><label><input type="checkbox" id="bsSound"> Zvuk zapnutý</label></div>
           <div class="field"><label><input type="checkbox" id="bsKiosk"> Kiosk režim</label></div>
+        <div class="field"><label><input type="checkbox" id="bsOpenBoard"> Při návštěvě prezentace automaticky otevřít tabuli</label></div>
           <div class="field">
             <label for="bsFontSize">Velikost písma</label>
             <select id="bsFontSize" class="bs-select">
@@ -516,6 +517,7 @@
         $('#bsSound').checked = !!bs.sound;
         $('#bsKiosk').checked = !!bs.kiosk;
         $('#bsFontSize').value = bs.fontSize || 'medium';
+        $('#bsOpenBoard').checked = !!a.openBoardOnVisit;
 
         $('#firstName').value = user.firstName || '';
         $('#lastName').value = user.lastName || '';
@@ -661,6 +663,7 @@
               fontSize: $('#bsFontSize').value
             }
           });
+          await post('/api/account/board-redirect', { enabled: $('#bsOpenBoard').checked });
           setMsg($('#bsMsg'), '✓ Nastavení uloženo.', 'ok');
           toast('Nastavení uloženo.');
           state.account = await api('/api/account');

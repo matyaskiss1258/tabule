@@ -72,6 +72,7 @@
         <li><a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="#kontakt">Kontakt</a></li>
+        <li><a href="#" id="navBoardLink" onclick="openBoard();return false;">Tabule</a></li>
         <li><a href="#" id="navAuthLink" onclick="openAuthModal('login');return false;">Přihlásit se</a></li>
       </ul>
       <button type="button" class="nav-cta" id="navRegisterCta" onclick="openAuthModal('register')">Registrace</button>
@@ -89,6 +90,7 @@
       <h1>Odjezdy a příjezdy.<br><span class="gradient-text">Jako na nádraží.</span></h1>
       <p class="subtitle">Živá tabule pro 2 689 stanic v ČR. Otevřete ji v prohlížeči a sledujte vlaky v reálném čase – bez instalace a bez nutnosti registrace pro ukázku.</p>
       <div class="cta-group">
+        <button type="button" onclick="openBoard()" class="btn btn-secondary">Otevřít tabuli</button>
         <button type="button" onclick="openAuthModal('register')" class="btn btn-primary">Vytvořit účet</button>
         <a href="#jak-funguje" class="btn btn-secondary">Jak to funguje ↓</a>
       </div>

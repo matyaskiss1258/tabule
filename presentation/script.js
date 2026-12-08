@@ -576,8 +576,12 @@ async function handleLogin(e) {
       // Po přihlášení rovnou na účet – dřív se jen zavřelo okno a uživatel
       // neměl jasnou cestu, kde heslo změnit nebo spravovat tabule.
       const next = new URLSearchParams(window.location.search).get('next');
-      const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/ucet';
-      setTimeout(() => { closeAuthModal(); window.location.href = target; }, 800);
+      const target = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+      setTimeout(() => {
+        closeAuthModal();
+        if (target) window.location.href = target;
+        else updateAuthUI();
+      }, 800);
     } else {
       showAuthStatus(data.error || 'Chyba přihlášení.', 'error');
       if (res.status === 401) markAuthField('loginPassword');
@@ -645,7 +649,7 @@ async function handleAuthRegister(e) {
       if (strength) strength.style.display = 'none';
       showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
       // Registrace rovnou vytvoří session, takže uživatel nemusí znovu zadávat heslo.
-      setTimeout(() => { closeAuthModal(); window.location.href = '/ucet'; }, 700);
+      setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 700);
     } else {
       showAuthStatus(data.error || 'Registraci se nepodařilo dokončit.', 'error');
       if (res.status === 409) markAuthField('regEmail');
@@ -702,6 +706,17 @@ async function updateAuthUI() {
       if (wantsLogin && !authPromptShown) {
         authPromptShown = true;
         window.location.replace('/ucet');
+        return;
+      }
+      // Trvalé přesměrování na tabuli po dřívějším otevření jejího menu.
+      const path = window.location.pathname || '/';
+      const isPresentationPage = !path.startsWith('/tabule') && !path.startsWith('/ucet') && !path.startsWith('/admin') && !path.startsWith('/api');
+      const canOpenBoard = user && (data.status === 'approved' || data.status === 'active') && (data.boardLimit || 0) > 0;
+      if (isPresentationPage && canOpenBoard && data.openBoardOnVisit && !window.__boardRedirectDone) {
+        window.__boardRedirectDone = true;
+        try { sessionStorage.setItem('cdTabule.menu.v1', '1'); } catch (e) {}
+        window.location.replace('/tabule/');
+        return;
       }
     } else {
       setNav(null);
@@ -773,5 +788,58 @@ window.addEventListener('scroll', () => {
     try { localStorage.setItem('tabule.cookies', '1'); } catch { /* nevadí */ }
     bar.classList.remove('show');
     setTimeout(() => { bar.hidden = true; }, 450);
+  });
+})();
+// ---------- Otevření tabule a trvalé přesměrování ----------
+async function setBoardRedirect(enabled) {
+  try {
+    const me = await fetch('/api/me', { credentials: 'include' });
+    if (me.ok) {
+      const csrfToken = await getCsrfToken();
+      await fetch('/api/account/board-redirect', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+    }
+  } catch (e) { /* best effort */ }
+  try { localStorage.setItem('tabule.openBoardOnVisit', enabled ? '1' : '0'); } catch (e) {}
+}
+
+function openBoard() {
+  fetch('/api/me', { credentials: 'include' })
+    .then(async res => {
+      if (res.ok) {
+        const data = await res.json();
+        const status = data.status || (data.user && data.user.status);
+        if (status === 'approved' || status === 'active') {
+          window.location.href = '/tabule/';
+          return;
+        }
+        window.location.href = '/ucet';
+        return;
+      }
+      window.location.href = '/tabule/?demo=1';
+    })
+    .catch(() => { window.location.href = '/tabule/?demo=1'; });
+}
+
+// Pozorování kliknutí na „Otevřít panel“ v náhledu tabule: nastaví trvalé přesměrování.
+(function bindBoardPreviewPanelOpen() {
+  const frame = document.getElementById('boardFrame');
+  if (!frame) return;
+  frame.addEventListener('load', function () {
+    try {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      const btn = doc.getElementById('panelOpen');
+      if (!btn || btn.dataset.boardPrefBound === '1') return;
+      btn.dataset.boardPrefBound = '1';
+      btn.addEventListener('click', function () {
+        try { frame.contentWindow.sessionStorage.setItem('cdTabule.menu.v1', '1'); } catch (e) {}
+        setBoardRedirect(true);
+      });
+    } catch (e) { /* cross-origin or not ready */ }
   });
 })();
