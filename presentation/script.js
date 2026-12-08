@@ -307,11 +307,11 @@ async function handleNewsletter(e) {
   status.textContent = 'Přihlašuji...';
   try {
     const csrfToken = await getCsrfToken();
-    const res = await fetch('/api/contact', {
+    const res = await fetch('/api/newsletter/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
       credentials: 'include',
-      body: JSON.stringify({ name: 'Newsletter', email, message: 'Přihlášení k odběru novinek' })
+      body: JSON.stringify({ email })
     });
     if (res.ok) {
       status.style.color = '#28a745';

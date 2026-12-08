@@ -48,6 +48,7 @@ const SESSION_MAX_AGE = 86400 * 7;
 const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
+const SITE_URL = process.env.SITE_URL || 'https://tabule-two.vercel.app/';
 const BOARD_URL = process.env.BOARD_URL || '';
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
 // Bez sdíleného BOARD_URL/BOARD_SECRET servírujeme tabuli přímo z tohoto serveru.
@@ -65,6 +66,7 @@ try {
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
+const NEWSLETTER_FILE = path.join(DATA_DIR, 'newsletter.json');
 const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
 const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
@@ -575,6 +577,45 @@ async function sendEmail(to, subject, html, replyTo) {
   return { ok: false, error: 'No email service configured' };
 }
 
+function newsletterEmailHtml({ title, body, unsubscribeUrl }) {
+  return `<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+</head>
+<body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;">
+          <tr>
+            <td style="padding:28px 32px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);">
+              <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div>
+              <h1 style="margin:0;font-size:22px;line-height:1.2;color:#ffffff;">${title}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;font-size:16px;line-height:1.6;color:#eef2f8;">
+              ${body}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">
+              <p style="margin:0 0 8px;">Tento e-mail jste dostali, protože jste přihlášeni k odběru novinek Tabule.</p>
+              <p style="margin:0;"><a href="${unsubscribeUrl}" style="color:#ffc42e;text-decoration:underline;">Odhlásit se z odběru</a></p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:11px;color:#7c879e;">© Tabule · Matyáš Kiss</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 function parseBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -840,6 +881,59 @@ const server = http.createServer(async (req, res) => {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
     return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok), emailError: regAdminEmailRes.ok && regUserEmailRes.ok ? null : (regAdminEmailRes.error || regUserEmailRes.error) });
+  }
+
+  // Newsletter – přihlášení k odběru novinek
+  if (url.pathname === '/api/newsletter/subscribe' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return jsonResponse(res, 400, { error: 'Neplatný e-mail' });
+    }
+    const list = await readJson(NEWSLETTER_FILE);
+    let sub = list.find(s => s.email === email);
+    if (!sub) {
+      sub = { email, token: crypto.randomBytes(24).toString('base64url'), createdAt: new Date().toISOString(), status: 'active' };
+      list.push(sub);
+    } else {
+      sub.status = 'active';
+      if (!sub.token) sub.token = crypto.randomBytes(24).toString('base64url');
+    }
+    const saved = await writeJson(NEWSLETTER_FILE, list);
+    if (!saved) {
+      return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    }
+    const unsubUrl = `${SITE_URL}api/newsletter/unsubscribe?token=${encodeURIComponent(sub.token)}`;
+    const html = newsletterEmailHtml({
+      title: 'Vítejte v odběru novinek Tabule',
+      body: `<p>Dobrý den,</p>
+             <p>děkujeme za přihlášení k odběru novinek o projektu <strong>Tabule</strong>. Budeme vás informovat o novinkách, vylepšeních a důležitých změnách.</p>
+             <p style="margin-top:18px;"><a href="${SITE_URL}" style="display:inline-block;padding:10px 18px;background:#ffc42e;color:#04121f;border-radius:12px;font-weight:700;text-decoration:none;">Otevřít Tabuli</a></p>`,
+      unsubscribeUrl: unsubUrl
+    });
+    const emailRes = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
+    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok, emailError: emailRes.ok ? null : emailRes.error });
+  }
+
+  // Newsletter – odhlášení
+  if (url.pathname === '/api/newsletter/unsubscribe' && req.method === 'GET') {
+    const token = url.searchParams.get('token') || '';
+    const list = await readJson(NEWSLETTER_FILE);
+    const sub = list.find(s => s.token === token);
+    if (!sub) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Tabule</title></head><body style="background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>Neplatný odkaz</h1><p>Odkaz pro odhlášení není platný nebo vypršel.</p></body></html>');
+      return;
+    }
+    sub.status = 'unsubscribed';
+    sub.unsubscribedAt = new Date().toISOString();
+    await writeJson(NEWSLETTER_FILE, list);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Tabule</title></head><body style="background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>Odhlášeno</h1><p>Byli jste odhlášeni z odběru novinek Tabule.</p><p style="margin-top:20px;"><a href="${SITE_URL}" style="color:#ffc42e;">Zpět na Tabuli</a></p></body></html>`);
+    return;
   }
 
   if (url.pathname === '/api/access-status' && req.method === 'GET') {
