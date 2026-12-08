@@ -565,18 +565,25 @@ async function sendEmail(to, subject, html, replyTo, attachments) {
       const data = await res.json();
       if (res.ok && data.id) {
         console.log('[EMAIL] Resend sent:', subject, '->', to);
-        return true;
+        return { ok: true, code: null };
       }
-      console.error('[EMAIL] Resend error:', data.message || JSON.stringify(data));
-      return false;
+      const msg = data.message || JSON.stringify(data);
+      console.error('[EMAIL] Resend error:', msg);
+      let code = 'send_failed';
+      if (/own email address/i.test(msg)) code = 'recipient_not_allowed';
+      else if (/not verified|domain/i.test(msg)) code = 'domain_not_verified';
+      else if (/quota/i.test(msg)) code = 'quota_exceeded';
+      else if (/rate limit/i.test(msg)) code = 'rate_limit';
+      else if (/attachment/i.test(msg)) code = 'attachment_rejected';
+      return { ok: false, code };
     } catch (err) {
       console.error('[EMAIL] Resend fetch error:', err.message);
-      return false;
+      return { ok: false, code: 'network_error' };
     }
   }
 
   console.log('[EMAIL] No email service configured, skipping:', subject);
-  return false;
+  return { ok: false, code: 'not_configured' };
 }
 
 async function fetchReceivedEmail(emailId) {
@@ -929,7 +936,7 @@ const server = http.createServer(async (req, res) => {
     await logIpEvent(req, { event: 'register', email });
 
     // Send email notification to admin
-    const regAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
+    const regAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
       `<h2>Nová registrace</h2>
        <p><strong>Jméno:</strong> ${escapeHtml(firstName)} ${escapeHtml(lastName)}</p>
        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
@@ -940,7 +947,7 @@ const server = http.createServer(async (req, res) => {
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const regUserEmailOk = await sendEmail(email, `Potvrzení registrace – Tabule`,
+    const regUserEmailRes = await sendEmail(email, `Potvrzení registrace – Tabule`,
       `<h2>Děkujeme za registraci!</h2>
        <p>Dobrý den, ${escapeHtml(firstName)} ${escapeHtml(lastName)},</p>
        <p>Registrace je hotová a jsi přihlášený. Účet teď zkontrolujeme a odemkneme ti tabule – obvykle do 24 hodin.</p>
@@ -964,7 +971,7 @@ const server = http.createServer(async (req, res) => {
     setCookie(res, 'tabule_session', signSession(entry.email), {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailOk && regUserEmailOk) });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok), emailErrorCode: regAdminEmailRes.ok && regUserEmailRes.ok ? null : (regAdminEmailRes.code || regUserEmailRes.code) });
   }
 
   // Newsletter – přihlášení k odběru novinek
@@ -998,8 +1005,8 @@ const server = http.createServer(async (req, res) => {
              <p style="margin-top:18px;"><a href="${SITE_URL}" style="display:inline-block;padding:10px 18px;background:#ffc42e;color:#04121f;border-radius:12px;font-weight:700;text-decoration:none;">Otevřít Tabuli</a></p>`,
       unsubscribeUrl: unsubUrl
     });
-    const emailOk = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
-    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailOk });
+    const emailRes = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
+    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok, emailErrorCode: emailRes.ok ? null : emailRes.code });
   }
 
   // Newsletter – odhlášení
@@ -1433,7 +1440,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Send email notification to admin
-    const contactAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
+    const contactAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
       `<h2>Nová zpráva z webu</h2>
        <p><strong>Od:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p>
        <p><strong>Zpráva:</strong></p>
@@ -1441,7 +1448,7 @@ const server = http.createServer(async (req, res) => {
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const contactUserEmailOk = await sendEmail(email, `Potvrzení zprávy – Tabule`,
+    const contactUserEmailRes = await sendEmail(email, `Potvrzení zprávy – Tabule`,
       `<h2>Vaše zpráva byla odeslána</h2>
        <p>Dobrý den, ${escapeHtml(name)},</p>
        <p>Děkujeme za vaši zprávu. Odpovím co nejdříve.</p>
@@ -1449,7 +1456,7 @@ const server = http.createServer(async (req, res) => {
        <p>${nl2br(message)}</p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
-    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailOk && contactUserEmailOk) });
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok), emailErrorCode: contactAdminEmailRes.ok && contactUserEmailRes.ok ? null : (contactAdminEmailRes.code || contactUserEmailRes.code) });
   }
 
   // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
@@ -1848,11 +1855,11 @@ const server = http.createServer(async (req, res) => {
     }
     const sigHtml = signature ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);font-size:14px;color:#a7b2c7;">${nl2br(signature)}</div>` : '';
     const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;
-    const ok = await sendEmail(to, subject, html, undefined, validAttachments);
-    if (ok) {
+    const emailRes = await sendEmail(to, subject, html, undefined, validAttachments);
+    if (emailRes.ok) {
       await saveSentEmail({ to, subject, text: message, html, attachments: validAttachments });
     }
-    return jsonResponse(res, 200, { success: true, emailSent: !!ok });
+    return jsonResponse(res, 200, { success: true, emailSent: !!emailRes.ok, emailErrorCode: emailRes.ok ? null : emailRes.code });
 
   // Admin: seznam e-mailů (inbox/sent)
   if (url.pathname === '/api/admin/emails' && req.method === 'GET') {

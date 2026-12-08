@@ -160,6 +160,17 @@ document.querySelectorAll('.faq-question').forEach(btn => {
 });
 
 // ---------- Form submission helper (backend API) ----------
+function emailErrorText(code) {
+  if (code === 'recipient_not_allowed') return 'příjemce není v testovacím režimu Resendu povolen (ověřte doménu nebo použijte e-mail účtu).';
+  if (code === 'domain_not_verified') return 'odesílací doména není v Resendu ověřená.';
+  if (code === 'quota_exceeded') return 'byl překročen limit odesílání.';
+  if (code === 'rate_limit') return 'příliš mnoho požadavků, zkuste to později.';
+  if (code === 'attachment_rejected') return 'příloha byla odmítnuta.';
+  if (code === 'not_configured') return 'e-mailová služba není nastavena.';
+  if (code === 'network_error') return 'chyba sítě při odesílání.';
+  return 'e-mail se nepodařilo odeslat.';
+}
+
 async function submitForm(endpoint, data, statusEl, successMsg) {
   statusEl.style.display = 'block';
   statusEl.style.color = 'var(--text-muted)';
@@ -179,7 +190,7 @@ async function submitForm(endpoint, data, statusEl, successMsg) {
     if (response.ok) {
       if (result.emailSent === false) {
         statusEl.style.color = '#b45309';
-        statusEl.textContent = successMsg + ' (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)';
+        statusEl.textContent = successMsg + ' (Upozornění: ' + emailErrorText(result.emailErrorCode) + ')';
       } else {
         statusEl.style.color = '#28a745';
         statusEl.textContent = successMsg;
@@ -322,7 +333,7 @@ async function handleNewsletter(e) {
     if (res.ok) {
       if (result.emailSent === false) {
         status.style.color = '#b45309';
-        status.textContent = '✓ Přihlášeno k odběru novinek! (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)';
+        status.textContent = '✓ Přihlášeno k odběru novinek! (Upozornění: ' + emailErrorText(result.emailErrorCode) + ')';
       } else {
         status.style.color = '#28a745';
         status.textContent = '✓ Přihlášeno k odběru novinek!';
@@ -659,7 +670,7 @@ async function handleAuthRegister(e) {
       const strength = document.getElementById('pwStrength');
       if (strength) strength.style.display = 'none';
       if (data.emailSent === false) {
-        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě… (Upozornění: potvrzovací e-mail se nepodařilo odeslat.)', 'warning');
+        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě… (Upozornění: ' + emailErrorText(data.emailErrorCode) + ')', 'warning');
       } else {
         showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
       }

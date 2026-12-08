@@ -1598,6 +1598,16 @@
       }
 
       /* ---------- events ---------- */
+      function emailErrorCodeText(code) {
+        if (code === 'recipient_not_allowed') return 'příjemce není v testovacím režimu Resendu povolen (ověřte doménu nebo použijte e-mail účtu).';
+        if (code === 'domain_not_verified') return 'odesílací doména není v Resendu ověřená.';
+        if (code === 'quota_exceeded') return 'byl překročen limit odesílání.';
+        if (code === 'rate_limit') return 'příliš mnoho požadavků, zkuste to později.';
+        if (code === 'attachment_rejected') return 'příloha byla odmítnuta.';
+        if (code === 'not_configured') return 'e-mailová služba není nastavena.';
+        if (code === 'network_error') return 'chyba sítě při odesílání.';
+        return 'e-mail se nepodařilo odeslat.';
+      }
       loginForm.addEventListener('submit', handleLogin);
       const emailForm = document.getElementById('emailComposeForm');
       if (emailForm) {
@@ -1628,7 +1638,7 @@
                 attachments: attachments
               })
             });
-            status.textContent = data.emailSent ? 'Odesláno.' : 'Odesláno, ale e-mail se nepodařilo doručit.';
+            status.textContent = data.emailSent ? 'Odesláno.' : ('Chyba: ' + emailErrorCodeText(data.emailErrorCode));
             if (data.emailSent) emailForm.reset();
             loadEmails();
           } catch (err) {
@@ -1679,7 +1689,7 @@
                 attachments: attachments
               })
             });
-            status.textContent = data.emailSent ? 'Odesláno.' : 'Odesláno do fronty, ale e-mail se nepodařilo doručit.';
+            status.textContent = data.emailSent ? 'Odesláno.' : ('Chyba: ' + emailErrorCodeText(data.emailErrorCode));
             if (data.emailSent) adminEmailForm.reset();
           } catch (err) {
             status.textContent = (err && err.message) ? err.message : 'Chyba při odesílání.';
