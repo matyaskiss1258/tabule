@@ -629,6 +629,9 @@
             <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="contacts">
               Zprávy <span class="tab-count" id="msgCount">0</span> <span class="tab-dot" id="msgDot" hidden></span>
             </button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="emails">
+              E-maily <span class="tab-count" id="emailCount">0</span> <span class="tab-dot" id="emailDot" hidden></span>
+            </button>
             <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="activity">
               Aktivita
             </button>
@@ -686,6 +689,36 @@
             </form>
           </div>
           <div class="msg-grid" id="msgGrid"></div>
+        </div>
+
+        <div id="emailsPanel" hidden>
+          <div style="display:grid;grid-template-columns:320px 1fr;gap:12px;min-height:420px;">
+            <div style="border:1px solid var(--glass-border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+              <div style="display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--glass-border);">
+                <button class="btn small" type="button" id="emailFolderInbox">Příchozí</button>
+                <button class="btn small ghost" type="button" id="emailFolderSent">Odeslané</button>
+                <button class="btn small ghost" type="button" id="emailSyncBtn" style="margin-left:auto;">Obnovit</button>
+              </div>
+              <div id="emailList" style="overflow:auto;flex:1;padding:6px;"></div>
+            </div>
+            <div style="border:1px solid var(--glass-border);border-radius:12px;padding:12px;overflow:auto;">
+              <div id="emailDetail" style="color:var(--text-muted);">Vyberte e-mail.</div>
+              <div style="margin-top:12px;border-top:1px solid var(--glass-border);padding-top:12px;">
+                <h4 style="margin:0 0 8px;">Nový e-mail</h4>
+                <form id="emailComposeForm" style="display:grid;gap:8px;">
+                  <input id="emailTo" type="email" placeholder="Příjemce" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                  <input id="emailSubject" type="text" placeholder="Předmět" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                  <textarea id="emailMessage" placeholder="Zpráva" required rows="4" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
+                  <textarea id="emailSignature" placeholder="Podpis (volitelné)" rows="2" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
+                  <input id="emailAttachments" type="file" multiple style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="btn small" type="submit">Odeslat</button>
+                    <span id="emailStatus" style="font-size:0.85rem;color:var(--text-muted);"></span>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="paymentsPanel" hidden>
@@ -807,7 +840,7 @@
       };
 
       const state = {
-        tab: 'registrations', query: '', status: 'all',
+        tab: 'registrations', query: '', status: 'all', emailFolder: 'inbox', emails: [],
         registrations: [], contacts: [], stats: null
       };
       let token = localStorage.getItem(LS_KEY) || sessionStorage.getItem(LS_KEY) || '';
@@ -1013,11 +1046,18 @@
           const results = await Promise.all([
             api('/api/admin/stats'),
             api('/api/admin/registrations'),
-            api('/api/admin/contacts')
+            api('/api/admin/contacts'),
+            api('/api/admin/emails?folder=inbox').catch(() => ({ emails: [] }))
           ]);
           state.stats = results[0] || {};
           state.registrations = Array.isArray(results[1]) ? results[1] : [];
           state.contacts = Array.isArray(results[2]) ? results[2] : [];
+          const emailData = results[3] || {};
+          if (state.emailFolder === 'inbox') state.emails = Array.isArray(emailData.emails) ? emailData.emails : state.emails;
+          const emailCount = $('#emailCount');
+          if (emailCount) emailCount.textContent = (state.emails || []).length;
+          const emailDot = $('#emailDot');
+          if (emailDot) emailDot.hidden = !(state.emails || []).some(e => !e.read);
           renderEverything();
           $('#lastUpdated').textContent = 'Aktualizováno ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
         } catch (err) {
@@ -1228,6 +1268,56 @@
             + '</div></div></article>';
         }).join('');
       }
+      async function loadEmails() {
+        try {
+          const data = await api('/api/admin/emails?folder=' + encodeURIComponent(state.emailFolder));
+          state.emails = data.emails || [];
+          renderEmails();
+        } catch (err) { /* ignore */ }
+      }
+      function renderEmails() {
+        const list = $('#emailList');
+        if (!list) return;
+        const count = state.emails.length;
+        const emailCount = $('#emailCount');
+        if (emailCount) emailCount.textContent = count;
+        const dot = $('#emailDot');
+        if (dot) dot.hidden = !state.emails.some(e => !e.read);
+        if (!count) { list.innerHTML = '<div style="padding:12px;color:var(--text-muted);">Žádné e-maily.</div>'; return; }
+        list.innerHTML = state.emails.map(e => {
+          const unread = !e.read;
+          return '<div class="email-row" data-id="' + esc(e.id) + '" style="padding:8px;border-radius:8px;cursor:pointer;margin-bottom:4px;' + (unread ? 'background:rgba(255,196,46,0.08);' : '') + '">'
+            + '<div style="font-weight:' + (unread ? '700' : '500') + ';font-size:0.9rem;">' + esc(e.subject || '(bez předmětu)') + '</div>'
+            + '<div style="font-size:0.8rem;color:var(--text-muted);">' + esc(e.from || '') + '</div>'
+            + '<div style="font-size:0.75rem;color:var(--text-dim);">' + esc(fmtDate(e.createdAt)) + '</div>'
+            + '</div>';
+        }).join('');
+        list.querySelectorAll('.email-row').forEach(row => {
+          row.addEventListener('click', async () => {
+            try {
+              const data = await api('/api/admin/emails/' + encodeURIComponent(row.dataset.id));
+              const e = data.email;
+              const detail = $('#emailDetail');
+              if (!detail) return;
+              detail.innerHTML = '<div style="margin-bottom:8px;"><strong>' + esc(e.subject || '') + '</strong></div>'
+                + '<div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:8px;">Od: ' + esc(e.from || '') + '<br>Komu: ' + esc((e.to || []).join(', ')) + '<br>Datum: ' + esc(fmtDate(e.createdAt)) + '</div>'
+                + (e.attachments && e.attachments.length ? '<div style="margin-bottom:8px;font-size:0.85rem;">Přílohy: ' + e.attachments.map(a => '<span style="margin-right:8px;">' + esc(a.filename) + '</span>').join('') + '</div>' : '')
+                + '<div style="font-size:0.95rem;line-height:1.6;">' + (e.html || nl2br(e.text || '')) + '</div>'
+                + '<div style="margin-top:12px;"><button class="btn small" type="button" id="replyEmailBtn">Odpovědět</button></div>';
+              const replyBtn = document.getElementById('replyEmailBtn');
+              if (replyBtn) replyBtn.addEventListener('click', () => {
+                document.getElementById('emailTo').value = e.from || '';
+                document.getElementById('emailSubject').value = 'Re: ' + (e.subject || '');
+                document.getElementById('emailMessage').value = '';
+              });
+              // mark read in UI
+              const item = state.emails.find(x => x.id === e.id);
+              if (item) item.read = true;
+              renderEmails();
+            } catch (err) { /* ignore */ }
+          });
+        });
+      }
       function renderPayments() {
         const rows = filteredPayments();
         const licenseValue = Number((state.stats || {}).licenseValue) || 0;
@@ -1301,6 +1391,7 @@
         if (state.tab === 'registrations') renderRegistrations();
         else if (state.tab === 'payments') renderPayments();
         else if (state.tab === 'contacts') renderContacts();
+        else if (state.tab === 'emails') { loadEmails(); }
         else renderActivity();
       }
 
@@ -1311,7 +1402,7 @@
         contacts: 'Hledat jméno, email…'
       };
       function switchTab(tab) {
-        if (!['registrations', 'payments', 'contacts', 'activity'].includes(tab)) return;
+        if (!['registrations', 'payments', 'contacts', 'activity', 'emails'].includes(tab)) return;
         state.tab = tab;
         state.status = 'all';
         $$('.tab-btn').forEach(btn => {
@@ -1322,6 +1413,7 @@
         $('#registrationsPanel').hidden = tab !== 'registrations';
         $('#paymentsPanel').hidden = tab !== 'payments';
         $('#contactsPanel').hidden = tab !== 'contacts';
+        $('#emailsPanel').hidden = tab !== 'emails';
         $('#activityPanel').hidden = tab !== 'activity';
         const tools = $('#dataTools');
         if (tools) tools.hidden = tab === 'activity';
@@ -1510,6 +1602,57 @@
 
       /* ---------- events ---------- */
       loginForm.addEventListener('submit', handleLogin);
+      const emailForm = document.getElementById('emailComposeForm');
+      if (emailForm) {
+        emailForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const status = document.getElementById('emailStatus');
+          status.textContent = 'Odesílám...';
+          try {
+            const fileInput = document.getElementById('emailAttachments');
+            const files = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+            const attachments = [];
+            for (const f of files) {
+              const b64 = await new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+                r.onerror = () => reject(r.error);
+                r.readAsDataURL(f);
+              });
+              attachments.push({ filename: f.name, content: b64 });
+            }
+            const data = await api('/api/admin/send-email', {
+              method: 'POST',
+              body: JSON.stringify({
+                to: document.getElementById('emailTo').value,
+                subject: document.getElementById('emailSubject').value,
+                message: document.getElementById('emailMessage').value,
+                signature: document.getElementById('emailSignature').value,
+                attachments: attachments
+              })
+            });
+            status.textContent = data.emailSent ? 'Odesláno.' : 'Odesláno, ale e-mail se nepodařilo doručit.';
+            if (data.emailSent) emailForm.reset();
+            loadEmails();
+          } catch (err) {
+            status.textContent = (err && err.message) ? err.message : 'Chyba při odesílání.';
+          }
+        });
+      }
+      const inboxBtn = document.getElementById('emailFolderInbox');
+      const sentBtn = document.getElementById('emailFolderSent');
+      const syncBtn = document.getElementById('emailSyncBtn');
+      if (inboxBtn) inboxBtn.addEventListener('click', () => { state.emailFolder = 'inbox'; updateEmailFolderButtons(); loadEmails(); });
+      if (sentBtn) sentBtn.addEventListener('click', () => { state.emailFolder = 'sent'; updateEmailFolderButtons(); loadEmails(); });
+      if (syncBtn) syncBtn.addEventListener('click', async () => {
+        syncBtn.disabled = true;
+        try { await api('/api/admin/emails/sync', { method: 'POST' }); await loadEmails(); } catch (e) { /* ignore */ }
+        syncBtn.disabled = false;
+      });
+      function updateEmailFolderButtons() {
+        if (inboxBtn) inboxBtn.className = state.emailFolder === 'inbox' ? 'btn small' : 'btn small ghost';
+        if (sentBtn) sentBtn.className = state.emailFolder === 'sent' ? 'btn small' : 'btn small ghost';
+      }
       const adminEmailForm = document.getElementById('adminEmailForm');
       if (adminEmailForm) {
         adminEmailForm.addEventListener('submit', async function (e) {

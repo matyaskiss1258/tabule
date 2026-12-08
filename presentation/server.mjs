@@ -68,6 +68,7 @@ const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
 const NEWSLETTER_FILE = path.join(DATA_DIR, 'newsletter.json');
+const EMAILS_FILE = path.join(DATA_DIR, 'emails.json');
 const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
 const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
@@ -578,6 +579,38 @@ async function sendEmail(to, subject, html, replyTo, attachments) {
   return false;
 }
 
+async function fetchReceivedEmail(emailId) {
+  if (!RESEND_API_KEY || !emailId) return null;
+  try {
+    const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
+      headers: { 'Authorization': `Bearer ${RESEND_API_KEY}` }
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    console.error('[EMAIL] fetchReceivedEmail error:', err.message);
+    return null;
+  }
+}
+
+function verifyResendWebhook(rawBody, headers) {
+  const secret = process.env.RESEND_WEBHOOK_SECRET || '';
+  if (!secret) return true;
+  const id = headers['svix-id'];
+  const timestamp = headers['svix-timestamp'];
+  const signature = headers['svix-signature'];
+  if (!id || !timestamp || !signature) return false;
+  const key = secret.startsWith('whsec_') ? secret.slice(6) : secret;
+  let secretBytes;
+  try { secretBytes = Buffer.from(key, 'base64'); } catch { return false; }
+  const signedContent = `${id}.${timestamp}.${rawBody}`;
+  const expected = crypto.createHmac('sha256', secretBytes).update(signedContent).digest('base64');
+  return String(signature).split(' ').some(part => {
+    const [version, sig] = part.split(',');
+    return version === 'v1' && sig === expected;
+  });
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -946,6 +979,43 @@ const server = http.createServer(async (req, res) => {
     await writeJson(NEWSLETTER_FILE, list);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Tabule</title></head><body style="background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>Odhlášeno</h1><p>Byli jste odhlášeni z odběru novinek Tabule.</p><p style="margin-top:20px;"><a href="${SITE_URL}" style="color:#ffc42e;">Zpět na Tabuli</a></p></body></html>`);
+    return;
+  }
+
+  // Resend inbound webhook – příjem e-mailů
+  if (url.pathname === '/api/webhooks/resend' && req.method === 'POST') {
+    let raw = '';
+    req.setEncoding('utf8');
+    for await (const chunk of req) raw += chunk;
+    if (!verifyResendWebhook(raw, req.headers)) {
+      res.writeHead(401); res.end('Unauthorized'); return;
+    }
+    let event = null;
+    try { event = JSON.parse(raw); } catch { res.writeHead(400); res.end('Bad request'); return; }
+    if (event && event.type === 'email.received' && event.data && event.data.email_id) {
+      const full = await fetchReceivedEmail(event.data.email_id);
+      if (full) {
+        const emails = await readJson(EMAILS_FILE);
+        if (!emails.some(e => e.resendId === full.id)) {
+          emails.unshift({
+            id: 'in_' + full.id,
+            resendId: full.id,
+            folder: 'inbox',
+            from: full.from,
+            to: full.to || [],
+            subject: full.subject || '(bez předmětu)',
+            text: full.text || '',
+            html: full.html || '',
+            attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
+            createdAt: full.created_at || new Date().toISOString(),
+            read: false
+          });
+          await writeJson(EMAILS_FILE, emails);
+        }
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
     return;
   }
 
@@ -1714,7 +1784,87 @@ const server = http.createServer(async (req, res) => {
     const sigHtml = signature ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);font-size:14px;color:#a7b2c7;">${nl2br(signature)}</div>` : '';
     const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;
     const ok = await sendEmail(to, subject, html, undefined, validAttachments);
+    if (ok) {
+      const emails = await readJson(EMAILS_FILE);
+      emails.unshift({
+        id: 'sent_' + Date.now().toString(36),
+        folder: 'sent',
+        from: EMAIL_FROM,
+        to: [to],
+        subject,
+        text: message,
+        html,
+        attachments: validAttachments.map(a => ({ filename: a.filename })),
+        createdAt: new Date().toISOString(),
+        read: true
+      });
+      await writeJson(EMAILS_FILE, emails);
+    }
     return jsonResponse(res, 200, { success: true, emailSent: !!ok });
+
+  // Admin: seznam e-mailů (inbox/sent)
+  if (url.pathname === '/api/admin/emails' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const folder = url.searchParams.get('folder') === 'sent' ? 'sent' : 'inbox';
+    const emails = await readJson(EMAILS_FILE);
+    const list = emails.filter(e => e.folder === folder).map(e => ({
+      id: e.id, resendId: e.resendId, folder: e.folder, from: e.from, to: e.to, subject: e.subject, createdAt: e.createdAt, read: e.read, attachments: e.attachments || []
+    }));
+    return jsonResponse(res, 200, { emails: list });
+  }
+
+  // Admin: detail e-mailu
+  const emailDetailMatch = url.pathname.match(/^\/api\/admin\/emails\/([^/]+)$/);
+  if (emailDetailMatch && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const emails = await readJson(EMAILS_FILE);
+    const email = emails.find(e => e.id === decodeURIComponent(emailDetailMatch[1]) || e.resendId === decodeURIComponent(emailDetailMatch[1]));
+    if (!email) return jsonResponse(res, 404, { error: 'Nenalezeno' });
+    if (email.folder === 'inbox' && !email.read) {
+      email.read = true;
+      await writeJson(EMAILS_FILE, emails);
+    }
+    return jsonResponse(res, 200, { email });
+  }
+
+  // Admin: synchronizace příchozích e-mailů z Resend
+  if (url.pathname === '/api/admin/emails/sync' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    if (!RESEND_API_KEY) return jsonResponse(res, 400, { error: 'Resend není nastaven' });
+    let imported = 0;
+    try {
+      const res = await fetch('https://api.resend.com/emails/receiving?limit=50', {
+        headers: { 'Authorization': `Bearer ${RESEND_API_KEY}` }
+      });
+      const data = await res.json();
+      const list = Array.isArray(data.data) ? data.data : [];
+      const emails = await readJson(EMAILS_FILE);
+      for (const item of list) {
+        if (emails.some(e => e.resendId === item.id)) continue;
+        const full = await fetchReceivedEmail(item.id);
+        if (!full) continue;
+        emails.unshift({
+          id: 'in_' + full.id,
+          resendId: full.id,
+          folder: 'inbox',
+          from: full.from,
+          to: full.to || [],
+          subject: full.subject || '(bez předmětu)',
+          text: full.text || '',
+          html: full.html || '',
+          attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
+          createdAt: full.created_at || new Date().toISOString(),
+          read: false
+        });
+        imported++;
+      }
+      await writeJson(EMAILS_FILE, emails);
+    } catch (err) {
+      console.error('[EMAIL] sync error:', err.message);
+      return jsonResponse(res, 500, { error: 'Synchronizace selhala' });
+    }
+    return jsonResponse(res, 200, { success: true, imported });
+  }
   }
 
   // Licence účtu: počet tabulí (3–500) a typ zákazníka (jednotlivec/škola).
