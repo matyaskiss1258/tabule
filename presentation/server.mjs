@@ -602,7 +602,7 @@ async function fetchReceivedEmail(emailId) {
 
 function verifyResendWebhook(rawBody, headers) {
   const secret = process.env.RESEND_WEBHOOK_SECRET || '';
-  if (!secret) return true;
+  if (!secret) return !IS_PROD;
   const id = headers['svix-id'];
   const timestamp = headers['svix-timestamp'];
   const signature = headers['svix-signature'];
@@ -1897,9 +1897,7 @@ const server = http.createServer(async (req, res) => {
       });
       const data = await res.json();
       const list = Array.isArray(data.data) ? data.data : [];
-      const emails = await readJson(EMAILS_FILE);
       for (const item of list) {
-        if (emails.some(e => e.resendId === item.id)) continue;
         const full = await fetchReceivedEmail(item.id);
         if (!full) continue;
         const saved = await saveReceivedEmail(full);
