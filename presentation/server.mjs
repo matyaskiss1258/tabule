@@ -53,7 +53,7 @@ const BOARD_SECRET = process.env.BOARD_SECRET || '';
 // Bez sdíleného BOARD_URL/BOARD_SECRET servírujeme tabuli přímo z tohoto serveru.
 const EMBED_BOARD = !BOARD_URL || !BOARD_SECRET;
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
-const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyas.kiss@outlook.cz';
+const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyasekkiss@gmail.com';
 
 // Ensure data directory exists (may fail on read-only filesystems like Vercel without KV)
 try {

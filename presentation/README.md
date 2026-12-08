@@ -148,7 +148,7 @@ Tabule sama navíc obslouží jen požadavky s hlavičkou `X-Board-Secret`; př�
    - `BOARD_SECRET` – stejné tajemství jako u tabule (chrání tabuli proti přímému přístupu)
    - `SESSION_SECRET` – klíč pro podepisování přihlášení (volitelné; výchozí se odvodí z `ADMIN_TOKEN`)
    - `RESEND_API_KEY` – API key z resend.com (pro emaily; volitelné)
-   - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyas.kiss@outlook.cz)
+   - `NOTIFY_EMAIL` – email pro notifikace (výchozí: matyasekkiss@gmail.com)
    - `KV_REST_API_URL` a `KV_REST_API_TOKEN` – Vercel KV / Upstash Redis (pro registrace a zprávy; přihlášení funguje i bez nich)
    - `TABULE_URL` – URL živé tabule pro odkazy/emaily (výchozí: /tabule na stejné doméně)
 7. Redeploy projektu (Deployments → ⋯ → Redeploy).
