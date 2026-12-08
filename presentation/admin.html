@@ -674,20 +674,6 @@
               <button class="btn small ghost" type="button" id="markAllReadBtn">Označit vše jako přečtené</button>
             </div>
           </div>
-          <div class="compose-card" style="margin-bottom:16px;padding:14px;border:1px solid var(--glass-border);border-radius:12px;background:var(--glass-bg);">
-            <h3 style="margin:0 0 10px;font-size:1rem;">Odeslat e-mail</h3>
-            <form id="adminEmailForm" style="display:grid;gap:8px;">
-              <input id="adminEmailTo" type="email" placeholder="Příjemce" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
-              <input id="adminEmailSubject" type="text" placeholder="Předmět" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
-              <textarea id="adminEmailMessage" placeholder="Zpráva" required rows="4" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
-              <textarea id="adminEmailSignature" placeholder="Podpis (volitelné)" rows="2" style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);resize:vertical;"></textarea>
-              <input id="adminEmailAttachments" type="file" multiple style="padding:8px 10px;border-radius:8px;border:1px solid var(--glass-border);background:var(--bg-alt);color:var(--text);">
-              <div style="display:flex;gap:8px;align-items:center;">
-                <button class="btn small" type="submit">Odeslat</button>
-                <span id="adminEmailStatus" style="font-size:0.85rem;color:var(--text-muted);"></span>
-              </div>
-            </form>
-          </div>
           <div class="msg-grid" id="msgGrid"></div>
         </div>
 
@@ -1760,10 +1746,11 @@
           if (btn.dataset.action === 'reply') {
             const c = state.contacts.find(x => x.id === btn.dataset.id);
             if (c) {
-              document.getElementById('adminEmailTo').value = c.email || '';
-              document.getElementById('adminEmailSubject').value = 'Re: ' + (c.message || '').slice(0, 40);
-              document.getElementById('adminEmailMessage').value = '';
-              const status = document.getElementById('adminEmailStatus');
+              switchTab('emails');
+              document.getElementById('emailTo').value = c.email || '';
+              document.getElementById('emailSubject').value = 'Re: ' + (c.message || '').slice(0, 40);
+              document.getElementById('emailMessage').value = '';
+              const status = document.getElementById('emailStatus');
               if (status) status.textContent = 'Odpověď na zprávu od ' + (c.name || c.email);
             }
             return;

@@ -611,6 +611,44 @@ function verifyResendWebhook(rawBody, headers) {
   });
 }
 
+async function saveReceivedEmail(full) {
+  if (!full || !full.id) return false;
+  const emails = await readJson(EMAILS_FILE);
+  if (emails.some(e => e.resendId === full.id)) return false;
+  emails.unshift({
+    id: 'in_' + full.id,
+    resendId: full.id,
+    folder: 'inbox',
+    from: full.from,
+    to: full.to || [],
+    subject: full.subject || '(bez předmětu)',
+    text: full.text || '',
+    html: full.html || '',
+    attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
+    createdAt: full.created_at || new Date().toISOString(),
+    read: false
+  });
+  await writeJson(EMAILS_FILE, emails);
+  return true;
+}
+
+async function saveSentEmail({ to, subject, text, html, attachments }) {
+  const emails = await readJson(EMAILS_FILE);
+  emails.unshift({
+    id: 'sent_' + Date.now().toString(36),
+    folder: 'sent',
+    from: EMAIL_FROM,
+    to: [to],
+    subject,
+    text,
+    html,
+    attachments: (attachments || []).map(a => ({ filename: a.filename })),
+    createdAt: new Date().toISOString(),
+    read: true
+  });
+  await writeJson(EMAILS_FILE, emails);
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -994,25 +1032,7 @@ const server = http.createServer(async (req, res) => {
     try { event = JSON.parse(raw); } catch { res.writeHead(400); res.end('Bad request'); return; }
     if (event && event.type === 'email.received' && event.data && event.data.email_id) {
       const full = await fetchReceivedEmail(event.data.email_id);
-      if (full) {
-        const emails = await readJson(EMAILS_FILE);
-        if (!emails.some(e => e.resendId === full.id)) {
-          emails.unshift({
-            id: 'in_' + full.id,
-            resendId: full.id,
-            folder: 'inbox',
-            from: full.from,
-            to: full.to || [],
-            subject: full.subject || '(bez předmětu)',
-            text: full.text || '',
-            html: full.html || '',
-            attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
-            createdAt: full.created_at || new Date().toISOString(),
-            read: false
-          });
-          await writeJson(EMAILS_FILE, emails);
-        }
-      }
+      if (full) await saveReceivedEmail(full);
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('OK');
@@ -1830,20 +1850,7 @@ const server = http.createServer(async (req, res) => {
     const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;
     const ok = await sendEmail(to, subject, html, undefined, validAttachments);
     if (ok) {
-      const emails = await readJson(EMAILS_FILE);
-      emails.unshift({
-        id: 'sent_' + Date.now().toString(36),
-        folder: 'sent',
-        from: EMAIL_FROM,
-        to: [to],
-        subject,
-        text: message,
-        html,
-        attachments: validAttachments.map(a => ({ filename: a.filename })),
-        createdAt: new Date().toISOString(),
-        read: true
-      });
-      await writeJson(EMAILS_FILE, emails);
+      await saveSentEmail({ to, subject, text: message, html, attachments: validAttachments });
     }
     return jsonResponse(res, 200, { success: true, emailSent: !!ok });
 
@@ -1888,22 +1895,9 @@ const server = http.createServer(async (req, res) => {
         if (emails.some(e => e.resendId === item.id)) continue;
         const full = await fetchReceivedEmail(item.id);
         if (!full) continue;
-        emails.unshift({
-          id: 'in_' + full.id,
-          resendId: full.id,
-          folder: 'inbox',
-          from: full.from,
-          to: full.to || [],
-          subject: full.subject || '(bez předmětu)',
-          text: full.text || '',
-          html: full.html || '',
-          attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
-          createdAt: full.created_at || new Date().toISOString(),
-          read: false
-        });
-        imported++;
+        const saved = await saveReceivedEmail(full);
+        if (saved) imported++;
       }
-      await writeJson(EMAILS_FILE, emails);
     } catch (err) {
       console.error('[EMAIL] sync error:', err.message);
       return jsonResponse(res, 500, { error: 'Synchronizace selhala' });
