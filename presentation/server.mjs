@@ -563,19 +563,30 @@ async function sendEmail(to, subject, html, replyTo) {
       const data = await res.json();
       if (res.ok && data.id) {
         console.log('[EMAIL] Resend sent:', subject, '->', to);
-        return { ok: true, error: null };
+        return true;
       }
-      const errMsg = data.message || JSON.stringify(data);
-      console.error('[EMAIL] Resend error:', errMsg);
-      return { ok: false, error: errMsg };
+      console.error('[EMAIL] Resend error:', data.message || JSON.stringify(data));
+      return false;
     } catch (err) {
       console.error('[EMAIL] Resend fetch error:', err.message);
-      return { ok: false, error: err.message };
+      return false;
     }
   }
 
   console.log('[EMAIL] No email service configured, skipping:', subject);
-  return { ok: false, error: 'No email service configured' };
+  return false;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function nl2br(value) {
+  return escapeHtml(value).replace(/\n/g, '<br>');
 }
 
 function newsletterEmailHtml({ title, body, unsubscribeUrl }) {
@@ -846,26 +857,26 @@ const server = http.createServer(async (req, res) => {
     await logIpEvent(req, { event: 'register', email });
 
     // Send email notification to admin
-    const regAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
+    const regAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
       `<h2>Nová registrace</h2>
-       <p><strong>Jméno:</strong> ${firstName} ${lastName}</p>
-       <p><strong>Email:</strong> ${email}</p>
-       <p><strong>Zdroj:</strong> ${source}</p>
-       <p><strong>Role:</strong> ${role}</p>
+       <p><strong>Jméno:</strong> ${escapeHtml(firstName)} ${escapeHtml(lastName)}</p>
+       <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+       <p><strong>Zdroj:</strong> ${escapeHtml(source)}</p>
+       <p><strong>Role:</strong> ${escapeHtml(role)}</p>
        <p><strong>Plán:</strong> ${plan === 'school' ? 'škola – více tabulí' : 'jednotlivec – 3 tabule'}</p>
-       <p><strong>Poznámka:</strong> ${message || 'žádná'}</p>
+       <p><strong>Poznámka:</strong> ${escapeHtml(message || 'žádná')}</p>
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const regUserEmailRes = await sendEmail(email, `Potvrzení registrace – Tabule`,
+    const regUserEmailOk = await sendEmail(email, `Potvrzení registrace – Tabule`,
       `<h2>Děkujeme za registraci!</h2>
-       <p>Dobrý den, ${firstName} ${lastName},</p>
+       <p>Dobrý den, ${escapeHtml(firstName)} ${escapeHtml(lastName)},</p>
        <p>Registrace je hotová a jsi přihlášený. Účet teď zkontrolujeme a odemkneme ti tabule – obvykle do 24 hodin.</p>
        <p><strong>Shrnutí:</strong></p>
        <ul>
-         <li>Jméno: ${firstName} ${lastName}</li>
-         <li>Email: ${email}</li>
-         <li>Role: ${role}</li>
+         <li>Jméno: ${escapeHtml(firstName)} ${escapeHtml(lastName)}</li>
+         <li>Email: ${escapeHtml(email)}</li>
+         <li>Role: ${escapeHtml(role)}</li>
          <li>Plán: ${plan === 'school' ? 'škola – více tabulí' : 'jednotlivec – 3 tabule'}</li>
          <li>Zdroj: ${source}</li>
        </ul>
@@ -881,7 +892,7 @@ const server = http.createServer(async (req, res) => {
     setCookie(res, 'tabule_session', signSession(entry.email), {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok) });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailOk && regUserEmailOk) });
   }
 
   // Newsletter – přihlášení k odběru novinek
@@ -915,8 +926,8 @@ const server = http.createServer(async (req, res) => {
              <p style="margin-top:18px;"><a href="${SITE_URL}" style="display:inline-block;padding:10px 18px;background:#ffc42e;color:#04121f;border-radius:12px;font-weight:700;text-decoration:none;">Otevřít Tabuli</a></p>`,
       unsubscribeUrl: unsubUrl
     });
-    const emailRes = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
-    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok });
+    const emailOk = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
+    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailOk });
   }
 
   // Newsletter – odhlášení
@@ -1331,23 +1342,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Send email notification to admin
-    const contactAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
+    const contactAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
       `<h2>Nová zpráva z webu</h2>
-       <p><strong>Od:</strong> ${name} (${email})</p>
+       <p><strong>Od:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p>
        <p><strong>Zpráva:</strong></p>
-       <p>${message.replace(/\n/g, '<br>')}</p>
+       <p>${nl2br(message)}</p>
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const contactUserEmailRes = await sendEmail(email, `Potvrzení zprávy – Tabule`,
+    const contactUserEmailOk = await sendEmail(email, `Potvrzení zprávy – Tabule`,
       `<h2>Vaše zpráva byla odeslána</h2>
-       <p>Dobrý den, ${name},</p>
+       <p>Dobrý den, ${escapeHtml(name)},</p>
        <p>Děkujeme za vaši zprávu. Odpovím co nejdříve.</p>
        <p><strong>Vaše zpráva:</strong></p>
-       <p>${message.replace(/\n/g, '<br>')}</p>
+       <p>${nl2br(message)}</p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
-    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok) });
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailOk && contactUserEmailOk) });
   }
 
   // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
