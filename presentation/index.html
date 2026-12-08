@@ -46,6 +46,8 @@
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   </svg>
 
+    <a href="#o-projektu" class="skip-link">Přeskočit na obsah</a>
+
     <!-- Scroll Progress Bar -->
     <div id="scrollProgress" class="scroll-progress"></div>
 
@@ -85,7 +87,7 @@
         Projekt 2026 · Matyáš Kiss
       </div>
       <h1>Odjezdy a příjezdy.<br><span class="gradient-text">Jako na nádraží.</span></h1>
-      <p class="subtitle">Živá tabule pro 2 689 stanic v ČR. Otevřete ji v prohlížeči a sledujte vlaky v reálném čase – bez instalace a bez databáze.</p>
+      <p class="subtitle">Živá tabule pro 2 689 stanic v ČR. Otevřete ji v prohlížeči a sledujte vlaky v reálném čase – bez instalace a bez nutnosti registrace pro ukázku.</p>
       <div class="cta-group">
         <button type="button" onclick="openAuthModal('register')" class="btn btn-primary">Vytvořit účet</button>
         <a href="#jak-funguje" class="btn btn-secondary">Jak to funguje ↓</a>
@@ -129,7 +131,7 @@
         <div class="card reveal-scale">
           <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"></use></svg></div>
           <h3>Pro koho</h3>
-          <p>Pro každého, kdo chce mít na monitoru, tabletu nebo zdi přehled o vlacích – bez přihlašování, bez instalace, bez databáze. Stačí otevřít adresu a vybrat stanici.</p>
+          <p>Pro každého, kdo chce mít na monitoru, tabletu nebo zdi přehled o vlacích – bez instalace a bez nutnosti registrace pro ukázku. Stačí otevřít adresu a vybrat stanici.</p>
         </div>
         <div class="card reveal-scale">
           <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bulb"></use></svg></div>
@@ -196,7 +198,7 @@
         <div class="tech-item reveal"><div class="label">Frontend</div><div class="value">HTML, CSS, JS (bez frameworku)</div></div>
         <div class="tech-item reveal"><div class="label">Backend</div><div class="value">Node.js nebo Cloudflare Worker</div></div>
         <div class="tech-item reveal"><div class="label">Data</div><div class="value">Správa železnic (SŽ)</div></div>
-        <div class="tech-item reveal"><div class="label">Cache</div><div class="value">Service Worker (offline)</div></div>
+        <div class="tech-item reveal"><div class="label">Cache</div><div class="value">Offline režim tabule</div></div>
         <div class="tech-item reveal"><div class="label">Testy</div><div class="value">Automatické – parser, API i web</div></div>
         <div class="tech-item reveal"><div class="label">Závislosti</div><div class="value">Žádné</div></div>
       </div>
@@ -228,9 +230,10 @@
             <li>3 aktivní tabule</li>
             <li>Odjezdy i příjezdy v reálném čase</li>
             <li>Kiosk režim a offline cache</li>
-            <li>Doživotní licence bez obnovování</li>
+            <li>Jednorázová licence bez obnovování</li>
           </ul>
-          <button type="button" class="btn btn-primary plan-cta" data-buy="3">Koupit 3 tabule za 49 Kč</button>
+          <button type="button" class="btn btn-primary plan-cta" data-buy="3" hidden>Koupit 3 tabule za 49 Kč</button>
+          <p class="pricing-paused">Nákup licencí je dočasně pozastaven. Ceny a kalkulačka zůstávají informativní; o zájem napište na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a>.</p>
         </article>
 
         <article class="plan-card plan-card--calc reveal-scale" id="calcCard">
@@ -249,7 +252,7 @@
             <button type="button" data-boards="50">50</button>
           </div>
 
-          <label class="calc-slider-label" for="calcBoards">Počet tabulí <output id="calcBoardsOut">3</output></label>
+          <label class="calc-slider-label" for="calcBoards">Počet tabulí <span class="calc-boards-out" id="calcBoardsOut">3</span></label>
           <input class="calc-slider" id="calcBoards" type="range" min="3" max="100" step="1" value="3" aria-describedby="calcMeta">
           <div class="calc-scale"><span>3</span><span>100</span></div>
 
@@ -261,7 +264,7 @@
           <p class="calc-meta" id="calcMeta">Bez slevy · 3 tabule</p>
           <p class="calc-compare" id="calcCompare"></p>
 
-          <button type="button" class="btn btn-primary plan-cta" id="calcBuy" data-buy="3">Objednat 3 tabule</button>
+          <button type="button" class="btn btn-primary plan-cta" id="calcBuy" data-buy="3" hidden>Objednat 3 tabule</button>
           <button type="button" class="calc-share" id="calcShare">Kopírovat odkaz na tuto konfiguraci</button>
         </article>
       </div>
@@ -314,7 +317,8 @@
             <textarea id="schoolMessage" name="schoolMessage" maxlength="600" placeholder="Kolik tříd nebo obrazovek chcete obsluhovat? Máte konkrétní požadavek na nasazení?"></textarea>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block">Odeslat poptávku</button>
+          <button type="submit" class="btn btn-primary btn-block" hidden>Odeslat poptávku</button>
+          <p class="pricing-paused">Poptávky pro školy jsou dočasně pozastaveny. Pro domluvu napište na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a>.</p>
           <p id="schoolStatus" aria-live="polite" class="mt-4 text-center hidden"></p>
         </form>
       </div>
@@ -334,7 +338,7 @@
         <div class="timeline-item reveal-left">
           <span class="date">2026 – Začátek</span>
           <h3>První myšlenka</h3>
-          <p>Projekt vznikl z osobního zájmu o vlaky a nádraží. Cílem bylo vytvořit webovou aplikaci, která by věrně simulovala informační tabule na nádražích – bez nutnosti instalace, přihlašování nebo databáze.</p>
+          <p>Projekt vznikl z osobního zájmu o vlaky a nádraží. Cílem bylo vytvořit webovou aplikaci, která by věrně simulovala informační tabule na nádražích – bez instalace a bez nutnosti registrace pro ukázku.</p>
         </div>
         <div class="timeline-item reveal-left">
           <span class="date">2026 – Vývoj</span>
@@ -417,11 +421,11 @@
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Je Tabule zdarma? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Základní tabuli si můžete vyzkoušet zdarma. Pro stálý provoz je plán Jednotlivec za 29 Kč/měsíc (3 tabule); pro školy nabízíme více tabulí po domluvě a schválení. Plány zatím připravujeme. Zdrojový kód je open source na GitHubu.</p></div>
+          <div class="faq-answer"><p>Ukázkovou tabuli si můžete vyzkoušet zdarma. Pro vlastní tabule je jednorázová licence 49 Kč za 3 tabule; pro školy nabízíme více tabulí po domluvě. Nákup plánů je dočasně pozastaven. Zdrojový kód je open source na GitHubu.</p></div>
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Potřebuji se přihlásit? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ukázkovou tabuli si prohlédnete bez přihlášení. Pro vlastní tabule a uložená nastavení je potřeba účet – zaregistrujete se přímo v přihlašovacím okně (tlačítko „Přihlásit se“ nahoře, záložka Registrace). Účty a plány zatím schvalujeme ručně.</p></div>
+          <div class="faq-answer"><p>Ukázkovou tabuli si prohlédnete bez přihlášení. Pro vlastní tabule a uložená nastavení je potřeba účet – zaregistrujete se přímo v přihlašovacím okně (tlačítko „Přihlásit se“ nahoře, záložka Registrace). Účty schvalujeme ručně.</p></div>
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Kde se berou data? <span class="arrow">▼</span></button>
@@ -433,7 +437,7 @@
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Funguje Tabule offline? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ano, díky service workeru. Při výpadku sítě zobrazí poslední známá data a v patičce napíše, že jde o offline data.</p></div>
+          <div class="faq-answer"><p>Živá data potřebují připojení. Tabule umí pracovat s posledními známými daty a v patičce přizná, že nejde o čerstvý stav.</p></div>
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Co je kiosk režim? <span class="arrow">▼</span></button>
@@ -465,7 +469,7 @@
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Můžu projekt použít pro výuku? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Ano, projekt je open source. Učitelé mohou použít kód pro výuku programování, webových technologií nebo projektového řízení. Viz ceník a školní poptávka.</p></div>
+          <div class="faq-answer"><p>Ano, projekt je open source. Učitelé mohou použít kód pro výuku programování, webových technologií nebo projektového řízení. Nákup plánů je dočasně pozastaven.</p></div>
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Kdo je autor? <span class="arrow">▼</span></button>
@@ -543,39 +547,6 @@
     </div>
   </section>
 
-  <!-- Testimonials -->
-  <section class="section section-alt" id="testimonials">
-    <div class="container">
-      <div class="section-header reveal">
-        <div class="section-label">Reference</div>
-        <h2 class="section-title">Co říkají uživatelé</h2>
-      </div>
-      <div class="stagger grid-auto mt-10">
-        <div class="glass-card">
-          <p class="quote">"Tabule vypadá přesně jako na nádraží. Skvělá pomůcka pro výuku železniční dopravy."</p>
-          <div class="flex-row">
-            <div class="avatar avatar-primary">JN</div>
-            <div><strong>Jan Novák</strong><br><span class="meta">Učitel, SŠ České Velenice</span></div>
-          </div>
-        </div>
-        <div class="glass-card">
-          <p class="quote">"Konečně aplikace, která vypadá jako skutečná tabule. Děti ji milují."</p>
-          <div class="flex-row">
-            <div class="avatar avatar-secondary">PM</div>
-            <div><strong>Petra Malá</strong><br><span class="meta">Studentka, 3. ročník</span></div>
-          </div>
-        </div>
-        <div class="glass-card">
-          <p class="quote">"Impresivní projekt pro středoškoláka. Výborná práce s daty ČD."</p>
-          <div class="flex-row">
-            <div class="avatar avatar-accent">TK</div>
-            <div><strong>Tomáš Krejčí</strong><br><span class="meta">Vývojář, Praha</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- Newsletter -->
   <section class="section section-centered" id="newsletter">
     <div class="container container-narrow">
@@ -632,7 +603,7 @@
         <h2>Nádražní tabule<br>u tebe doma.</h2>
         <p>Živé odjezdy a příjezdy z celé ČR. Bez instalace, bez reklam, bez předplatného.</p>
         <ul class="auth-perks">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> 3 tabule za 49 Kč jednorázově</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Licence 49 Kč za 3 tabule (nákup pozastaven)</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Data přímo ze Správy železnic</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Kiosk režim a offline cache</li>
         </ul>
@@ -817,15 +788,15 @@
       <form id="orderForm" class="contact-form">
         <input type="hidden" id="orderBoards" value="3">
         <div class="form-row">
-          <div class="form-group"><label for="orderName">Jméno a příjmení</label><input id="orderName" required maxlength="100" autocomplete="name"></div>
+          <div class="form-group"><label for="orderName">Jméno a příjmení</label><input id="orderName" type="text" required maxlength="100" autocomplete="name"></div>
           <div class="form-group"><label for="orderEmail">E-mail</label><input id="orderEmail" type="email" required maxlength="120" autocomplete="email"></div>
         </div>
         <div class="form-group"><label for="orderPlan">Kdo objednává</label>
           <select id="orderPlan"><option value="individual">Jednotlivec</option><option value="school">Škola / organizace</option></select>
         </div>
         <div class="form-row" id="orderSchoolFields" hidden>
-          <div class="form-group"><label for="orderSchool">Název školy</label><input id="orderSchool" maxlength="120"></div>
-          <div class="form-group"><label for="orderIco">IČO</label><input id="orderIco" inputmode="numeric" maxlength="8" placeholder="12345678"></div>
+          <div class="form-group"><label for="orderSchool">Název školy</label><input id="orderSchool" type="text" maxlength="120"></div>
+          <div class="form-group"><label for="orderIco">IČO</label><input id="orderIco" type="text" inputmode="numeric" maxlength="8" placeholder="12345678"></div>
         </div>
         <div class="form-group"><label for="orderNote">Poznámka (nepovinné)</label><textarea id="orderNote" rows="2" maxlength="600" placeholder="Např. fakturační údaje nebo kam tabule nasadíš."></textarea></div>
         <p class="order-summary" id="orderSummary">3 tabule · 49 Kč jednorázově</p>

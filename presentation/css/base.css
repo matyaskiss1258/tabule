@@ -157,6 +157,32 @@ a:hover { color: #ffd469; text-decoration: none; }
   background: linear-gradient(90deg, var(--accent), transparent);
 }
 
+/* ---------- Skip link ---------- */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 10001;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--primary-dark);
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.2s var(--ease-out);
+}
+.skip-link:focus { top: 16px; }
+
+/* ---------- Focus ---------- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button:focus-visible,
+[role="button"]:focus-visible {
+  box-shadow: 0 0 0 4px rgba(255, 196, 46, 0.22);
+}
+
 /* ---------- Layout ---------- */
 .container {
   max-width: var(--max-width);
