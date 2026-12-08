@@ -613,7 +613,7 @@ function proxyToBoard(req, res, targetPath) {
       proxyRes.setEncoding('utf8');
       proxyRes.on('data', chunk => { body += chunk; });
       proxyRes.on('end', () => {
-        const injected = injectBoardStyles(body);
+        const injected = injectBoardFix(body);
         const headers = { ...proxyRes.headers };
         headers['content-length'] = Buffer.byteLength(injected);
         res.writeHead(statusCode, headers);
@@ -657,10 +657,15 @@ const BOARD_TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
-function injectBoardStyles(html) {
-  if (typeof html !== 'string' || !html.includes('</head>')) return html;
-  const style = '<style id="tabule-board-fix">#leaseModal,#leaseModal h2,#leaseModal p,#leaseModal span{color:#111}#leaseModal button{color:#fff}</style>';
-  return html.replace('</head>', style + '</head>');
+function injectBoardFix(html) {
+  if (typeof html !== 'string') return html;
+  const style = '<style id="tabule-board-fix">#leaseModal,#leaseModal h2,#leaseModal p,#leaseModal span{color:#111}#leaseModal button{color:#fff}#leaseBadge{display:none!important}</style>';
+  const script = '<script id="tabule-board-fix-js">(function(){function hideBadge(){var b=document.getElementById("leaseBadge");if(b)b.style.display="none";}function addOffer(){var m=document.getElementById("leaseModal");if(!m||m.style.display!=="flex")return;var card=m.querySelector("div");if(!card||card.querySelector(".buy-offer"))return;var o=document.createElement("div");o.className="buy-offer";o.style.cssText="margin-top:12px;padding:10px 12px;border:1px dashed #ccc;border-radius:8px;font-size:13px;color:#444;background:#f7f9fc";o.innerHTML="Potřebujete více otevřených tabulí? <a href=\"/#cenik\" style=\"color:#0a2742;font-weight:600\">Zjistit možnosti většího plánu</a> (aktivace plateb bude doplněna).";card.appendChild(o);}var obs=new MutationObserver(function(){hideBadge();addOffer();});if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["style"]});function init(){hideBadge();addOffer();}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();})();</script>';
+  let out = html;
+  if (out.includes('</head>')) out = out.replace('</head>', style + '</head>');
+  if (out.includes('</body>')) out = out.replace('</body>', script + '</body>');
+  else out += script;
+  return out;
 }
 
 function serveBoardFile(req, res, subPath) {
@@ -682,7 +687,7 @@ function serveBoardFile(req, res, subPath) {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath).toLowerCase();
     if (ext === '.html' && (relativePath === '' || relativePath === 'index.html')) {
-      const body = injectBoardStyles(data.toString('utf8'));
+      const body = injectBoardFix(data.toString('utf8'));
       res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
       res.end(body);
       return;
