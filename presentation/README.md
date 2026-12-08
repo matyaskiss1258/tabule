@@ -76,6 +76,8 @@ ADMIN_TOKEN=mujtajnytoken SMTP_PASS=mojeheslo node server.mjs
 | `PORT` | 3000 | Port serveru |
 | `ADMIN_TOKEN` | admin123 | Token pro přístup do admin panelu |
 | `RESEND_API_KEY` | (prázdné) | Resend API key (doporučeno) |
+| `EMAIL_FROM` | `Tabule <onboarding@resend.dev>` | Odesílatel e-mailů; po ověření domény nastavte např. `Tabule <noreply@vasedomena.cz>` |
+| `SITE_URL` | `https://tabule-two.vercel.app/` | Základní URL prezentace pro odkazy a odhlášení z newsletteru |
 | `KV_REST_API_URL` | (prázdné) | Vercel KV / Upstash REST URL (povinné na Vercelu) |
 | `KV_REST_API_TOKEN` | (prázdné) | Vercel KV / Upstash REST token (povinné na Vercelu) |
 | `SESSION_SECRET` | (odvozené z `ADMIN_TOKEN`) | Klíč pro podepisování přihlašovacích cookies (volitelné, v produkci doporučené) |

@@ -47,6 +47,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256')
 const SESSION_MAX_AGE = 86400 * 7;
 const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'Tabule <onboarding@resend.dev>';
 const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
 const SITE_URL = process.env.SITE_URL || 'https://tabule-two.vercel.app/';
 const BOARD_URL = process.env.BOARD_URL || '';
@@ -552,7 +553,7 @@ async function sendEmail(to, subject, html, replyTo) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: 'Tabule <onboarding@resend.dev>',
+          from: EMAIL_FROM,
           to: [to || NOTIFY_EMAIL],
           subject: subject,
           html: html,
