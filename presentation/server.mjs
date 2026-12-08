@@ -658,14 +658,10 @@ const BOARD_TYPES = {
 };
 
 function injectBoardFix(html) {
-  if (typeof html !== 'string') return html;
+  if (typeof html !== 'string' || !html.includes('</head>')) return html;
+  // Pouze CSS: oprava neviditelného textu v okně limitu a skrytí badge v rohu.
   const style = '<style id="tabule-board-fix">#leaseModal,#leaseModal h2,#leaseModal p,#leaseModal span{color:#111}#leaseModal button{color:#fff}#leaseBadge{display:none!important}</style>';
-  const script = '<script id="tabule-board-fix-js">(function(){function hideBadge(){var b=document.getElementById("leaseBadge");if(b)b.style.display="none";}function addOffer(){var m=document.getElementById("leaseModal");if(!m||m.style.display!=="flex")return;var card=m.querySelector("div");if(!card||card.querySelector(".buy-offer"))return;var o=document.createElement("div");o.className="buy-offer";o.style.cssText="margin-top:12px;padding:10px 12px;border:1px dashed #ccc;border-radius:8px;font-size:13px;color:#444;background:#f7f9fc";o.innerHTML="Potřebujete více otevřených tabulí? <a href=\"/#cenik\" style=\"color:#0a2742;font-weight:600\">Zjistit možnosti většího plánu</a> (aktivace plateb bude doplněna).";card.appendChild(o);}var obs=new MutationObserver(function(){hideBadge();addOffer();});if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["style"]});function init(){hideBadge();addOffer();}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();})();</script>';
-  let out = html;
-  if (out.includes('</head>')) out = out.replace('</head>', style + '</head>');
-  if (out.includes('</body>')) out = out.replace('</body>', script + '</body>');
-  else out += script;
-  return out;
+  return html.replace('</head>', style + '</head>');
 }
 
 function serveBoardFile(req, res, subPath) {
