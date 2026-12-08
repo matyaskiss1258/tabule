@@ -786,7 +786,7 @@ const server = http.createServer(async (req, res) => {
     await sendEmail(email, `Potvrzení registrace – Tabule`,
       `<h2>Děkujeme za registraci!</h2>
        <p>Dobrý den, ${firstName} ${lastName},</p>
-       <p>Vaše registrace byla úspěšně odeslána. Plány zatím připravujeme – ozveme se, až bude přístup k tabuli aktivní.</p>
+       <p>Registrace je hotová a jsi přihlášený. Účet teď zkontrolujeme a odemkneme ti tabule – obvykle do 24 hodin.</p>
        <p><strong>Shrnutí:</strong></p>
        <ul>
          <li>Jméno: ${firstName} ${lastName}</li>
@@ -798,7 +798,16 @@ const server = http.createServer(async (req, res) => {
        <p>Živou tabuli si můžete vyzkoušet zde: <a href="${TABULE_URL}">${TABULE_URL}</a></p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id });
+    // Po registraci rovnou přihlásíme – uživatel nemusí znovu opisovat heslo.
+    if (!parseCookies(req).tabule_device) {
+      setCookie(res, 'tabule_device', crypto.randomBytes(16).toString('base64url'), {
+        httpOnly: true, secure: IS_PROD, sameSite: 'Lax', maxAge: 86400 * 365
+      });
+    }
+    setCookie(res, 'tabule_session', signSession(entry.email), {
+      httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
+    });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true });
   }
 
   if (url.pathname === '/api/access-status' && req.method === 'GET') {

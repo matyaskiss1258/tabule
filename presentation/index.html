@@ -622,110 +622,179 @@
   <!-- Auth Modal -->
   <div id="authModal" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-label="Přihlášení a registrace" onclick="if(event.target===this)closeAuthModal()">
     <div class="auth-modal">
-      <button type="button" class="auth-close" onclick="closeAuthModal()">✕</button>
-      <div class="auth-tabs">
-        <button type="button" class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">Přihlášení</button>
-        <button type="button" class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">Registrace</button>
-      </div>
-      <div class="auth-body">
-        <div id="authStatus" class="auth-status hidden" role="status" aria-live="polite"></div>
-        <!-- Login Form -->
-        <form id="loginForm" class="auth-form active" novalidate onsubmit="handleLogin(event)">
-          <div class="auth-field">
-            <input type="email" id="loginEmail" autocomplete="email" required placeholder=" ">
-            <label for="loginEmail">Email</label>
-            <span class="auth-field-icon">✉</span>
-          </div>
-          <div class="auth-field">
-            <input type="password" id="loginPassword" autocomplete="current-password" required placeholder=" ">
-            <label for="loginPassword">Heslo</label>
-            <span class="auth-field-icon">🔒</span>
-            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('loginPassword',this)">👁</button>
-          </div>
-          <div class="auth-options">
-            <label class="auth-checkbox"><input type="checkbox" id="rememberMe"> Zapamatovat si mě</label>
-            <a href="#" class="auth-link" onclick="showForgotPassword();return false;">Zapomenuté heslo?</a>
-          </div>
-          <button type="submit" class="auth-submit" id="loginBtn">
-            <span class="btn-text">Přihlásit se</span>
-            <span class="btn-loader hidden">⏳</span>
-          </button>
-          <p class="auth-footer-text">Nemáte účet? <a href="#" onclick="switchAuthTab('register');return false;">Registrujte se</a></p>
-        </form>
+      <aside class="auth-aside" aria-hidden="true">
+        <div class="auth-brand">
+          <span class="auth-brand-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M7 7h10M7 10.5h4M7 10.5h10M8 16l-2 4M16 16l2 4M7 20h10"/></svg>
+          </span>
+          <span>Tabule</span>
+        </div>
+        <h2>Nádražní tabule<br>u tebe doma.</h2>
+        <p>Živé odjezdy a příjezdy z celé ČR. Bez instalace, bez reklam, bez předplatného.</p>
+        <ul class="auth-perks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> 3 tabule za 49 Kč jednorázově</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Data přímo ze Správy železnic</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Kiosk režim a offline cache</li>
+        </ul>
+        <div class="auth-aside-price">
+          <span>Licence</span>
+          <strong>49 Kč</strong>
+          <small>jednou, navždy</small>
+        </div>
+      </aside>
 
-        <!-- Register Form -->
-        <form id="registerForm" class="auth-form" novalidate onsubmit="handleAuthRegister(event)">
-          <div class="auth-row">
+      <div class="auth-main">
+        <button type="button" class="auth-close" onclick="closeAuthModal()" aria-label="Zavřít">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+
+        <div class="auth-tabs" role="tablist" aria-label="Přihlášení nebo registrace">
+          <button type="button" class="auth-tab active" role="tab" aria-selected="true" data-tab="login" onclick="switchAuthTab('login')">Přihlášení</button>
+          <button type="button" class="auth-tab" role="tab" aria-selected="false" data-tab="register" onclick="switchAuthTab('register')">Registrace</button>
+        </div>
+
+        <div class="auth-body">
+          <div id="authStatus" class="auth-status hidden" role="status" aria-live="polite"></div>
+
+          <form id="loginForm" class="auth-form active" novalidate onsubmit="handleLogin(event)">
+            <div class="auth-heading">
+              <h2>Vítej zpět</h2>
+              <p>Přihlas se a pokračuj ke svým tabulím.</p>
+            </div>
+
             <div class="auth-field">
-              <input type="text" id="regFirstName" autocomplete="given-name" required placeholder=" ">
-              <label for="regFirstName">Jméno</label>
+              <label for="loginEmail">E-mail</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+                <input type="email" id="loginEmail" autocomplete="email" required placeholder="ty@example.com">
+              </div>
             </div>
+
             <div class="auth-field">
-              <input type="text" id="regLastName" autocomplete="family-name" required placeholder=" ">
-              <label for="regLastName">Příjmení</label>
+              <label for="loginPassword">Heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Tvoje heslo">
+                <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('loginPassword',this)">
+                  <svg class="pw-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                  <svg class="pw-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.4M6.2 6.7C3.5 8.5 2 12 2 12s3.5 6 10 6a9.8 9.8 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="auth-field">
-            <input type="email" id="regEmail" autocomplete="email" required placeholder=" ">
-            <label for="regEmail">Email</label>
-            <span class="auth-field-icon">✉</span>
-          </div>
-          <div class="auth-field">
-            <input type="password" id="regPassword" autocomplete="new-password" required minlength="6" placeholder=" " oninput="checkPasswordStrength(this.value);checkPasswordMatch();">
-            <label for="regPassword">Heslo</label>
-            <span class="auth-field-icon">🔒</span>
-            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPassword',this)">👁</button>
-          </div>
-          <div class="password-strength hidden" id="pwStrength">
-            <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
-            <span class="strength-text" id="strengthText"></span>
-          </div>
-          <div class="auth-field">
-            <input type="password" id="regPasswordConfirm" autocomplete="new-password" required minlength="6" placeholder=" " oninput="checkPasswordMatch()">
-            <label for="regPasswordConfirm">Potvrdit heslo</label>
-            <span class="auth-field-icon">🔒</span>
-            <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPasswordConfirm',this)">👁</button>
-          </div>
-          <div class="auth-row">
-            <div class="auth-field auth-select-field">
-              <select id="regRole" required>
-                <option value="" disabled selected></option>
-                <option value="student">Student</option>
-                <option value="ucitel">Učitel</option>
-                <option value="zajemce">Zájemce o železnici</option>
-                <option value="vedeni">Vedení školy</option>
-                <option value="vyvojar">Vývojář</option>
-                <option value="jine">Jiné</option>
-              </select>
-              <label for="regRole">Kdo jste?</label>
+
+            <div class="auth-options">
+              <label class="auth-checkbox"><input type="checkbox" id="rememberMe"> Zapamatovat si mě</label>
+              <a href="#" class="auth-link" onclick="showForgotPassword();return false;">Zapomenuté heslo?</a>
             </div>
-            <div class="auth-field auth-select-field">
-              <select id="regSource" required>
-                <option value="" disabled selected></option>
-                <option value="skola">Škola</option>
-                <option value="socialni-site">Sociální sítě</option>
-                <option value="internet">Internet</option>
-                <option value="kamarad">Kamarád</option>
-                <option value="jine">Jiné</option>
-              </select>
-              <label for="regSource">Kde jste se dozvěděli?</label>
+
+            <button type="submit" class="auth-submit" id="loginBtn">
+              <span class="btn-text">Přihlásit se</span>
+              <span class="btn-loader hidden" aria-hidden="true"><span class="auth-spinner"></span></span>
+            </button>
+
+            <p class="auth-footer-text">Nemáš účet? <a href="#" onclick="switchAuthTab('register');return false;">Vytvoř si ho za minutu</a></p>
+          </form>
+
+          <form id="registerForm" class="auth-form" novalidate onsubmit="handleAuthRegister(event)">
+            <div class="auth-heading">
+              <h2>Vytvoř si účet</h2>
+              <p>Po registraci budeš hned přihlášený. Tabule odemkneme po kontrole účtu.</p>
             </div>
-          </div>
-          <div class="auth-field">
-            <textarea id="regMessage" placeholder=" " rows="2" maxlength="500"></textarea>
-            <label for="regMessage">Poznámka (volitelné)</label>
-          </div>
-          <label class="auth-checkbox mb-3">
-            <input type="checkbox" id="regTerms" required>
-            Souhlasím se zpracováním osobních údajů
-          </label>
-          <p class="auth-note">Účet se aktivuje po schválení. Licence je jednorázová, bez předplatného.</p>
-          <button type="submit" class="auth-submit" id="registerBtn">
-            <span class="btn-text">Vytvořit účet</span>
-            <span class="btn-loader hidden">⏳</span>
-          </button>
-          <p class="auth-footer-text">Máte účet? <a href="#" onclick="switchAuthTab('login');return false;">Přihlaste se</a></p>
-        </form>
+
+            <div class="auth-row">
+              <div class="auth-field">
+                <label for="regFirstName">Jméno</label>
+                <div class="auth-input">
+                  <input type="text" id="regFirstName" autocomplete="given-name" required maxlength="50" placeholder="Jan">
+                </div>
+              </div>
+              <div class="auth-field">
+                <label for="regLastName">Příjmení</label>
+                <div class="auth-input">
+                  <input type="text" id="regLastName" autocomplete="family-name" required maxlength="50" placeholder="Novák">
+                </div>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regEmail">E-mail</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+                <input type="email" id="regEmail" autocomplete="email" required placeholder="ty@example.com">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regPassword">Heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="regPassword" autocomplete="new-password" required minlength="6" placeholder="Alespoň 6 znaků" oninput="checkPasswordStrength(this.value);checkPasswordMatch();">
+                <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPassword',this)">
+                  <svg class="pw-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                  <svg class="pw-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.4M6.2 6.7C3.5 8.5 2 12 2 12s3.5 6 10 6a9.8 9.8 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="password-strength hidden" id="pwStrength">
+              <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+              <span class="strength-text" id="strengthText"></span>
+            </div>
+
+            <div class="auth-field">
+              <label for="regPasswordConfirm">Potvrdit heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="regPasswordConfirm" autocomplete="new-password" required minlength="6" placeholder="Zopakuj heslo" oninput="checkPasswordMatch()">
+              </div>
+            </div>
+
+            <div class="auth-row">
+              <div class="auth-field">
+                <label for="regRole">Kdo jsi?</label>
+                <select id="regRole" required>
+                  <option value="" disabled selected>Vyber roli</option>
+                  <option value="student">Student</option>
+                  <option value="ucitel">Učitel</option>
+                  <option value="zajemce">Zájemce o železnici</option>
+                  <option value="vedeni">Vedení školy</option>
+                  <option value="vyvojar">Vývojář</option>
+                  <option value="jine">Jiné</option>
+                </select>
+              </div>
+              <div class="auth-field">
+                <label for="regSource">Odkud o nás víš?</label>
+                <select id="regSource" required>
+                  <option value="" disabled selected>Vyber zdroj</option>
+                  <option value="skola">Škola</option>
+                  <option value="socialni-site">Sociální sítě</option>
+                  <option value="internet">Internet</option>
+                  <option value="kamarad">Kamarád</option>
+                  <option value="jine">Jiné</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regMessage">Poznámka <span class="auth-optional">nepovinné</span></label>
+              <div class="auth-input auth-input--area">
+                <textarea id="regMessage" placeholder="Kolik tabulí budeš potřebovat?" rows="2" maxlength="500"></textarea>
+              </div>
+            </div>
+
+            <label class="auth-checkbox auth-checkbox--terms">
+              <input type="checkbox" id="regTerms" required>
+              <span>Souhlasím se zpracováním osobních údajů</span>
+            </label>
+
+            <button type="submit" class="auth-submit" id="registerBtn">
+              <span class="btn-text">Vytvořit účet</span>
+              <span class="btn-loader hidden" aria-hidden="true"><span class="auth-spinner"></span></span>
+            </button>
+
+            <p class="auth-footer-text">Už máš účet? <a href="#" onclick="switchAuthTab('login');return false;">Přihlas se</a></p>
+          </form>
+        </div>
       </div>
     </div>
   </div>

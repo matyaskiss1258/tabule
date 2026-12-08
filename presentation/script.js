@@ -415,7 +415,9 @@ document.addEventListener('keydown', (e) => {
 
 function switchAuthTab(tab) {
   document.querySelectorAll('.auth-tab').forEach(t => {
-    t.classList.toggle('active', t.dataset.tab === tab);
+    const active = t.dataset.tab === tab;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   document.querySelectorAll('.auth-form').forEach(f => {
     f.classList.toggle('active', f.id === tab + 'Form');
@@ -432,7 +434,7 @@ function togglePw(inputId, btn) {
   input.type = show ? 'text' : 'password';
   if (btn) {
     const label = show ? 'Skrýt heslo' : 'Zobrazit heslo';
-    btn.textContent = show ? '🙈' : '👁';
+    btn.classList.toggle('is-visible', show);
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
     btn.setAttribute('aria-pressed', show ? 'true' : 'false');
@@ -641,11 +643,9 @@ async function handleAuthRegister(e) {
       document.getElementById('registerForm').reset();
       const strength = document.getElementById('pwStrength');
       if (strength) strength.style.display = 'none';
-      showAuthStatus('✓ Účet je vytvořený. Přihlaste se svým emailem a heslem – plány zatím připravujeme.', 'success');
-      setTimeout(() => {
-        switchAuthTab('login');
-        showAuthStatus('✓ Účet je vytvořený. Přihlaste se svým emailem a heslem – plány zatím připravujeme.', 'success');
-      }, 1500);
+      showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
+      // Registrace rovnou vytvoří session, takže uživatel nemusí znovu zadávat heslo.
+      setTimeout(() => { closeAuthModal(); window.location.href = '/ucet'; }, 700);
     } else {
       showAuthStatus(data.error || 'Registraci se nepodařilo dokončit.', 'error');
       if (res.status === 409) markAuthField('regEmail');

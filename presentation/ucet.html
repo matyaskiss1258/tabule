@@ -408,6 +408,8 @@
         const favorites = Array.isArray(a.favoriteStations) ? a.favoriteStations : [];
         const boardLimit = Number.isFinite(a.boardLimit) ? a.boardLimit : 0;
         const lic = a.license || { boards: boardLimit || 3, total: 49, paid: false, paidAt: null, paidPrice: 0 };
+        // U čekajícího účtu je přístup 0, ale licence už má spočítané 3 tabule.
+        const boardCap = boardLimit || lic.boards || 0;
         const paid = !!lic.paid;
         const status = statusInfo(a.status);
         $('#userName').textContent = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Můj účet';
@@ -418,7 +420,7 @@
 
         $('#summary').innerHTML = [
           { label: 'Licence', value: planName(a.plan, lic.boards), note: a.status === 'pending' ? 'čeká na schválení' : 'přístup k tabulím' },
-          { label: 'Tabule', value: leases.length + ' / ' + boardLimit, note: boardLimit ? 'otevřené / limit' : 'zatím bez přístupu' },
+          { label: 'Tabule', value: leases.length + ' / ' + boardCap, note: boardLimit ? 'otevřené / limit' : 'přístup po schválení' },
           { label: 'Cena licence', value: money(lic.total), note: 'jednorázově, navždy' },
           { label: 'Platba', value: paid ? 'Zaplaceno' : 'Nezaplaceno', note: paid ? 'evidováno ' + fmtDate(lic.paidAt) : 'čeká na platbu' }
         ].map(item => '<div class="stat"><span>' + esc(item.label) + '</span><b>' + esc(item.value) + '</b><small>' + esc(item.note) + '</small></div>').join('');
@@ -431,21 +433,21 @@
         $('#planPaid').textContent = paid ? fmtDate(lic.paidAt) : 'nezaplaceno';
         $('#planCreated').textContent = fmtDate(a.createdAt);
         $('#planHint').textContent = a.status === 'pending'
-          ? 'Účet čeká na schválení. Plány zatím připravujeme – jakmile bude účet schválený, půjde otevřít tabule.'
+          ? 'Jsi přihlášený. Účet teď čeká na schválení – po něm a uhrazení licence se tabule odemknou.'
           : a.status === 'rejected'
             ? 'Registrace byla zamítnuta. Pokud jde o omyl, napište na matyas.kiss@outlook.cz.'
             : 'Přístup je aktivní. Tabule otevírejte v prohlížeči na adrese /tabule/.';
 
         const boardsBadge = $('#boardsBadge');
-        boardsBadge.textContent = leases.length + ' / ' + boardLimit;
-        boardsBadge.className = 'badge ' + (leases.length >= boardLimit && boardLimit ? 'wait' : 'ok');
+        boardsBadge.textContent = leases.length + ' / ' + boardCap;
+        boardsBadge.className = 'badge ' + (leases.length >= boardCap && boardLimit ? 'wait' : 'ok');
         $('#boardList').innerHTML = leases.length
           ? leases.map(l =>
               '<div class="row"><div class="main"><strong>' + esc(deviceLabel(l.ua)) + '</strong>'
               + '<small>otevřeno ' + esc(fmtDateTime(l.createdAt)) + ' · naposledy ' + esc(fmtDateTime(l.lastSeen)) + '</small></div>'
               + '<button class="btn small ghost" type="button" data-release="' + esc(l.id) + '">Uvolnit</button></div>'
             ).join('')
-          : '<p class="empty">' + (boardLimit ? 'Zatím nemáte otevřenou žádnou tabuli.' : 'Tabule se zpřístupní po schválení účtu a plánu.') + '</p>';
+          : '<p class="empty">' + (boardLimit ? 'Zatím nemáte otevřenou žádnou tabuli.' : 'Tabule se zpřístupní po schválení účtu a uhrazení licence.') + '</p>';
 
         const payBadge = $('#payBadge');
         payBadge.textContent = paid ? 'Zaplaceno' : 'Nezaplaceno';
