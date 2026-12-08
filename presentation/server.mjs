@@ -560,16 +560,19 @@ async function sendEmail(to, subject, html, replyTo) {
       const data = await res.json();
       if (res.ok && data.id) {
         console.log('[EMAIL] Resend sent:', subject, '->', to);
-        return true;
+        return { ok: true, error: null };
       }
-      console.error('[EMAIL] Resend error:', data.message || JSON.stringify(data));
+      const errMsg = data.message || JSON.stringify(data);
+      console.error('[EMAIL] Resend error:', errMsg);
+      return { ok: false, error: errMsg };
     } catch (err) {
       console.error('[EMAIL] Resend fetch error:', err.message);
+      return { ok: false, error: err.message };
     }
   }
 
   console.log('[EMAIL] No email service configured, skipping:', subject);
-  return false;
+  return { ok: false, error: 'No email service configured' };
 }
 
 function parseBody(req) {
@@ -801,7 +804,7 @@ const server = http.createServer(async (req, res) => {
     await logIpEvent(req, { event: 'register', email });
 
     // Send email notification to admin
-    const regAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
+    const regAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
       `<h2>Nová registrace</h2>
        <p><strong>Jméno:</strong> ${firstName} ${lastName}</p>
        <p><strong>Email:</strong> ${email}</p>
@@ -812,7 +815,7 @@ const server = http.createServer(async (req, res) => {
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const regUserEmailOk = await sendEmail(email, `Potvrzení registrace – Tabule`,
+    const regUserEmailRes = await sendEmail(email, `Potvrzení registrace – Tabule`,
       `<h2>Děkujeme za registraci!</h2>
        <p>Dobrý den, ${firstName} ${lastName},</p>
        <p>Registrace je hotová a jsi přihlášený. Účet teď zkontrolujeme a odemkneme ti tabule – obvykle do 24 hodin.</p>
@@ -836,7 +839,7 @@ const server = http.createServer(async (req, res) => {
     setCookie(res, 'tabule_session', signSession(entry.email), {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailOk && regUserEmailOk) });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok), emailError: regAdminEmailRes.ok && regUserEmailRes.ok ? null : (regAdminEmailRes.error || regUserEmailRes.error) });
   }
 
   if (url.pathname === '/api/access-status' && req.method === 'GET') {
@@ -1233,7 +1236,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Send email notification to admin
-    const contactAdminEmailOk = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
+    const contactAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
       `<h2>Nová zpráva z webu</h2>
        <p><strong>Od:</strong> ${name} (${email})</p>
        <p><strong>Zpráva:</strong></p>
@@ -1241,7 +1244,7 @@ const server = http.createServer(async (req, res) => {
        <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
 
     // Send confirmation email to user
-    const contactUserEmailOk = await sendEmail(email, `Potvrzení zprávy – Tabule`,
+    const contactUserEmailRes = await sendEmail(email, `Potvrzení zprávy – Tabule`,
       `<h2>Vaše zpráva byla odeslána</h2>
        <p>Dobrý den, ${name},</p>
        <p>Děkujeme za vaši zprávu. Odpovím co nejdříve.</p>
@@ -1249,7 +1252,7 @@ const server = http.createServer(async (req, res) => {
        <p>${message.replace(/\n/g, '<br>')}</p>
        <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
 
-    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailOk && contactUserEmailOk) });
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok), emailError: contactAdminEmailRes.ok && contactUserEmailRes.ok ? null : (contactAdminEmailRes.error || contactUserEmailRes.error) });
   }
 
   // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
