@@ -613,11 +613,10 @@ function proxyToBoard(req, res, targetPath) {
       proxyRes.setEncoding('utf8');
       proxyRes.on('data', chunk => { body += chunk; });
       proxyRes.on('end', () => {
-        const injected = injectBoardReturnScript(body);
         const headers = { ...proxyRes.headers };
-        headers['content-length'] = Buffer.byteLength(injected);
+        headers['content-length'] = Buffer.byteLength(body);
         res.writeHead(statusCode, headers);
-        res.end(injected);
+        res.end(body);
       });
       return;
     }
@@ -657,37 +656,6 @@ const BOARD_TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
-function injectBoardReturnScript(html) {
-  if (typeof html !== 'string' || !html.includes('</body>')) return html;
-  const script = `\n<script>
-(function () {
-  if (window.__tabuleReturnInjected) return;
-  window.__tabuleReturnInjected = true;
-  function showReturnButton() {
-    if (document.getElementById('tabuleReturnToPresentation')) return;
-    var btn = document.createElement('button');
-    btn.id = 'tabuleReturnToPresentation';
-    btn.type = 'button';
-    btn.textContent = 'Zpět na prezentaci';
-    btn.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 14px;border-radius:12px;border:0;background:#ffc42e;color:#04121f;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);font-family:inherit';
-    btn.addEventListener('click', async function () {
-      btn.disabled = true;
-      try {
-        var csrfRes = await fetch('/api/csrf-token', { credentials: 'include' });
-        var csrf = (await csrfRes.json()).csrfToken;
-        await fetch('/api/account/board-redirect', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ enabled: false }) });
-      } catch (e) { /* best effort */ }
-      window.location.href = '/';
-    });
-    document.body.appendChild(btn);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showReturnButton);
-  else showReturnButton();
-})();
-</script>\n`;
-  return html.replace('</body>', script + '</body>');
-}
-
 function serveBoardFile(req, res, subPath) {
   let relativePath;
   try {
@@ -707,9 +675,9 @@ function serveBoardFile(req, res, subPath) {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath).toLowerCase();
     if (ext === '.html' && (relativePath === '' || relativePath === 'index.html')) {
-      const injected = injectBoardReturnScript(data.toString('utf8'));
+      const body = data.toString('utf8');
       res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
-      res.end(injected);
+      res.end(body);
       return;
     }
     res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });

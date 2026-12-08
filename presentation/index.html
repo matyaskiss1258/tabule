@@ -72,8 +72,8 @@
         <li><a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="#kontakt">Kontakt</a></li>
-        <li><a href="#" id="navBoardLink" onclick="openBoard();return false;">Tabule</a></li>
-        <li><a href="#" id="navAuthLink" onclick="openAuthModal('login');return false;">Přihlásit se</a></li>
+        <li><a href="#" id="navBoardLink" class="nav-pill nav-board" onclick="openBoard();return false;">Tabule</a></li>
+        <li><a href="#" id="navAuthLink" class="nav-pill nav-auth" onclick="openAuthModal('login');return false;">Přihlásit se</a></li>
       </ul>
       <button type="button" class="nav-cta" id="navRegisterCta" onclick="openAuthModal('register')">Registrace</button>
     </nav>
@@ -575,20 +575,30 @@
           <p>Živá tabule odjezdů a příjezdů. Open source, bez reklam.</p>
         </div>
       </div>
-      <div class="links">
-        <a href="https://tabule-two.vercel.app/tabule/" target="_blank" rel="noopener" class="tabule-link">Živá tabule</a>
-        <a href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener">GitHub</a>
-        <a href="#o-projektu">O projektu</a>
-        <a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a>
-        <a href="#cenik">Ceník</a>
-        <button type="button" onclick="openAuthModal('register')">Registrace</button>
-        <a href="#kontakt">Kontakt</a>
-        <a href="/changelog.html">Changelog</a>
-        <a href="/stats.html">Statistiky</a>
+      <div class="footer-links">
+        <div class="footer-col">
+          <h4>Tabule</h4>
+          <a href="https://tabule-two.vercel.app/tabule/" target="_blank" rel="noopener" class="tabule-link">Živá tabule</a>
+          <a href="#o-projektu">O projektu</a>
+          <a href="#jak-funguje">Jak to funguje</a>
+          <a href="#cenik">Ceník</a>
+        </div>
+        <div class="footer-col">
+          <h4>Projekt</h4>
+          <a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a>
+          <a href="#kontakt">Kontakt</a>
+          <a href="/changelog.html">Changelog</a>
+          <a href="/stats.html">Statistiky</a>
+        </div>
+        <div class="footer-col">
+          <h4>Odkazy</h4>
+          <a href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener">GitHub</a>
+          <button type="button" onclick="openAuthModal('register')">Registrace</button>
+          <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Fotografie (Pexels)</a>
+        </div>
       </div>
       <p class="copyright">© 2026 Matyáš Kiss · Tabule – odjezdy a příjezdy vlaků · Open source pod MIT licencí</p>
-      <p class="photo-credit">Fotografie: <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Pexels</a> – Alan Kabeš, Alex Does Pictures, William Gevorg Urban a další.</p>
-      <p class="mt-8"><a href="/admin.html" class="text-dim text-xs">Admin</a></p>
+      <p class="mt-8"><a href="/admin.html" class="footer-lock" aria-label="Administrace" title="Administrace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></a></p>
     </div>
   </footer>
 
@@ -773,7 +783,7 @@
   </div>
 
   <!-- Back to Top Button -->
-  <button type="button" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="back-to-top">↑</button>
+  <button type="button" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="back-to-top" aria-label="Zpět nahoru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 
   <!-- Cookie lišta -->
   <section class="cookie-bar" id="cookieBar" aria-label="Souhlas s cookies" hidden>

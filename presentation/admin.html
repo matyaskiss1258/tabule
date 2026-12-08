@@ -1162,7 +1162,7 @@
             + '<td class="col-lg note"><span title="' + esc(r.message || '') + '">' + msg + '</span></td>'
             + '<td class="col-md nowrap">' + esc(fmtDate(r.createdAt)) + '</td>'
             + '<td>' + statusBadge(r.status) + '</td>'
-            + '<td class="nowrap" title="' + esc((r.ips || []).map(ip => ip.ipHash).join(', ')) + '">'
+            + '<td class="nowrap" title="' + esc((r.ips || []).map(ip => ip.ip || ip.ipHash).join(', ')) + '">'
             + (r.ips && r.ips.length ? r.ips.length + ' IP' : '<span class="dim">—</span>') + '</td>'
             + '<td class="actions">' + actionButtons('registration', r) + '</td>'
             + '</tr>';
@@ -1370,7 +1370,7 @@
         const ips = Array.isArray(item.ips) ? item.ips : [];
         const rows = ips.length
           ? '<div class="sec-list">' + ips.map(ip =>
-              '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(ip.ipHash) + '">' + esc(shortHash(ip.ipHash)) + '</strong>'
+              '<div class="sec-row"><div class="sec-row-main"><strong title="' + esc(ip.ipHash) + '">' + esc(ip.ip || shortHash(ip.ipHash)) + '</strong>'
               + (ip.blockedUntil ? '<span class="sec-tag blocked">blokováno do ' + esc(fmtDate(ip.blockedUntil)) + '</span>' : '')
               + '<small>' + esc(ip.events) + '× přihlášení · naposledy ' + esc(fmtDate(ip.lastAt)) + '</small></div>'
               + '<div class="sec-row-actions">'
