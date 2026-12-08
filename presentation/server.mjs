@@ -613,10 +613,11 @@ function proxyToBoard(req, res, targetPath) {
       proxyRes.setEncoding('utf8');
       proxyRes.on('data', chunk => { body += chunk; });
       proxyRes.on('end', () => {
+        const injected = injectBoardStyles(body);
         const headers = { ...proxyRes.headers };
-        headers['content-length'] = Buffer.byteLength(body);
+        headers['content-length'] = Buffer.byteLength(injected);
         res.writeHead(statusCode, headers);
-        res.end(body);
+        res.end(injected);
       });
       return;
     }
@@ -656,6 +657,12 @@ const BOARD_TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
+function injectBoardStyles(html) {
+  if (typeof html !== 'string' || !html.includes('</head>')) return html;
+  const style = '<style id="tabule-board-fix">#leaseModal,#leaseModal h2,#leaseModal p,#leaseModal span{color:#111}#leaseModal button{color:#fff}</style>';
+  return html.replace('</head>', style + '</head>');
+}
+
 function serveBoardFile(req, res, subPath) {
   let relativePath;
   try {
@@ -675,7 +682,7 @@ function serveBoardFile(req, res, subPath) {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath).toLowerCase();
     if (ext === '.html' && (relativePath === '' || relativePath === 'index.html')) {
-      const body = data.toString('utf8');
+      const body = injectBoardStyles(data.toString('utf8'));
       res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
       res.end(body);
       return;
