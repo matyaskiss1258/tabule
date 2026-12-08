@@ -1686,6 +1686,23 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { success: true });
   }
 
+  // Odeslání e-mailu z administrace přes Resend.
+  if (url.pathname === '/api/admin/send-email' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const to = String(body.to || '').trim().toLowerCase();
+    const subject = String(body.subject || '').trim();
+    const message = String(body.message || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      return jsonResponse(res, 400, { error: 'Neplatný e-mail příjemce' });
+    }
+    if (!subject) return jsonResponse(res, 400, { error: 'Chybí předmět' });
+    if (!message) return jsonResponse(res, 400, { error: 'Chybí zpráva' });
+    const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;"><div style="max-width:600px;margin:0 auto;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;padding:24px;"><h1 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(subject)}</h1><div style="font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}</div><p style="margin-top:20px;font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</p></div></body></html>`;
+    const ok = await sendEmail(to, subject, html);
+    return jsonResponse(res, 200, { success: true, emailSent: !!ok });
+  }
+
   // Licence účtu: počet tabulí (3–500) a typ zákazníka (jednotlivec/škola).
   if (url.pathname === '/api/admin/plan' && req.method === 'POST') {
     if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
