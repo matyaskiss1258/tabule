@@ -160,19 +160,6 @@ document.querySelectorAll('.faq-question').forEach(btn => {
 });
 
 // ---------- Form submission helper (backend API) ----------
-function emailErrorText(code) {
-  if (code === 'recipient_not_allowed') return 'příjemce není v testovacím režimu Resendu povolen (ověřte doménu nebo použijte e-mail účtu).';
-  if (code === 'domain_not_verified') return 'odesílací doména není v Resendu ověřená.';
-  if (code === 'quota_exceeded') return 'byl překročen limit odesílání.';
-  if (code === 'rate_limit') return 'příliš mnoho požadavků, zkuste to později.';
-  if (code === 'attachment_rejected') return 'příloha byla odmítnuta.';
-  if (code === 'not_configured') return 'e-mailová služba není nastavena.';
-  if (code === 'network_error') return 'chyba sítě při odesílání.';
-  if (code === 'smtp_auth_failed') return 'SMTP přihlášení selhalo (zkontrolujte heslo aplikace).';
-  if (code === 'recipient_rejected') return 'příjemce byl odmítnut (zkontrolujte adresu).';
-  return 'e-mail se nepodařilo odeslat.';
-}
-
 async function submitForm(endpoint, data, statusEl, successMsg) {
   statusEl.style.display = 'block';
   statusEl.style.color = 'var(--text-muted)';
@@ -190,13 +177,8 @@ async function submitForm(endpoint, data, statusEl, successMsg) {
     const result = await response.json();
 
     if (response.ok) {
-      if (result.emailSent === false) {
-        statusEl.style.color = '#b45309';
-        statusEl.textContent = successMsg + ' (Upozornění: ' + emailErrorText(result.emailErrorCode) + ')';
-      } else {
-        statusEl.style.color = '#28a745';
-        statusEl.textContent = successMsg;
-      }
+      statusEl.style.color = '#28a745';
+      statusEl.textContent = successMsg;
       return true;
     } else {
       statusEl.style.color = '#dc3545';
@@ -313,43 +295,6 @@ window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('load', () => { updateActiveNav(); onScroll(); });
 updateActiveNav();
 onScroll();
-
-// ---------- Newsletter ----------
-async function handleNewsletter(e) {
-  e.preventDefault();
-  const form = e.target;
-  const email = form.querySelector('input[type="email"]').value;
-  const status = document.getElementById('newsletterStatus');
-  status.style.display = 'block';
-  status.style.color = 'var(--text-muted)';
-  status.textContent = 'Přihlašuji...';
-  try {
-    const csrfToken = await getCsrfToken();
-    const res = await fetch('/api/newsletter/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-      credentials: 'include',
-      body: JSON.stringify({ email })
-    });
-    const result = await res.json().catch(() => ({}));
-    if (res.ok) {
-      if (result.emailSent === false) {
-        status.style.color = '#b45309';
-        status.textContent = '✓ Přihlášeno k odběru novinek! (Upozornění: ' + emailErrorText(result.emailErrorCode) + ')';
-      } else {
-        status.style.color = '#28a745';
-        status.textContent = '✓ Přihlášeno k odběru novinek!';
-      }
-      form.reset();
-    } else {
-      status.style.color = '#dc3545';
-      status.textContent = 'Chyba při přihlašování.';
-    }
-  } catch {
-    status.style.color = '#dc3545';
-    status.textContent = 'Chyba sítě.';
-  }
-}
 
 // ---------- Particle Background ----------
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -671,11 +616,7 @@ async function handleAuthRegister(e) {
       document.getElementById('registerForm').reset();
       const strength = document.getElementById('pwStrength');
       if (strength) strength.style.display = 'none';
-      if (data.emailSent === false) {
-        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě… (Upozornění: ' + emailErrorText(data.emailErrorCode) + ')', 'warning');
-      } else {
-        showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
-      }
+      showAuthStatus('✓ Účet je vytvořený. Přihlašuji tě…', 'success');
       // Registrace rovnou vytvoří session, takže uživatel nemusí znovu zadávat heslo.
       setTimeout(() => { closeAuthModal(); updateAuthUI(); }, 700);
     } else {
@@ -762,7 +703,7 @@ async function updateAuthUI() {
 }
 
 function showForgotPassword() {
-  showAuthStatus('Heslo vám obnovíme ručně. Napište na matyas.kiss@outlook.cz z adresy, kterou jste se registrovali.', 'error');
+  showAuthStatus('Obnova hesla bude přes Discord. Připravujeme bota a server.', 'error');
 }
 
 // ---------- Tabule (board) URL ----------

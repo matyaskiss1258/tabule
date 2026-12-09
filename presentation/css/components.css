@@ -673,9 +673,6 @@
 .meta { color: var(--text-dim); font-size: 0.85rem; }
 .section-alt { background: var(--bg-alt); }
 .container-narrow { max-width: 600px; }
-.newsletter-form { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; justify-content: center; }
-.newsletter-input { flex: 1; min-width: 200px; padding: 12px 16px; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass-bg); color: var(--text); font-size: 1rem; }
-.newsletter-status { display: none; margin-top: 12px; font-size: 0.9rem; }
 .back-to-top { position: fixed; bottom: 24px; right: 24px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #1d4ed8); color: #fff; border: 1px solid rgba(255,255,255,.18); font-size: 20px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s, box-shadow .25s; z-index: 999; box-shadow: 0 10px 30px rgba(37,99,235,.35); display: inline-flex; align-items: center; justify-content: center; }
 .back-to-top svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.2; fill: none; }
 .back-to-top:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(37,99,235,.45); }
@@ -1355,8 +1352,6 @@
   .faq-answer { padding: 0 18px; }
   .faq-item.open .faq-answer { padding: 0 18px 16px; }
 
-  .newsletter-form { flex-direction: column; }
-  .newsletter-form .btn { width: 100%; }
 }
 
 /* Dotyková zařízení: :hover se po klepnutí „zasekne“ a posun/scale prvků
@@ -1647,10 +1642,9 @@ body.nav-open { overflow: hidden; }
   margin-bottom: 0;
 }
 
-/* FAQ, kontakt a newsletter zůstávají na střed podle zadání. */
+/* FAQ a kontakt zůstávají na střed podle zadání. */
 #faq .section-header,
 #kontakt .section-header,
-#newsletter .section-header,
 .section-centered .section-header {
   text-align: center;
   margin-inline: auto;
@@ -1658,7 +1652,6 @@ body.nav-open { overflow: hidden; }
 
 #faq .section-header .badge,
 #kontakt .section-header .badge,
-#newsletter .section-header .badge,
 .section-centered .section-header .badge {
   justify-content: center;
 }

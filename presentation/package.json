@@ -11,8 +11,5 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
-  "dependencies": {
-    "nodemailer": "^6.9.16"
-  }
+  "type": "module"
 }

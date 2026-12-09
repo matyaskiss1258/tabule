@@ -235,7 +235,7 @@
             <li>Jednorázová licence bez obnovování</li>
           </ul>
           <button type="button" class="btn btn-primary plan-cta" data-buy="3" hidden>Koupit 3 tabule za 49 Kč</button>
-          <p class="pricing-paused">Nákup licencí je dočasně pozastaven. Ceny a kalkulačka zůstávají informativní; o zájem napište na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a>.</p>
+          <p class="pricing-paused">Nákup licencí je dočasně pozastaven. Ceny a kalkulačka zůstávají informativní; o zájem napište přes kontaktní formulář.</p>
         </article>
 
         <article class="plan-card plan-card--calc reveal-scale" id="calcCard">
@@ -320,7 +320,7 @@
           </div>
 
           <button type="submit" class="btn btn-primary btn-block" hidden>Odeslat poptávku</button>
-          <p class="pricing-paused">Poptávky pro školy jsou dočasně pozastaveny. Pro domluvu napište na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a>.</p>
+          <p class="pricing-paused">Poptávky pro školy jsou dočasně pozastaveny. Pro domluvu použijte kontaktní formulář.</p>
           <p id="schoolStatus" aria-live="polite" class="mt-4 text-center hidden"></p>
         </form>
       </div>
@@ -479,7 +479,7 @@
         </div>
         <div class="faq-item reveal">
           <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak můžu kontaktovat autora? <span class="arrow">▼</span></button>
-          <div class="faq-answer"><p>Přes kontaktní formulář níže nebo na email matyas.kiss@outlook.cz. Případně přes GitHub (matyaskiss1258).</p></div>
+          <div class="faq-answer"><p>Přes kontaktní formulář níže. Případně přes GitHub (matyaskiss1258).</p></div>
         </div>
       </div>
     </div>
@@ -543,25 +543,8 @@
       </form>
 
       <div class="reveal text-center mt-2">
-        <p class="text-muted">Nebo napište přímo na <a href="mailto:matyas.kiss@outlook.cz">matyas.kiss@outlook.cz</a></p>
         <p class="text-muted">GitHub: <a href="https://github.com/matyaskiss1258" target="_blank" rel="noopener">@matyaskiss1258</a></p>
       </div>
-    </div>
-  </section>
-
-  <!-- Newsletter -->
-  <section class="section section-centered" id="newsletter">
-    <div class="container container-narrow">
-      <div class="section-header reveal">
-        <div class="section-label">Novinky</div>
-        <h2 class="section-title">Zůstaňte v obraze</h2>
-        <p class="section-desc">Přihlaste se k odběru novinek o projektu Tabule.</p>
-      </div>
-      <form id="newsletterForm" onsubmit="handleNewsletter(event)" class="newsletter-form">
-        <input type="email" placeholder="váš@email.cz" required class="newsletter-input">
-        <button type="submit" class="btn btn-primary">Odebírat</button>
-      </form>
-      <p id="newsletterStatus" class="newsletter-status"></p>
     </div>
   </section>
 
@@ -814,7 +797,7 @@
         <p class="order-summary" id="orderSummary">3 tabule · 49 Kč jednorázově</p>
         <button type="submit" class="btn btn-primary btn-block" id="orderSubmit">Odeslat objednávku</button>
         <p class="form-msg" id="orderStatus" hidden aria-live="polite"></p>
-        <p class="order-note">Platební údaje pošlu e-mailem. Žádná karta, žádné předplatné.</p>
+        <p class="order-note">Platební údaje najdete v administraci. Žádná karta, žádné předplatné.</p>
       </form>
     </div>
     <div id="orderDone" hidden>

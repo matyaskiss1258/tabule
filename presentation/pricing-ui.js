@@ -171,8 +171,7 @@ function init() {
           + 'Variabilní symbol: <b>' + escapeHtml(data.payment.variableSymbol) + '</b></p>';
       } else {
         pay.hidden = false;
-        pay.innerHTML = '<strong>Platba</strong><p>Platební údaje pošlu na <b>'
-          + escapeHtml(data.email) + '</b> do 24 hodin. Licence se aktivuje po připsání platby.</p>';
+        pay.innerHTML = '<strong>Platba</strong><p>Platební údaje najdete v administraci. Licence se aktivuje po připsání platby.</p>';
       }
     } catch (err) {
       status.textContent = err.message || 'Objednávku se nepodařilo odeslat.';

@@ -3,7 +3,6 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import tls from 'node:tls';
@@ -47,16 +46,11 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('tabule-session:' + ADMIN_TOKEN).digest('hex');
 const SESSION_MAX_AGE = 86400 * 7;
 const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
-const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const EMAIL_FROM = process.env.EMAIL_FROM || 'Tabule <onboarding@resend.dev>';
-const TABULE_URL = process.env.TABULE_URL || 'https://tabule-two.vercel.app/tabule/';
-const SITE_URL = process.env.SITE_URL || 'https://tabule-two.vercel.app/';
 const BOARD_URL = process.env.BOARD_URL || '';
 const BOARD_SECRET = process.env.BOARD_SECRET || '';
 // Bez sdíleného BOARD_URL/BOARD_SECRET servírujeme tabuli přímo z tohoto serveru.
 const EMBED_BOARD = !BOARD_URL || !BOARD_SECRET;
 const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
-const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'matyasekkiss@gmail.com';
 
 // Ensure data directory exists (may fail on read-only filesystems like Vercel without KV)
 try {
@@ -68,8 +62,6 @@ try {
 const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
-const NEWSLETTER_FILE = path.join(DATA_DIR, 'newsletter.json');
-const EMAILS_FILE = path.join(DATA_DIR, 'emails.json');
 const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
 const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
 const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
@@ -543,199 +535,6 @@ function verifySession(token) {
   }
 }
 
-// Email sending via Resend (server-side)
-async function sendEmail(to, subject, html, replyTo, attachments) {
-  const safeAttachments = Array.isArray(attachments) ? attachments : [];
-  // SMTP (např. Gmail/Outlook) – zdarma, bez vlastní domény
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT || 587),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-      });
-      const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-      const info = await transporter.sendMail({
-        from,
-        to: to || NOTIFY_EMAIL,
-        subject,
-        html,
-        replyTo: replyTo || NOTIFY_EMAIL,
-        attachments: safeAttachments.map(a => ({ filename: a.filename, content: Buffer.from(a.content, 'base64') }))
-      });
-      console.log('[EMAIL] SMTP sent:', subject, '->', to, info.messageId);
-      return { ok: true, code: null };
-    } catch (err) {
-      console.error('[EMAIL] SMTP error:', err.message);
-      let code = 'send_failed';
-      if (/auth|login|credentials/i.test(err.message)) code = 'smtp_auth_failed';
-      else if (/recipient|address/i.test(err.message)) code = 'recipient_rejected';
-      return { ok: false, code };
-    }
-  }
-  // Try Resend first (server-side, free tier 3000 emails/month)
-  if (RESEND_API_KEY) {
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(Object.assign({
-          from: EMAIL_FROM,
-          to: [to || NOTIFY_EMAIL],
-          subject: subject,
-          html: html,
-          reply_to: replyTo || NOTIFY_EMAIL
-        }, safeAttachments.length ? { attachments: safeAttachments.map(a => ({ filename: a.filename, content: a.content })) } : {}))
-      });
-      const data = await res.json();
-      if (res.ok && data.id) {
-        console.log('[EMAIL] Resend sent:', subject, '->', to);
-        return { ok: true, code: null };
-      }
-      const msg = data.message || JSON.stringify(data);
-      console.error('[EMAIL] Resend error:', msg);
-      let code = 'send_failed';
-      if (/own email address/i.test(msg)) code = 'recipient_not_allowed';
-      else if (/not verified|domain/i.test(msg)) code = 'domain_not_verified';
-      else if (/quota/i.test(msg)) code = 'quota_exceeded';
-      else if (/rate limit/i.test(msg)) code = 'rate_limit';
-      else if (/attachment/i.test(msg)) code = 'attachment_rejected';
-      return { ok: false, code };
-    } catch (err) {
-      console.error('[EMAIL] Resend fetch error:', err.message);
-      return { ok: false, code: 'network_error' };
-    }
-  }
-
-  console.log('[EMAIL] No email service configured, skipping:', subject);
-  return { ok: false, code: 'not_configured' };
-}
-
-async function fetchReceivedEmail(emailId) {
-  if (!RESEND_API_KEY || !emailId) return null;
-  try {
-    const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
-      headers: { 'Authorization': `Bearer ${RESEND_API_KEY}` }
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (err) {
-    console.error('[EMAIL] fetchReceivedEmail error:', err.message);
-    return null;
-  }
-}
-
-function verifyResendWebhook(rawBody, headers) {
-  const secret = process.env.RESEND_WEBHOOK_SECRET || '';
-  if (!secret) return !IS_PROD;
-  const id = headers['svix-id'];
-  const timestamp = headers['svix-timestamp'];
-  const signature = headers['svix-signature'];
-  if (!id || !timestamp || !signature) return false;
-  const key = secret.startsWith('whsec_') ? secret.slice(6) : secret;
-  let secretBytes;
-  try { secretBytes = Buffer.from(key, 'base64'); } catch { return false; }
-  const signedContent = `${id}.${timestamp}.${rawBody}`;
-  const expected = crypto.createHmac('sha256', secretBytes).update(signedContent).digest('base64');
-  return String(signature).split(' ').some(part => {
-    const [version, sig] = part.split(',');
-    return version === 'v1' && sig === expected;
-  });
-}
-
-async function saveReceivedEmail(full) {
-  if (!full || !full.id) return false;
-  const emails = await readJson(EMAILS_FILE);
-  if (emails.some(e => e.resendId === full.id)) return false;
-  emails.unshift({
-    id: 'in_' + full.id,
-    resendId: full.id,
-    folder: 'inbox',
-    from: full.from,
-    to: full.to || [],
-    subject: full.subject || '(bez předmětu)',
-    text: full.text || '',
-    html: full.html || '',
-    attachments: Array.isArray(full.attachments) ? full.attachments.map(a => ({ id: a.id, filename: a.filename, size: a.size, contentType: a.content_type, downloadUrl: a.download_url })) : [],
-    createdAt: full.created_at || new Date().toISOString(),
-    read: false
-  });
-  await writeJson(EMAILS_FILE, emails);
-  return true;
-}
-
-async function saveSentEmail({ to, subject, text, html, attachments }) {
-  const emails = await readJson(EMAILS_FILE);
-  emails.unshift({
-    id: 'sent_' + Date.now().toString(36),
-    folder: 'sent',
-    from: EMAIL_FROM,
-    to: [to],
-    subject,
-    text,
-    html,
-    attachments: (attachments || []).map(a => ({ filename: a.filename })),
-    createdAt: new Date().toISOString(),
-    read: true
-  });
-  await writeJson(EMAILS_FILE, emails);
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-function nl2br(value) {
-  return escapeHtml(value).replace(/\n/g, '<br>');
-}
-
-function newsletterEmailHtml({ title, body, unsubscribeUrl }) {
-  return `<!DOCTYPE html>
-<html lang="cs">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title>
-</head>
-<body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;">
-          <tr>
-            <td style="padding:28px 32px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);">
-              <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div>
-              <h1 style="margin:0;font-size:22px;line-height:1.2;color:#ffffff;">${title}</h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:28px 32px;font-size:16px;line-height:1.6;color:#eef2f8;">
-              ${body}
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:20px 32px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">
-              <p style="margin:0 0 8px;">Tento e-mail jste dostali, protože jste přihlášeni k odběru novinek Tabule.</p>
-              <p style="margin:0;"><a href="${unsubscribeUrl}" style="color:#ffc42e;text-decoration:underline;">Odhlásit se z odběru</a></p>
-            </td>
-          </tr>
-        </table>
-        <p style="margin:16px 0 0;font-size:11px;color:#7c879e;">© Tabule · Matyáš Kiss</p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-}
-
 function parseBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -964,33 +763,6 @@ const server = http.createServer(async (req, res) => {
     }
     await logIpEvent(req, { event: 'register', email });
 
-    // Send email notification to admin
-    const regAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová registrace: ${firstName} ${lastName}`,
-      `<h2>Nová registrace</h2>
-       <p><strong>Jméno:</strong> ${escapeHtml(firstName)} ${escapeHtml(lastName)}</p>
-       <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-       <p><strong>Zdroj:</strong> ${escapeHtml(source)}</p>
-       <p><strong>Role:</strong> ${escapeHtml(role)}</p>
-       <p><strong>Plán:</strong> ${plan === 'school' ? 'škola – více tabulí' : 'jednotlivec – 3 tabule'}</p>
-       <p><strong>Poznámka:</strong> ${escapeHtml(message || 'žádná')}</p>
-       <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
-
-    // Send confirmation email to user
-    const regUserEmailRes = await sendEmail(email, `Potvrzení registrace – Tabule`,
-      `<h2>Děkujeme za registraci!</h2>
-       <p>Dobrý den, ${escapeHtml(firstName)} ${escapeHtml(lastName)},</p>
-       <p>Registrace je hotová a jsi přihlášený. Účet teď zkontrolujeme a odemkneme ti tabule – obvykle do 24 hodin.</p>
-       <p><strong>Shrnutí:</strong></p>
-       <ul>
-         <li>Jméno: ${escapeHtml(firstName)} ${escapeHtml(lastName)}</li>
-         <li>Email: ${escapeHtml(email)}</li>
-         <li>Role: ${escapeHtml(role)}</li>
-         <li>Plán: ${plan === 'school' ? 'škola – více tabulí' : 'jednotlivec – 3 tabule'}</li>
-         <li>Zdroj: ${source}</li>
-       </ul>
-       <p>Živou tabuli si můžete vyzkoušet zde: <a href="${TABULE_URL}">${TABULE_URL}</a></p>
-       <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
-
     // Po registraci rovnou přihlásíme – uživatel nemusí znovu opisovat heslo.
     if (!parseCookies(req).tabule_device) {
       setCookie(res, 'tabule_device', crypto.randomBytes(16).toString('base64url'), {
@@ -1000,79 +772,7 @@ const server = http.createServer(async (req, res) => {
     setCookie(res, 'tabule_session', signSession(entry.email), {
       httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
     });
-    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true, emailSent: !!(regAdminEmailRes.ok && regUserEmailRes.ok), emailErrorCode: regAdminEmailRes.ok && regUserEmailRes.ok ? null : (regAdminEmailRes.code || regUserEmailRes.code) });
-  }
-
-  // Newsletter – přihlášení k odběru novinek
-  if (url.pathname === '/api/newsletter/subscribe' && req.method === 'POST') {
-    if (!validateCsrf(req)) {
-      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
-    }
-    const body = await parseBody(req);
-    const email = String(body.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return jsonResponse(res, 400, { error: 'Neplatný e-mail' });
-    }
-    const list = await readJson(NEWSLETTER_FILE);
-    let sub = list.find(s => s.email === email);
-    if (!sub) {
-      sub = { email, token: crypto.randomBytes(24).toString('base64url'), createdAt: new Date().toISOString(), status: 'active' };
-      list.push(sub);
-    } else {
-      sub.status = 'active';
-      if (!sub.token) sub.token = crypto.randomBytes(24).toString('base64url');
-    }
-    const saved = await writeJson(NEWSLETTER_FILE, list);
-    if (!saved) {
-      return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
-    }
-    const unsubUrl = `${SITE_URL}api/newsletter/unsubscribe?token=${encodeURIComponent(sub.token)}`;
-    const html = newsletterEmailHtml({
-      title: 'Vítejte v odběru novinek Tabule',
-      body: `<p>Dobrý den,</p>
-             <p>děkujeme za přihlášení k odběru novinek o projektu <strong>Tabule</strong>. Budeme vás informovat o novinkách, vylepšeních a důležitých změnách.</p>
-             <p style="margin-top:18px;"><a href="${SITE_URL}" style="display:inline-block;padding:10px 18px;background:#ffc42e;color:#04121f;border-radius:12px;font-weight:700;text-decoration:none;">Otevřít Tabuli</a></p>`,
-      unsubscribeUrl: unsubUrl
-    });
-    const emailRes = await sendEmail(email, 'Vítejte v odběru novinek – Tabule', html);
-    return jsonResponse(res, 200, { success: true, message: 'Přihlášeno k odběru novinek', emailSent: !!emailRes.ok, emailErrorCode: emailRes.ok ? null : emailRes.code });
-  }
-
-  // Newsletter – odhlášení
-  if (url.pathname === '/api/newsletter/unsubscribe' && req.method === 'GET') {
-    const token = url.searchParams.get('token') || '';
-    const list = await readJson(NEWSLETTER_FILE);
-    const sub = list.find(s => s.token === token);
-    if (!sub) {
-      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Tabule</title></head><body style="background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>Neplatný odkaz</h1><p>Odkaz pro odhlášení není platný nebo vypršel.</p></body></html>');
-      return;
-    }
-    sub.status = 'unsubscribed';
-    sub.unsubscribedAt = new Date().toISOString();
-    await writeJson(NEWSLETTER_FILE, list);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Tabule</title></head><body style="background:#070b16;color:#eef2f8;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>Odhlášeno</h1><p>Byli jste odhlášeni z odběru novinek Tabule.</p><p style="margin-top:20px;"><a href="${SITE_URL}" style="color:#ffc42e;">Zpět na Tabuli</a></p></body></html>`);
-    return;
-  }
-
-  // Resend inbound webhook – příjem e-mailů
-  if (url.pathname === '/api/webhooks/resend' && req.method === 'POST') {
-    let raw = '';
-    req.setEncoding('utf8');
-    for await (const chunk of req) raw += chunk;
-    if (!verifyResendWebhook(raw, req.headers)) {
-      res.writeHead(401); res.end('Unauthorized'); return;
-    }
-    let event = null;
-    try { event = JSON.parse(raw); } catch { res.writeHead(400); res.end('Bad request'); return; }
-    if (event && event.type === 'email.received' && event.data && event.data.email_id) {
-      const full = await fetchReceivedEmail(event.data.email_id);
-      if (full) await saveReceivedEmail(full);
-    }
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('OK');
-    return;
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true });
   }
 
   if (url.pathname === '/api/access-status' && req.method === 'GET') {
@@ -1468,24 +1168,7 @@ const server = http.createServer(async (req, res) => {
       return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
     }
 
-    // Send email notification to admin
-    const contactAdminEmailRes = await sendEmail(NOTIFY_EMAIL, `Nová zpráva: ${name}`,
-      `<h2>Nová zpráva z webu</h2>
-       <p><strong>Od:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p>
-       <p><strong>Zpráva:</strong></p>
-       <p>${nl2br(message)}</p>
-       <p><strong>Datum:</strong> ${entry.createdAt}</p>`, email);
-
-    // Send confirmation email to user
-    const contactUserEmailRes = await sendEmail(email, `Potvrzení zprávy – Tabule`,
-      `<h2>Vaše zpráva byla odeslána</h2>
-       <p>Dobrý den, ${escapeHtml(name)},</p>
-       <p>Děkujeme za vaši zprávu. Odpovím co nejdříve.</p>
-       <p><strong>Vaše zpráva:</strong></p>
-       <p>${nl2br(message)}</p>
-       <p>S pozdravem,<br>Matyáš Kiss · Tabule</p>`);
-
-    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána', emailSent: !!(contactAdminEmailRes.ok && contactUserEmailRes.ok), emailErrorCode: contactAdminEmailRes.ok && contactUserEmailRes.ok ? null : (contactAdminEmailRes.code || contactUserEmailRes.code) });
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána' });
   }
 
   // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
@@ -1537,23 +1220,6 @@ const server = http.createServer(async (req, res) => {
       status: 'unread'
     });
     await writeJson(CONTACTS_FILE, contacts);
-
-    const summary = `${boards} tabulí za ${price.total} Kč (jednorázově)`;
-    await sendEmail(NOTIFY_EMAIL, `Nová objednávka ${orderNumber}: ${name}`,
-      `<h2>Nová objednávka licence</h2>
-       <p><strong>Číslo:</strong> ${orderNumber}</p>
-       <p><strong>Zákazník:</strong> ${name} (${email})</p>
-       <p><strong>Typ:</strong> ${plan === 'school' ? 'škola' : 'jednotlivec'}</p>
-       ${schoolName ? `<p><strong>Škola:</strong> ${schoolName}${ico ? ' · IČO ' + ico : ''}</p>` : ''}
-       <p><strong>Rozsah:</strong> ${summary}</p>
-       ${note ? `<p><strong>Poznámka:</strong> ${note.replace(/\n/g, '<br>')}</p>` : ''}`, email);
-    await sendEmail(email, `Objednávka ${orderNumber} – Tabule`,
-      `<h2>Objednávka přijata</h2>
-       <p>Ahoj ${name},</p>
-       <p>díky za objednávku. Připravuji licenci na <strong>${summary}</strong>.</p>
-       <p>Platební údaje ti pošlu e-mailem do 24 hodin. Licence platí jednorázově, bez předplatného.</p>
-       <p>Číslo objednávky: <strong>${orderNumber}</strong></p>
-       <p>Matyáš Kiss · Tabule</p>`);
 
     const payment = PAYMENT_IBAN ? {
       iban: PAYMENT_IBAN,
@@ -1811,133 +1477,6 @@ const server = http.createServer(async (req, res) => {
     data[idx].status = status;
     await writeJson(file, data);
     return jsonResponse(res, 200, { success: true });
-  }
-
-  // Odeslání e-mailu z administrace přes Resend.
-  if (url.pathname === '/api/admin/send-email' && req.method === 'POST') {
-    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    const body = await parseBody(req);
-    const to = String(body.to || '').trim().toLowerCase();
-    const subject = String(body.subject || '').trim();
-    const message = String(body.message || '').trim();
-    const signature = String(body.signature || '').trim();
-    const attachments = Array.isArray(body.attachments) ? body.attachments : [];
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-      return jsonResponse(res, 400, { error: 'Neplatný e-mail příjemce' });
-    }
-    if (!subject) return jsonResponse(res, 400, { error: 'Chybí předmět' });
-    if (!message) return jsonResponse(res, 400, { error: 'Chybí zpráva' });
-    // Validace příloh podle omezení Resendu.
-    const UNSUPPORTED_EXTENSIONS = new Set(['adp','app','asp','bas','bat','cer','chm','cmd','com','cpl','crt','csh','der','exe','fxp','gadget','hlp','hta','inf','ins','isp','its','js','jse','ksh','lib','lnk','mad','maf','mag','mam','maq','mar','mas','mat','mau','mav','maw','mda','mdb','mde','mdt','mdw','mdz','msc','msh','msh1','msh2','mshxml','msh1xml','msh2xml','msi','msp','mst','ops','pcd','pif','plg','prf','prg','reg','scf','scr','sct','shb','shs','sys','ps1','ps1xml','ps2','ps2xml','psc1','psc2','tmp','url','vb','vbe','vbs','vps','vsmacros','vss','vst','vsw','vxd','ws','wsc','wsf','wsh','xnk']);
-    const DANGEROUS_MIME_TYPES = new Set(['application/x-msdownload','application/x-sh','application/javascript','application/x-javascript','text/javascript','application/x-executable','application/x-bat']);
-    const MAX_ATTACHMENTS = 10;
-    const MAX_TOTAL_BASE64_BYTES = 40 * 1024 * 1024;
-    const validAttachments = [];
-    let totalBase64Bytes = 0;
-    for (const a of attachments) {
-      if (!a || typeof a.filename !== 'string' || typeof a.content !== 'string') {
-        return jsonResponse(res, 400, { error: 'Neplatná příloha' });
-      }
-      const filename = a.filename.trim();
-      if (!filename || filename.length > 255) {
-        return jsonResponse(res, 400, { error: 'Neplatný název přílohy' });
-      }
-      if (/[\\/]/.test(filename) || filename.includes('..') || /[\x00-\x1f\x7f]/.test(filename)) {
-        return jsonResponse(res, 400, { error: 'Nebezpečný název přílohy: ' + filename });
-      }
-      const ext = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
-      if (ext && UNSUPPORTED_EXTENSIONS.has(ext)) {
-        return jsonResponse(res, 400, { error: 'Nepodporovaný typ přílohy: .' + ext });
-      }
-      const b64 = a.content.replace(/\s/g, '');
-      if (!b64 || !/^[A-Za-z0-9+\/=]+$/.test(b64)) {
-        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' není platný base64 obsah' });
-      }
-      // Base64 délka musí být násobkem 4.
-      if (b64.length % 4 !== 0) {
-        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' má neplatnou base64 délku' });
-      }
-      let decoded;
-      try { decoded = Buffer.from(b64, 'base64'); } catch {
-        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' nelze dekódovat' });
-      }
-      if (!decoded || decoded.length === 0) {
-        return jsonResponse(res, 400, { error: 'Příloha ' + filename + ' je prázdná' });
-      }
-      const contentType = typeof a.contentType === 'string' ? a.contentType.trim() : (typeof a.content_type === 'string' ? a.content_type.trim() : '');
-      if (contentType) {
-        if (!/^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*\/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*$/.test(contentType)) {
-          return jsonResponse(res, 400, { error: 'Neplatný MIME typ přílohy: ' + filename });
-        }
-        if (DANGEROUS_MIME_TYPES.has(contentType.toLowerCase())) {
-          return jsonResponse(res, 400, { error: 'Nepodporovaný MIME typ přílohy: ' + contentType });
-        }
-      }
-      totalBase64Bytes += b64.length;
-      if (totalBase64Bytes > MAX_TOTAL_BASE64_BYTES) {
-        return jsonResponse(res, 400, { error: 'Celková velikost příloh přesahuje 40 MB' });
-      }
-      const attachment = { filename, content: b64 };
-      if (contentType) attachment.content_type = contentType;
-      validAttachments.push(attachment);
-      if (validAttachments.length >= MAX_ATTACHMENTS) break;
-    }
-    const sigHtml = signature ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);font-size:14px;color:#a7b2c7;">${nl2br(signature)}</div>` : '';
-    const html = `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#070b16;color:#eef2f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070b16;padding:32px 16px;"><tr><td align="center"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:rgba(14,23,40,0.85);border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;"><tr><td style="padding:24px 28px;background:linear-gradient(135deg,#0b3f6b 0%,#1478c8 100%);"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ffc42e;font-weight:700;margin-bottom:6px;">Tabule</div><h1 style="margin:0;font-size:20px;line-height:1.2;color:#ffffff;">${escapeHtml(subject)}</h1></td></tr><tr><td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#eef2f8;">${nl2br(message)}${sigHtml}</td></tr><tr><td style="padding:16px 28px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#a7b2c7;">Odesláno z administrace Tabule.</td></tr></table></td></tr></table></body></html>`;
-    const emailRes = await sendEmail(to, subject, html, undefined, validAttachments);
-    if (emailRes.ok) {
-      await saveSentEmail({ to, subject, text: message, html, attachments: validAttachments });
-    }
-    return jsonResponse(res, 200, { success: true, emailSent: !!emailRes.ok, emailErrorCode: emailRes.ok ? null : emailRes.code });
-
-  // Admin: seznam e-mailů (inbox/sent)
-  if (url.pathname === '/api/admin/emails' && req.method === 'GET') {
-    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    const folder = url.searchParams.get('folder') === 'sent' ? 'sent' : 'inbox';
-    const emails = await readJson(EMAILS_FILE);
-    const list = emails.filter(e => e.folder === folder).map(e => ({
-      id: e.id, resendId: e.resendId, folder: e.folder, from: e.from, to: e.to, subject: e.subject, createdAt: e.createdAt, read: e.read, attachments: e.attachments || []
-    }));
-    return jsonResponse(res, 200, { emails: list });
-  }
-
-  // Admin: detail e-mailu
-  const emailDetailMatch = url.pathname.match(/^\/api\/admin\/emails\/([^/]+)$/);
-  if (emailDetailMatch && req.method === 'GET') {
-    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    const emails = await readJson(EMAILS_FILE);
-    const email = emails.find(e => e.id === decodeURIComponent(emailDetailMatch[1]) || e.resendId === decodeURIComponent(emailDetailMatch[1]));
-    if (!email) return jsonResponse(res, 404, { error: 'Nenalezeno' });
-    if (email.folder === 'inbox' && !email.read) {
-      email.read = true;
-      await writeJson(EMAILS_FILE, emails);
-    }
-    return jsonResponse(res, 200, { email });
-  }
-
-  // Admin: synchronizace příchozích e-mailů z Resend
-  if (url.pathname === '/api/admin/emails/sync' && req.method === 'POST') {
-    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
-    if (!RESEND_API_KEY) return jsonResponse(res, 400, { error: 'Resend není nastaven' });
-    let imported = 0;
-    try {
-      const res = await fetch('https://api.resend.com/emails/receiving?limit=50', {
-        headers: { 'Authorization': `Bearer ${RESEND_API_KEY}` }
-      });
-      const data = await res.json();
-      const list = Array.isArray(data.data) ? data.data : [];
-      for (const item of list) {
-        const full = await fetchReceivedEmail(item.id);
-        if (!full) continue;
-        const saved = await saveReceivedEmail(full);
-        if (saved) imported++;
-      }
-    } catch (err) {
-      console.error('[EMAIL] sync error:', err.message);
-      return jsonResponse(res, 500, { error: 'Synchronizace selhala' });
-    }
-    return jsonResponse(res, 200, { success: true, imported });
-  }
   }
 
   // Licence účtu: počet tabulí (3–500) a typ zákazníka (jednotlivec/škola).
@@ -2308,8 +1847,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server běží na http://0.0.0.0:${PORT}`);
   console.log(`Admin token: ${ADMIN_TOKEN === 'admin123' ? 'DEFAULT (change in production)' : 'set'}`);
-  console.log(`Resend: ${RESEND_API_KEY ? 'configured' : 'NOT configured'}`);
   console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
-  console.log(`Notify email: ${NOTIFY_EMAIL}`);
 console.log(`Board: ${EMBED_BOARD ? 'served locally (embed)' : BOARD_URL}`);
 });
