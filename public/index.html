@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=69">
+<link rel="stylesheet" href="styles.css?v=70">
 </head>
 <body>
 
@@ -93,6 +93,7 @@
     </header>
 
     <div class="picker-body">
+      <aside class="picker-left">
       <p class="picker-sub" id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
 
       <div class="picker-modes" id="modeStep">
@@ -118,15 +119,23 @@
         </button>
       </div>
 
-      <div id="stationStep" hidden>
-        <div class="picker-stepbar">
-          <button type="button" class="picker-back" id="pickerBack">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-            Zpět na režim
-          </button>
-          <span class="picker-step" id="pickerStepLabel">Odjezdy</span>
+      <div class="tiles-block">
+        <div class="tiles-head">
+          <b>Oblíbené stanice</b>
+          <span class="set-chip is-off" id="tilesChip">prázdné</span>
         </div>
+        <div class="picker-tiles" id="favTiles"></div>
+        <p class="tiles-hint" id="tilesHint" hidden></p>
+      </div>
 
+      <div class="tiles-block" id="recentBlock" hidden>
+        <div class="tiles-head"><b>Naposledy zobrazené</b></div>
+        <div class="picker-tiles" id="recentTiles"></div>
+      </div>
+      </aside>
+
+      <section class="picker-right">
+        <div id="stationStep">
         <div class="picker-search">
           <span class="search-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
@@ -158,9 +167,16 @@
       <details class="picker-more" id="pickerMore">
         <summary>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 8.88 4.6 1.6 1.6 0 0 0 9.85 3.13V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.09c0 .64.38 1.22.97 1.47.2.09.42.14.63.14H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51.97z"/></svg>
-          Stav a nastavení
+          Nastavení a stav
         </summary>
+        <div class="picker-tabs" role="tablist" aria-label="Nastavení">
+          <button type="button" class="picker-tab is-active" data-tab="panel" role="tab" aria-selected="true">Panel</button>
+          <button type="button" class="picker-tab" data-tab="zvuk" role="tab" aria-selected="false">Zvuk</button>
+          <button type="button" class="picker-tab" data-tab="vzhled" role="tab" aria-selected="false">Vzhled</button>
+          <button type="button" class="picker-tab" data-tab="stav" role="tab" aria-selected="false">Stav</button>
+        </div>
         <div class="picker-more-body">
+          <div class="tab-panel is-active" data-tab-panel="panel">
           <section class="set-card">
             <div class="set-card-head">
               <b>Obrazovka</b>
@@ -193,6 +209,8 @@
             </div>
           </section>
 
+          </div>
+          <div class="tab-panel" data-tab-panel="vzhled" hidden>
           <section class="set-card">
             <div class="set-card-head">
               <b>Stanice</b>
@@ -239,6 +257,8 @@
             </div>
           </section>
 
+          </div>
+          <div class="tab-panel" data-tab-panel="zvuk" hidden>
           <section class="set-card">
             <div class="set-card-head">
               <b>Zvuk</b>
@@ -256,6 +276,8 @@
             </div>
           </section>
 
+          </div>
+          <div class="tab-panel" data-tab-panel="vzhled" hidden>
           <section class="set-card">
             <div class="set-card-head">
               <b>Noční ztlumení</b>
@@ -281,6 +303,8 @@
             </div>
           </section>
 
+          </div>
+          <div class="tab-panel" data-tab-panel="stav" hidden>
           <section class="set-card">
             <div class="set-card-head"><b>Stav</b></div>
             <div class="picker-status" id="appStatus" aria-live="polite"></div>
@@ -293,12 +317,14 @@
             </div>
             <div class="picker-source">Data: <a href="https://provoz.spravazeleznic.cz/tabule/" target="_blank" rel="noopener noreferrer">Správa železnic</a></div>
           </section>
+          </div>
         </div>
       </details>
 
-      <div class="picker-meta">
-        <div class="picker-meta-note" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
-      </div>
+        <div class="picker-meta">
+          <div class="picker-meta-note" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
+        </div>
+      </section>
     </div>
 
     <footer class="picker-author" aria-label="Autor projektu">
@@ -340,6 +366,6 @@
 
 <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=69"></script>
+<script src="app.js?v=70"></script>
 </body>
 </html>
