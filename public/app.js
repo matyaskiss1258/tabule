@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.3.10';
+     const APP_RELEASE = '1.3.11';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v67';
+     const APP_BUILD = 'v68';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -2556,7 +2556,7 @@
       /* na mobilech se spoleháme na click (touch se převede na click);
          pointerdown navíc pokryje případ, kdy prohlížeč click nepošle */
       const handleOpen = (e) => {
-        if (state.kiosk || state.demo) return; /* kiosk/demo: menu se neotevírá */
+        if (state.demo) return; /* demo: menu se neotvírá, kiosk ho má kvůli obsluze na PC */ /* kiosk/demo: menu se neotevírá */
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (!pickerOpen()) openPicker();
       };

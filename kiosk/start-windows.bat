@@ -5,7 +5,7 @@ rem  Spustí Chrome celoobrazovkově a dovolí zvuk bez kliknutí.
 rem  Upravte TABULE na svou stanici a režim; CHROME jen když
 rem  máte prohlížeč jinde než v Program Files.
 rem ============================================================
-set "TABULE=https://tabule-two.vercel.app/?key=3444&mode=dep&kiosk=1"
+set "TABULE=https://tabule-two.vercel.app/tabule/?key=3444&mode=dep&kiosk=1"
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
 

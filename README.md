@@ -280,10 +280,12 @@ Chování lze přednastavit v adrese – hodí se to pro zástupce na ploše, do
 Příklady:
 
 ```
-https://<vaše tabule>/?key=3444                # Praha hl.n., odjezdy
-https://<vaše tabule>/?key=3444&mode=arr       # Praha hl.n., příjezdy
-https://<vaše tabule>/?key=3541&kiosk=1        # Přeštice, kiosk
+https://<vaše tabule>/tabule/?key=3444                # Praha hl.n., odjezdy
+https://<vaše tabule>/tabule/?key=3444&mode=arr       # Praha hl.n., příjezdy
+https://<vaše tabule>/tabule/?key=3541&kiosk=1        # Přeštice, kiosk
 ```
+
+Kořen domény je prezentace projektu, samotná tabule je na `/tabule/`. Když na kořen přijde adresa s `key` nebo `kiosk=1` (starý zástupce na ploše), server přihlášeného uživatele pošle na tabuli, aby se místo tabule neotevřela prezentace.
 
 Parametry v adrese jsou jediná cesta, jak stanici otevřít rovnou; neplatný klíč (nečíselný) se ignoruje a otevře se výběr stanice. Stanice ani režim se v prohlížeči neukládají – po zavření se příště znovu vybírá.
 
@@ -351,7 +353,7 @@ Prohlížeč pustí zvuk bez gesta jen po předchozí interakci s doménou. Kdy�
 Pro plně bezobslužný kiosk se to dá obejít spuštěním prohlížeče s vypnutou autoplay politikou:
 
 ```bash
-chrome.exe --kiosk --autoplay-policy=no-user-gesture-required "https://tabule-two.vercel.app/?key=3444&mode=dep&kiosk=1"
+chrome.exe --kiosk --autoplay-policy=no-user-gesture-required "https://tabule-two.vercel.app/tabule/?key=3444&mode=dep&kiosk=1"
 ```
 
 Platí pro Chrome i Edge (u Edge `msedge.exe`, na Linuxu `google-chrome` nebo `chromium`). Vypnutá politika pustí zvuk i jiným stránkám, proto se hodí jen na zařízení, které slouží výhradně tabuli.

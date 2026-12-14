@@ -1791,6 +1791,21 @@ const server = http.createServer(async (req, res) => {
     return jsonResponse(res, 200, { active: mine.length, limit: boardLimitFor(reg) });
   }
 
+  // Adresa kiosku se dřív psala na kořen (/?key=…&kiosk=1), ale kořen je prezentace.
+  // Přihlášeného uživatele pošleme na tabuli, aby zástupce na ploše otevřel tabuli,
+  // a ne prezentaci. Nepřihlášený vidí prezentaci (a může se přihlásit).
+  if ((url.pathname === '/' || url.pathname === '/index.html') &&
+      (url.searchParams.get('key') || url.searchParams.get('kiosk') === '1')) {
+    const boardSession = verifySession(parseCookies(req).tabule_session);
+    const boardAllowed = boardSession && (await readJson(REGISTRATIONS_FILE)).some(r => r.email === boardSession.email);
+    if (boardAllowed) {
+      const q = url.searchParams.toString();
+      res.writeHead(302, { Location: '/tabule/' + (q ? '?' + q : '') });
+      res.end();
+      return;
+    }
+  }
+
   // Tabule: dokument vyžaduje přihlášení (demo=1 je veřejná ukázka),
   // ale její assety (CSS, JS, ikony) musí jít načíst i bez session.
   if (url.pathname === '/tabule' || url.pathname.startsWith('/tabule/')) {
