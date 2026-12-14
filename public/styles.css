@@ -790,6 +790,66 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .picker-diag .st-line b{color:#7f97ab;font-weight:600}
 .picker-diag .st-warn{color:#ffb35c}
 
+/* ---------- menu v3: tři viditelné kroky ---------- */
+.picker-card{width:min(760px,100%)}
+.picker-body{display:flex;flex-direction:column;gap:12px}
+
+/* lišta kroků */
+.picker-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.picker-step{
+  display:flex;align-items:center;gap:9px;min-width:0;text-align:left;cursor:pointer;
+  padding:9px 11px;border-radius:11px;font:inherit;color:#94adc2;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.picker-step:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#e6f0f8}
+.picker-step:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:1px}
+.picker-step .step-num{
+  width:24px;height:24px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  font-size:12px;font-weight:700;color:#cfe0ee;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.picker-step .step-text{display:flex;flex-direction:column;min-width:0}
+.picker-step .step-text b{font-size:12.5px;font-weight:600;color:#e6f0f8}
+.picker-step .step-text span{
+  font-size:10.5px;color:#7f97ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.picker-step.is-done .step-num{
+  color:#9fe7b7;background:rgba(90,208,122,.16);border-color:rgba(90,208,122,.45);
+}
+.picker-step.is-active{border-color:rgba(255,210,30,.55);background:rgba(255,210,30,.09)}
+.picker-step.is-active .step-text b{color:#fff}
+.picker-step.is-active .step-num{color:#0a1c2e;background:#ffd21e;border-color:#ffd21e}
+
+/* obsah jen jednoho kroku */
+.picker-stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+.step-panel{display:flex;flex-direction:column;gap:12px;min-width:0;animation:stepIn .24s ease}
+.step-panel[hidden]{display:none}
+@keyframes stepIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.step-panel{animation:none}}
+
+/* dlaždice ve druhém kroku vyplní šířku */
+.step-panel .picker-tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.tile{position:relative}
+.tile-key{
+  position:absolute;top:6px;right:7px;
+  font-size:9.5px;font-weight:700;color:#0a1c2e;
+  background:rgba(255,210,30,.85);border-radius:4px;padding:0 4px;line-height:14px;
+}
+
+/* na úzkém okně zůstanou tři kroky v řadě, jen bez popisku */
+@media (max-width:640px){
+  .picker-steps{grid-template-columns:repeat(3,1fr);gap:6px}
+  .picker-step{padding:7px 8px;gap:7px}
+  .picker-step .step-text span{display:none}
+  .picker-step .step-num{width:21px;height:21px;font-size:11px}
+  .step-panel .picker-tiles{grid-template-columns:1fr 1fr}
+}
+@media (max-width:420px){
+  .picker-step .step-text b{font-size:11px}
+}
+
 /* ---------- menu v2: tmavé dvousloupcové menu ---------- */
 .picker-card{width:min(1060px,100%)}
 .picker-body{

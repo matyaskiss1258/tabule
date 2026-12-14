@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
-<link rel="stylesheet" href="styles.css?v=70">
+<link rel="stylesheet" href="styles.css?v=73">
 </head>
 <body>
 
@@ -93,9 +93,25 @@
     </header>
 
     <div class="picker-body">
-      <aside class="picker-left">
+      <nav class="picker-steps" id="pickerSteps" aria-label="Postup">
+        <button type="button" class="picker-step is-active" data-step="mode" aria-current="step">
+          <span class="step-num" aria-hidden="true">1</span>
+          <span class="step-text"><b>Režim</b><span>odjezdy / příjezdy</span></span>
+        </button>
+        <button type="button" class="picker-step" data-step="station">
+          <span class="step-num" aria-hidden="true">2</span>
+          <span class="step-text"><b>Stanice</b><span>hledání a oblíbené</span></span>
+        </button>
+        <button type="button" class="picker-step" data-step="board">
+          <span class="step-num" aria-hidden="true">3</span>
+          <span class="step-text"><b>Tabule</b><span>stav a nastavení</span></span>
+        </button>
+      </nav>
+
       <p class="picker-sub" id="pickerSubtitle">Vyberte odjezdovou nebo příjezdovou tabuli.</p>
 
+      <div class="picker-stage">
+      <section class="step-panel" data-step-panel="mode">
       <div class="picker-modes" id="modeStep">
         <button type="button" class="mode-btn mode-dep" data-mode="dep">
           <span class="mode-ico" aria-hidden="true">
@@ -119,6 +135,9 @@
         </button>
       </div>
 
+      </section>
+
+      <section class="step-panel" data-step-panel="station" hidden>
       <div class="tiles-block">
         <div class="tiles-head">
           <b>Oblíbené stanice</b>
@@ -132,9 +151,6 @@
         <div class="tiles-head"><b>Naposledy zobrazené</b></div>
         <div class="picker-tiles" id="recentTiles"></div>
       </div>
-      </aside>
-
-      <section class="picker-right">
         <div id="stationStep">
         <div class="picker-search">
           <span class="search-ico" aria-hidden="true">
@@ -148,10 +164,14 @@
 
         <div class="picker-foot">
           <span class="hint" id="pickerHint">Šipkami vybíráte, Enter potvrdí.</span>
+          <button type="button" class="btn ghost" id="pickerBackMode">Zpět</button>
           <button type="button" class="btn ghost" id="pickerSkip">Zavřít</button>
           <button type="button" class="btn primary" id="pickerConfirm">Zobrazit tabuli</button>
         </div>
       </div>
+      </section>
+
+      <section class="step-panel" data-step-panel="board" hidden>
 
       <div id="currentStep" hidden>
         <div class="picker-current">
@@ -161,6 +181,7 @@
         </div>
         <div class="picker-actions">
           <button type="button" class="btn primary" id="currentChange">Změnit tabuli</button>
+          <button type="button" class="btn" id="pickerBackStation">Zpět na stanice</button>
         </div>
       </div>
 
@@ -321,10 +342,12 @@
         </div>
       </details>
 
+      </section>
+      </div>
+
         <div class="picker-meta">
           <div class="picker-meta-note" id="pickerKeys" aria-label="Ovládání klávesnicí"></div>
         </div>
-      </section>
     </div>
 
     <footer class="picker-author" aria-label="Autor projektu">
@@ -366,6 +389,6 @@
 
 <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=70"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>

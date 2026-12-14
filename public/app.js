@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.4.0';
+     const APP_RELEASE = '1.4.3';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v70';
+     const APP_BUILD = 'v73';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -1430,10 +1430,11 @@
   }
 
   /* dlaždice oblíbených a nedávných stanic – klik hned zapne tabuli */
-  function tileHtml(st, kind) {
+  function tileHtml(st, kind, num) {
     return '<button type="button" class="tile' + (state.key === st.key ? ' is-current' : '') + '"' +
       ' data-tile-key="' + esc(st.key) + '" data-tile-name="' + esc(st.name) + '"' +
       ' title="' + esc(st.name) + '">' +
+      (num ? '<span class="tile-key" aria-hidden="true">' + num + '</span>' : '') +
       '<span class="tile-name">' + esc(st.name) + '</span>' +
       '<span class="tile-kind">' + (kind === 'fav' ? 'oblíbená' : 'nedávná') + '</span>' +
       '</button>';
@@ -1450,7 +1451,7 @@
       chip.className = 'set-chip ' + (favs.length ? 'is-on' : 'is-off');
     }
     if (favs.length) {
-      favBox.innerHTML = favs.slice(0, 8).map((st) => tileHtml(st, 'fav')).join('');
+      favBox.innerHTML = favs.slice(0, 8).map((st, i) => tileHtml(st, 'fav', i + 1)).join('');
       if (hint) {
         hint.hidden = favs.length <= 8;
         hint.textContent = favs.length > 8 ? 'Zobrazeno 8 z ' + favs.length + '. Všechny najdete v hledání.' : '';
@@ -1539,9 +1540,13 @@
       ? '<kbd>←</kbd><kbd>→</kbd> výběr režimu'
       : step === 'station'
         ? '<kbd>↑</kbd><kbd>↓</kbd> výběr stanice'
-        : 'aktuální tabule';
+        : 'stav tabule';
+    const digits = step === 'station' || step === 'board'
+      ? '<span><kbd>1</kbd>–<kbd>9</kbd> dlaždice</span>'
+      : '';
     box.innerHTML =
       '<span>' + main + '</span>' +
+      digits +
       '<span><kbd>Enter</kbd> potvrdit</span>' +
       '<span><kbd>Esc</kbd> zavřít</span>' +
       '<span><kbd>S</kbd> menu · <kbd>M</kbd> odjezdy/příjezdy · <kbd>F</kbd> celá obrazovka</span>';
@@ -1565,40 +1570,67 @@
     btns[next].focus();
   }
 
-  /* menu je jedno okno: režim, dlaždice i hledání jsou vidět pořád */
+  /* menu má tři viditelné kroky: režim → stanice → tabule */
+  const MENU_STEPS = ['mode', 'station', 'board'];
+  let menuStep = 'mode';
+
+  function currentMenuStep() {
+    return menuStep;
+  }
+
+  function setStep(step) {
+    menuStep = MENU_STEPS.indexOf(step) >= 0 ? step : 'mode';
+    const at = MENU_STEPS.indexOf(menuStep);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-step-panel]'), (panel) => {
+      panel.hidden = panel.getAttribute('data-step-panel') !== menuStep;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.picker-step'), (btn) => {
+      const i = MENU_STEPS.indexOf(btn.getAttribute('data-step'));
+      btn.classList.toggle('is-active', i === at);
+      btn.classList.toggle('is-done', i < at);
+      if (i === at) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
+    const sub = $('pickerSubtitle');
+    if (menuStep === 'mode') {
+      if ($('pickerTitle')) $('pickerTitle').textContent = 'Jakou tabuli chcete?';
+      if (sub) sub.textContent = 'Krok 1 ze 3 · Vyberte odjezdy, nebo příjezdy.';
+    } else if (menuStep === 'station') {
+      if ($('pickerTitle')) $('pickerTitle').textContent = 'Kterou stanici zobrazit?';
+      if (sub) sub.textContent = 'Krok 2 ze 3 · Napište stanici, nebo klikněte na dlaždici.';
+    } else {
+      if ($('pickerTitle')) $('pickerTitle').textContent = 'Tabule a nastavení';
+      if (sub) sub.textContent = 'Krok 3 ze 3 · Co běží na tabuli, nastavení a stav.';
+    }
+    renderKeyHints(menuStep);
+    const body = $('stationPicker').querySelector('.picker-body');
+    if (body) body.scrollTop = 0;
+  }
+
   function showModeStep() {
-    $('modeStep').hidden = false;
-    $('stationStep').hidden = false;
-    if ($('currentStep')) $('currentStep').hidden = true;
-    $('modeStep').classList.remove('step-in');
-    void $('modeStep').offsetWidth;
-    $('modeStep').classList.add('step-in');
-    $('pickerTitle').textContent = 'Co chcete zobrazit?';
-    $('pickerSubtitle').textContent = 'Vyberte odjezdy nebo příjezdy a napište stanici.';
+    setStep('mode');
+    const input = $('stationSearch');
+    if (input && input === document.activeElement) input.blur();
     Array.prototype.forEach.call($('modeStep').querySelectorAll('.mode-btn'), (btn) => {
       btn.classList.toggle('is-selected', btn.dataset.mode === state.mode);
     });
-    renderKeyHints('station');
+    renderTiles();
+  }
+
+  function showStationStep() {
+    setStep('station');
     renderTiles();
     renderSuggestions();
     const input = $('stationSearch');
     if (input && !state.panel) setTimeout(() => input.focus(), 70);
   }
 
-  function showStationStep() {
-    showModeStep();
-  }
-
   function showCurrentStep() {
     if (!$('currentStep')) return;
-    $('modeStep').hidden = false;
-    $('stationStep').hidden = false;
-    $('currentStep').hidden = false;
+    setStep('board');
     const found = state.stations.filter((s) => s.key === state.key)[0];
     if ($('currentBoardName')) $('currentBoardName').textContent = (found && found.name) || state.name || state.key;
     if ($('currentBoardMode')) $('currentBoardMode').textContent = state.mode === 'arr' ? 'příjezdy' : 'odjezdy';
-    $('pickerTitle').textContent = 'Co chcete zobrazit?';
-    renderKeyHints('current');
     renderTiles();
   }
 
@@ -1614,7 +1646,7 @@
     if (body) body.scrollTop = 0;
     $('stationSearch').value = '';
     renderTiles();
-    if (isMenuMode() && state.key) showCurrentStep(); else showModeStep();
+    if (state.key) showStationStep(); else showModeStep();
     updateMenuHint();
     renderAppStatus();
   }
@@ -2304,6 +2336,17 @@
     $('pickerConfirm').addEventListener('click', confirmPick);
     $('pickerSkip').addEventListener('click', closePicker);
     if ($('pickerBack')) $('pickerBack').addEventListener('click', showModeStep);
+    if ($('pickerBackMode')) $('pickerBackMode').addEventListener('click', showModeStep);
+    if ($('pickerBackStation')) $('pickerBackStation').addEventListener('click', showStationStep);
+    /* kroky v liště jdou kliknout – třeba skočit rovnou na nastavení */
+    Array.prototype.forEach.call(document.querySelectorAll('.picker-step'), (btn) => {
+      btn.addEventListener('click', () => {
+        const step = btn.getAttribute('data-step');
+        if (step === 'mode') showModeStep();
+        else if (step === 'station') showStationStep();
+        else showCurrentStep();
+      });
+    });
 
     /* dlaždice oblíbených a nedávných stanic */
     ['favTiles', 'recentTiles'].forEach((id) => {
@@ -2454,13 +2497,23 @@
         closePicker();
         return;
       }
+      /* čísla 1–9 vyberou stejně očíslovanou dlaždici oblíbené stanice */
+      if ($('stationPicker').classList.contains('open') && /^[1-9]$/.test(e.key) &&
+          !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== $('stationSearch')) {
+        const tile = document.querySelectorAll('#favTiles button[data-tile-key]')[Number(e.key) - 1];
+        if (tile) {
+          e.preventDefault();
+          chooseStation(tile.dataset.tileKey, tile.dataset.tileName);
+          return;
+        }
+      }
       /* v otevřeném nastavení šipky posouvají obsah, ne výběr režimu */
       const inSettings = !!(document.activeElement && document.activeElement.closest &&
         document.activeElement.closest('#pickerMore'));
       /* při psaní do hledání šipky patří nabídce, ne volbě režimu */
       const inSearch = document.activeElement === $('stationSearch');
       /* šipky nahoru/dolů vybírají režim, Enter potvrdí */
-      if ($('stationPicker').classList.contains('open') && !$('modeStep').hidden && !inSettings && !inSearch) {
+      if ($('stationPicker').classList.contains('open') && currentMenuStep() === 'mode' && !inSettings && !inSearch) {
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault();
           selectMode((e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1);
