@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.4.2';
+     const APP_RELEASE = '1.4.0';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v72';
+     const APP_BUILD = 'v70';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
