@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.3.9';
+     const APP_RELEASE = '1.3.10';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v66';
+     const APP_BUILD = 'v67';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -784,15 +784,39 @@
       document.removeEventListener('pointerdown', retry, true);
       document.removeEventListener('keydown', retry, true);
       audioRetryArmed = false;
-      if (state.audio && state.audioError && audioFor(state.key)) startAudio();
+      if (!state.audio || !audioFor(state.key)) return;
+      /* odemčení zvuku musí proběhnout přímo v gestu – prohlížeč jinak zvuk nepustí */
+      if (ytPlayer) {
+        try { if (ytPlayer.unMute) ytPlayer.unMute(); } catch (e) { /* ignore */ }
+        try { if (ytPlayer.setVolume) ytPlayer.setVolume(state.volume); } catch (e) { /* ignore */ }
+        try { if (ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) { /* ignore */ }
+        state.audioError = '';
+        audioRetries = 0;
+        audioRetryAt = 0;
+        audioStartedAt = Date.now();
+        renderAudio();
+        return;
+      }
+      startAudio();
     };
     document.addEventListener('pointerdown', retry, true);
     document.addEventListener('keydown', retry, true);
   }
 
+  /* přehrávač startuje ztlumený, aby ho prohlížeč vůbec pustil (autoplay).
+     Jakmile stream hraje, musí se zvuk odemknout – jinak přehrávač běží a je ticho. */
+  function unmutePlayer() {
+    if (!ytPlayer) return false;
+    try { if (ytPlayer.isMuted && ytPlayer.isMuted()) ytPlayer.unMute(); } catch (e) { /* ignore */ }
+    let muted = true;
+    try { muted = ytPlayer.isMuted ? !!ytPlayer.isMuted() : false; } catch (e) { muted = false; }
+    return !muted;
+  }
+
   /* plynulé zesílení z 0 na uloženou hlasitost – žádné prásknutí do ticha */
   function fadeIn() {
     if (audioFadeTimer) { clearInterval(audioFadeTimer); audioFadeTimer = null; }
+    unmutePlayer();
     const target = Math.max(0, Math.min(100, state.volume));
     if (!target) return;
     const steps = Math.max(1, Math.round(AUDIO_FADE_MS / AUDIO_FADE_STEP_MS));
@@ -875,6 +899,11 @@
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
+              /* stream běží, ale přehrávač je ztlumený → odemknout zvuk */
+              if (!unmutePlayer()) {
+                audioFailed('start');
+                return;
+              }
               const wasPlaying = state.audioPlaying;
               state.audioPlaying = true;
               state.audioError = '';
@@ -928,6 +957,11 @@
     /* prohlížeč zvuk zablokoval – čekáme na klik nebo klávesu, marné pokusy nemají smysl */
     if (audioRetryArmed) return;
     if (state.audioPlaying) {
+      /* prohlížeč mohl přehrávač znovu ztlumit – ticho se musí řešit, ne mlčet */
+      if (!unmutePlayer()) {
+        audioFailed('start');
+        return;
+      }
       let t = -1;
       try { t = ytPlayer && ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : -1; } catch (e) { t = -1; }
       /* u živého přenosu se čas posouvá; nula znamená „ještě nevím“, ne zaseknutí */
