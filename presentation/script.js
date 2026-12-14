@@ -637,6 +637,8 @@ async function updateAuthUI() {
   const navAuth = document.getElementById('navAuthLink');
   const navCta = document.getElementById('navRegisterCta');
   const wantsLogin = new URLSearchParams(window.location.search).get('prihlaseni') === '1';
+  // Přišli jsme z odkazu na tabuli bez přihlášení – tabule se neotevřela, řekneme proč.
+  const wantsTabule = new URLSearchParams(window.location.search).get('tabule') === 'login';
 
   const setNav = (user) => {
     // Přihlášený uživatel nepotřebuje výzvu k registraci.
@@ -681,6 +683,11 @@ async function updateAuthUI() {
       const path = window.location.pathname || '/';
       const isPresentationPage = !path.startsWith('/tabule') && !path.startsWith('/ucet') && !path.startsWith('/admin') && !path.startsWith('/api');
       const canOpenBoard = user && (data.status === 'approved' || data.status === 'active') && (data.boardLimit || 0) > 0;
+      if (wantsTabule && canOpenBoard && !window.__boardRedirectDone) {
+        window.__boardRedirectDone = true;
+        window.location.replace('/tabule/');
+        return;
+      }
       if (isPresentationPage && canOpenBoard && data.openBoardOnVisit && !window.__boardRedirectDone) {
         window.__boardRedirectDone = true;
         try { sessionStorage.setItem('cdTabule.menu.v1', '1'); } catch (e) {}
@@ -694,6 +701,11 @@ async function updateAuthUI() {
         authPromptShown = true;
         openAuthModal('login');
         showAuthStatus('Pro zobrazení účtu se nejdřív přihlaste.', 'error');
+      }
+      if (wantsTabule && !authPromptShown) {
+        authPromptShown = true;
+        openAuthModal('login');
+        showAuthStatus('Tabule se otevře jen přihlášenému účtu. Přihlaste se prosím.', 'error');
       }
     }
   } catch {

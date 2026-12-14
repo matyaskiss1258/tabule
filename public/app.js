@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.3.11';
+     const APP_RELEASE = '1.3.12';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v68';
+     const APP_BUILD = 'v69';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -638,11 +638,13 @@
   }
 
   function renderAudio() {
+    const cfg = audioFor(state.key);
     const unlockBtn = $('audioUnlock');
     if (unlockBtn) {
-      unlockBtn.hidden = !(audioRetryArmed || (state.audio && state.audioError && audioFor(state.key)));
+      /* tlačítko je vidět vždy, když stanice vysílání má a zvuk právě nehraje.
+         Jedno kliknutí je jediná jistota, když prohlížeč zvuk zablokuje. */
+      unlockBtn.hidden = !(cfg && audioAllowed() && !state.audioPlaying);
     }
-    const cfg = audioFor(state.key);
     /* zvuk patří panelu – menu na PC mlčí, aby hrálo jen jedno zařízení */
     const muted = !audioAllowed();
     /* hlasitost jde nastavit vždy, i u stanice bez vysílání – platí pro každou,
@@ -761,8 +763,8 @@
       state.audioError = 'Přehrávač YouTube se nenačetl – zkontrolujte připojení k internetu.';
     } else if (code === 'start') {
       state.audioError = 'Stream se nespustil. Prohlížeč mohl zablokovat zvuk – klikněte kamkoli na tabuli, nebo kiosk spusťte s --autoplay-policy=no-user-gesture-required.';
-    } else if (code === 101 || code === 150) {
-      state.audioError = 'YouTube nedovolil přehrání na této stránce (stream zakázal vkládání).';
+    } else if (code === 101 || code === 150 || code === 153) {
+      state.audioError = 'YouTube přehrání nepovolil (kód ' + code + '). Zkuste jiný odkaz na vysílání v public/audio.json.';
     } else if (code === 100) {
       state.audioError = 'Stream už není dostupný.';
     } else if (code === 2) {
@@ -786,18 +788,13 @@
       audioRetryArmed = false;
       if (!state.audio || !audioFor(state.key)) return;
       /* odemčení zvuku musí proběhnout přímo v gestu – prohlížeč jinak zvuk nepustí */
-      if (ytPlayer) {
-        try { if (ytPlayer.unMute) ytPlayer.unMute(); } catch (e) { /* ignore */ }
-        try { if (ytPlayer.setVolume) ytPlayer.setVolume(state.volume); } catch (e) { /* ignore */ }
-        try { if (ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) { /* ignore */ }
-        state.audioError = '';
-        audioRetries = 0;
-        audioRetryAt = 0;
-        audioStartedAt = Date.now();
-        renderAudio();
-        return;
-      }
-      startAudio();
+      state.audioError = '';
+      audioRetries = 0;
+      audioRetryAt = 0;
+      state.audioPlaying = false;
+      audioStartedAt = Date.now();
+      /* nový přehrávač se zvukem – starý mohl zůstat zablokovaný */
+      startAudio(true);
     };
     document.addEventListener('pointerdown', retry, true);
     document.addEventListener('keydown', retry, true);
@@ -853,7 +850,7 @@
   /* YouTube neumí pustit jen zvuk, proto se oficiální přehrávač vkládá mimo obraz –
      slyšet je stream, tabule zůstane čistá. Přes IFrame API jde navíc hlasitost
      i poznat, že se stream opravdu nerozjel. */
-  function startAudio() {
+  function startAudio(withSound) {
     const cfg = audioFor(state.key);
     const frame = $('audioFrame');
     if (!cfg || !frame) return;
@@ -884,11 +881,15 @@
       if (!state.audio || state.key !== key) return;
       ytPlayer = new YT.Player(hostId, {
         videoId: vid,
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, mute: 1, origin: location.origin },
+        /* ztlumený start projde autoplay politikou i bez gesta; se zvukem
+           startujeme jen z kliknutí (withSound) */
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, mute: withSound ? 0 : 1, origin: location.origin },
         events: {
           onReady: (e) => {
             /* začínáme z ticha, zesílí se až když stream opravdu hraje */
             try { e.target.setVolume(0); } catch (err) { /* ignore */ }
+            /* start z kliknutí smí hrát hned se zvukem */
+            if (withSound) { try { if (e.target.unMute) e.target.unMute(); } catch (err) { /* ignore */ } }
             /* když se stream do pár vteřin nerozjede (blokované přehrávání),
                menu to řekne místo věčného ticha */
             if (!audioRetries) {
@@ -899,11 +900,13 @@
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
-              /* stream běží, ale přehrávač je ztlumený → odemknout zvuk */
-              if (!unmutePlayer()) {
-                audioFailed('start');
-                return;
-              }
+              /* stream běží, ale přehrávač je ztlumený → odemknout zvuk.
+                 YouTube stav ztlumení chvíli dopočítává, proto se ptáme znovu. */
+              unmutePlayer();
+              setTimeout(() => {
+                if (!state.audio || !state.audioPlaying) return;
+                if (!unmutePlayer()) audioFailed('start');
+              }, 2000);
               const wasPlaying = state.audioPlaying;
               state.audioPlaying = true;
               state.audioError = '';
@@ -1323,10 +1326,14 @@
     if (state.key) revealBoard();
   }
 
-  /* zvuk smí hrát jen jedno okno – panel, pokud existuje */
+  /* zvuk smí hrát jen jedno okno – panel, pokud existuje.
+     Menu, které žádný panel nemá, je jediné okno s tabulí: tam zvuk patří taky,
+     jinak by tabule na počítači zůstala němá. */
   function audioAllowed() {
-    if (state.demo) return false;
-    return state.panel || !isMenuMode();
+    if (state.demo) return false; /* ukázka v prezentaci je bez zvuku */
+    if (state.panel) return true;
+    if (!isMenuMode()) return true;
+    return !panelIsOpen();
   }
 
   /* ---------------- výběr stanice ---------------- */
@@ -2288,14 +2295,13 @@
     const unlockBtn = $('audioUnlock');
     if (unlockBtn) {
       unlockBtn.addEventListener('click', () => {
-        if (ytPlayer) {
-          try { if (ytPlayer.unMute) ytPlayer.unMute(); } catch (e) { /* ignore */ }
-          try { if (ytPlayer.setVolume) ytPlayer.setVolume(state.volume); } catch (e) { /* ignore */ }
-          try { if (ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) { /* ignore */ }
-        }
         state.audioError = '';
+        audioRetries = 0;
+        audioRetryAt = 0;
         audioRetryArmed = false;
-        if (!state.audio && audioFor(state.key)) startAudio();
+        /* přehrávač se zakládá znovu, a to rovnou v tomto kliknutí –
+           jen v gestu prohlížeč zvuk opravdu pustí */
+        if (audioFor(state.key)) startAudio(true);
         else renderAudio();
       });
     }

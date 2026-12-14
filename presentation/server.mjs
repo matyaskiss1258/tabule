@@ -1816,7 +1816,9 @@ const server = http.createServer(async (req, res) => {
       const session = verifySession(cookies.tabule_session);
       const allowed = session && (await readJson(REGISTRATIONS_FILE)).some(r => r.email === session.email);
       if (!allowed) {
-        res.writeHead(302, { Location: '/' });
+        // Prezentace podle `tabule=login` rovnou otevře přihlášení a napíše,
+        // proč se tabule neotevřela – jinak to vypadá, že odkaz vede na web.
+        res.writeHead(302, { Location: '/?tabule=login' });
         res.end();
         return;
       }

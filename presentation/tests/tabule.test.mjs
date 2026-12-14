@@ -149,18 +149,18 @@ after(async () => {
 
 // --- testy ----------------------------------------------------------------
 
-test('/tabule bez session přesměruje na /', async () => {
+test('/tabule bez session přesměruje na přihlášení', async () => {
   const client = makeClient();
   const res = await client.req('/tabule');
   assert.equal(res.status, 302);
-  assert.equal(res.headers.get('location'), '/');
+  assert.equal(res.headers.get('location'), '/?tabule=login');
 });
 
-test('/tabule/ bez session přesměruje na /', async () => {
+test('/tabule/ bez session přesměruje na přihlášení', async () => {
   const client = makeClient();
   const res = await client.req('/tabule/');
   assert.equal(res.status, 302);
-  assert.equal(res.headers.get('location'), '/');
+  assert.equal(res.headers.get('location'), '/?tabule=login');
 });
 
 test('/tabule?demo=1 bez session vrátí 200 (veřejná ukázka)', async () => {
