@@ -1,0 +1,14 @@
+[
+  {
+    "id": "admin-mx7pxhdb",
+    "firstName": "Matyáš",
+    "lastName": "Kiss",
+    "email": "matyasekkiss@gmail.com",
+    "source": "admin",
+    "role": "admin",
+    "message": "",
+    "passwordHash": "e42eec79b0868dcbf01d57f14beecef8:ed3bd45ef0c2d3d0cc93883dbc03825a41335d3d9d30f2ae6dbbea079bb296831a4eee5c309b5adf9cc951d157ec5c1d2d6135deed8c7d878e11507bc7758604",
+    "createdAt": "2026-12-03T15:37:22.991Z",
+    "status": "active"
+  }
+]

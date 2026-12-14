@@ -3,17 +3,34 @@
    - servíruje statické soubory
    - /api/board?key=... stahuje a parsuje tabuli Správy železnic
    - /api/stations vrací seznam stanic (klíč -> název)
+   Logika API je společná s Cloudflare Workerem (api-core.js).
    ============================================================ */
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBoard } from './board-parser.js';
+import { createBoardApi } from './api-core.js';
+import { boardGateDecision, GATE_DENIED, GATE_DENIED_HTML, isLocalHost } from './gate.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+// Načtení .env (vlastní parser, bez závislostí)
+try {
+  const envContent = fs.readFileSync(path.join(ROOT, '.env'), 'utf-8');
+  for (const line of envContent.split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const i = t.indexOf('=');
+    if (i === -1) continue;
+    const k = t.slice(0, i).trim();
+    let v = t.slice(i + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+} catch {}
 const PORT = Number(process.env.PORT || 3000);
-const SZ_BASE = 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=';
+const BOARD_SECRET = process.env.BOARD_SECRET || '';
+const WEB_URL = process.env.WEB_URL || '';
 const STATIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'stations.json'), 'utf8'));
 
 const TYPES = {
@@ -53,7 +70,7 @@ function getText(url, insecure = false) {
   });
 }
 
-async function fetchPage(url) {
+async function fetchText(url) {
   try {
     return await getText(url);
   } catch (err) {
@@ -65,84 +82,7 @@ async function fetchPage(url) {
   }
 }
 
-/* ---------------- cache (max 1 dotaz za vteřinu na stanici) ---------------- */
-const cache = new Map();
-
-async function boardFor(key, mode) {
-  const cacheKey = key + ':' + mode;
-  const hit = cache.get(cacheKey);
-  const now = Date.now();
-  if (hit && now - hit.at < 950) return hit.data;
-
-  try {
-    const html = await fetchPage(SZ_BASE + encodeURIComponent(key) + (mode === 'arr' ? '&Arr=1' : ''));
-    const parsed = parseBoard(html, mode);
-    const data = {
-      key,
-      station: parsed.station || STATIONS[key] || '',
-      rows: parsed.rows,
-      fetchedAt: Date.now(),
-      stale: false
-    };
-    cache.set(cacheKey, { at: Date.now(), data });
-    return data;
-  } catch (err) {
-    if (hit) {
-      const data = { ...hit.data, stale: true, error: String(err.message || err) };
-      cache.set(cacheKey, { at: Date.now(), data });
-      return data;
-    }
-    throw err;
-  }
-}
-
-/* ---------------- monitoring ---------------- */
-/* health kontroluje jednu stálou stanici, aby výsledek nezávisel na tom,
-   kdo se zrovna dívá; stačí jednou za 30 s, ať se SŽ nezatěžuje */
-const HEALTH_KEY = '3444';
-const HEALTH_CACHE_MS = 30000;
-let healthCache = null;
-/* poslední oznámení z kiosku (pozná se podle parametru kiosk=1) */
-let kioskPing = null;
-
-function noteKiosk(params, agent) {
-  if (!/^(1|true|yes)$/i.test((params.get('kiosk') || '').trim())) return;
-  kioskPing = {
-    at: Date.now(),
-    key: params.get('key') || '',
-    mode: params.get('mode') === 'arr' ? 'arr' : 'dep',
-    agent: String(agent || '').slice(0, 90)
-  };
-}
-
-function kioskState() {
-  if (!kioskPing) return null;
-  return { ...kioskPing, ageSec: Math.round((Date.now() - kioskPing.at) / 1000) };
-}
-
-async function healthCheck() {
-  if (healthCache && Date.now() - healthCache.at < HEALTH_CACHE_MS) {
-    return { ...healthCache.data, kiosk: kioskState() };
-  }
-  const started = Date.now();
-  let source;
-  try {
-    const data = await boardFor(HEALTH_KEY, 'dep');
-    source = {
-      ok: !data.stale,
-      ms: Date.now() - started,
-      station: data.station || '',
-      rows: (data.rows || []).length
-    };
-    if (data.error) source.error = data.error;
-  } catch (err) {
-    source = { ok: false, ms: Date.now() - started, error: String(err.message || err) };
-  }
-  const payload = { ok: source.ok, stations: Object.keys(STATIONS).length, source };
-  healthCache = { at: Date.now(), data: payload };
-  if (!source.ok) console.error('[health] data ze Správy železnic se nenačítají:', source.error);
-  return { ...payload, kiosk: kioskState() };
-}
+const api = createBoardApi({ stations: STATIONS, fetchText });
 
 /* ---------------- HTTP ---------------- */
 function sendJson(res, status, obj) {
@@ -161,23 +101,54 @@ function serveStatic(res, urlPath) {
   if (!file.startsWith(path.join(ROOT, 'public'))) { res.writeHead(403); res.end('Forbidden'); return; }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Nenalezeno'); return; }
+    let body = buf;
+    if (rel === 'index.html' && WEB_URL) {
+      const injected = '<script>window.WEB_URL=' + JSON.stringify(WEB_URL) + ';</script>';
+      body = Buffer.from(buf.toString('utf-8').replace('</head>', injected + '</head>'));
+    }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache'
     });
-    res.end(buf);
+    res.end(body);
   });
+}
+
+// Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
+// Rozhodnutí je společné s worker.js (gate.js); localhost je povolen jen mimo produkci.
+function boardGate(req, res, pathname) {
+  const isProd = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+  const decision = boardGateDecision({
+    pathname,
+    providedSecret: req.headers['x-board-secret'] || '',
+    configuredSecret: BOARD_SECRET,
+    webUrl: WEB_URL,
+    isLocal: !isProd && isLocalHost(req.socket.remoteAddress)
+  });
+  if (decision.allow) return true;
+  if (decision.location) {
+    res.writeHead(302, { Location: decision.location });
+    res.end();
+  } else if (decision.json) {
+    sendJson(res, 403, { error: GATE_DENIED });
+  } else {
+    res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(GATE_DENIED_HTML);
+  }
+  return false;
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (!boardGate(req, res, url.pathname)) return;
   try {
     if (url.pathname === '/api/board') {
       const key = url.searchParams.get('key') || '';
       const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
       if (!/^\d+$/.test(key)) { sendJson(res, 400, { error: 'Neplatný klíč stanice' }); return; }
-      noteKiosk(url.searchParams, req.headers['user-agent']);
-      sendJson(res, 200, await boardFor(key, mode));
+      api.noteKiosk(url.searchParams, req.headers['user-agent']);
+      api.pruneCache();
+      sendJson(res, 200, await api.boardFor(key, mode));
       return;
     }
     if (url.pathname === '/api/stations') {
@@ -185,7 +156,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/health') {
-      const health = await healthCheck();
+      const health = await api.healthCheck();
       sendJson(res, health.ok ? 200 : 503, health);
       return;
     }

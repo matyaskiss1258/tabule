@@ -159,7 +159,28 @@ test('entity se dekódují a dlouhá pomlčka v „přes“ se sjednotí', () =>
   assert.equal(board.rows[0].via, 'Praha hl.n. – Kladno');
 });
 
-test('prázdné HTML vrátí prázdnou tabuli', () => {
-  assert.deepEqual(parseBoard('', 'dep'), { station: '', rows: [] });
-  assert.deepEqual(parseBoard('<html></html>', 'arr'), { station: '', rows: [] });
+test('prázdné HTML vrátí prázdnou tabuli a pozná, že jde o cizí stránku', () => {
+  for (const html of ['', '<html></html>']) {
+    for (const mode of ['dep', 'arr']) {
+      const board = parseBoard(html, mode);
+      assert.equal(board.station, '');
+      assert.deepEqual(board.rows, []);
+      assert.equal(board.drift, true);
+    }
+  }
+});
+
+/* ---------------- změna vzhledu stránky SŽ ---------------- */
+
+test('parser pozná změnu vzhledu stránky, ne prázdnou tabuli', () => {
+  const broken = parseBoard('<html><body><h1>Tabule se přestěhovala</h1></body></html>', 'dep');
+  assert.equal(broken.drift, true, 'bez mřížky i názvu stanice je to změna vzhledu');
+  assert.equal(broken.rows.length, 0);
+  assert.equal(broken.matched, 0);
+
+  const real = parseBoard(fixture('praha-dep.html'), 'dep');
+  assert.equal(real.drift, false);
+  assert.equal(real.grid, true);
+  assert.ok(real.matched >= 24, 'uložená stránka má aspoň 24 řádků mřížky');
+  assert.ok(real.rows.length <= real.matched);
 });

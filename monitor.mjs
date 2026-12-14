@@ -25,6 +25,15 @@ function numeric(flag, fallback) {
 const EVERY = numeric('--every', Number(process.env.MONITOR_EVERY || 60));
 /* kiosk posílá tep po každém načtení dat; když se pět minut neozve, je něco špatně */
 const KIOSK_STALE_SEC = 300;
+/* stavy, které tabule posílá v tepu (viz app.js, audioStatusParam) */
+const AUDIO_CZ = {
+  playing: 'hraje',
+  starting: 'spouští se',
+  retrying: 'obnovuje se',
+  failed: 'chyba',
+  blocked: 'blokováno prohlížečem',
+  off: 'vypnuto'
+};
 let fails = 0;
 
 function stamp() {
@@ -39,7 +48,10 @@ async function check() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) {
-      const detail = body && body.source && body.source.error ? ' – ' + body.source.error : '';
+      const src = (body && body.source) || {};
+      const detail = src.error
+        ? ' – ' + src.error
+        : (src.drift ? ' – stránka SŽ má jiný vzhled, data nejdou přečíst' : '');
       throw new Error('health ' + res.status + detail);
     }
     fails = 0;
@@ -47,10 +59,17 @@ async function check() {
     let line = stamp() + '  OK    ' + (source.station || 'tabule') +
       ' · ' + (source.rows == null ? '?' : source.rows) + ' spojů' +
       ' · ' + (source.ms == null ? '?' : source.ms) + ' ms';
+    /* prázdná tabule není výpadek, ale může znamenat, že web SŽ změnil vzhled */
+    if (source.empty) line += '  (zdroj vrací 0 spojů – zkontrolujte, jestli se nezměnil vzhled stránky SŽ)';
     const kiosk = body.kiosk;
     if (kiosk) {
       line += ' · kiosk ' + kiosk.ageSec + ' s';
       if (kiosk.ageSec > KIOSK_STALE_SEC) line += '  (kiosk se dlouho neozval)';
+      /* zvuk je jediná část tabule, kterou z logu nepoznáte – hlídač ji řekne nahlas */
+      if (kiosk.audio) {
+        line += ' · zvuk ' + (AUDIO_CZ[kiosk.audio] || kiosk.audio);
+        if (kiosk.audio === 'failed' || kiosk.audio === 'blocked') line += '  (zkontrolujte zvuk na kiosku)';
+      }
     } else {
       line += ' · kiosk se ještě neozval';
     }

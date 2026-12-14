@@ -1,0 +1,1852 @@
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
+import net from 'node:net';
+import tls from 'node:tls';
+import { createBoardApi } from '../api-core.js';
+import { STATIONS } from '../stations-data.js';
+import { PRICING, calcLicense } from './pricing.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Načtení .env souboru (vlastní parser, bez závislostí)
+function loadEnv() {
+  const envPath = path.join(__dirname, '.env');
+  try {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      let value = trimmed.slice(eqIdx + 1).trim();
+      // Odstranění uvozovek
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      // Env proměnné mají přednost
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+      }
+    }
+    console.log('[ENV] Načten .env soubor');
+  } catch (err) {
+    // .env soubor neexistuje – OK, použijeme env proměnné
+  }
+}
+loadEnv();
+
+const PORT = process.env.PORT || 3000;
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'admin123';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('tabule-session:' + ADMIN_TOKEN).digest('hex');
+const SESSION_MAX_AGE = 86400 * 7;
+const IP_HASH_SECRET = process.env.IP_HASH_SECRET || SESSION_SECRET;
+const BOARD_URL = process.env.BOARD_URL || '';
+const BOARD_SECRET = process.env.BOARD_SECRET || '';
+// Bez sdíleného BOARD_URL/BOARD_SECRET servírujeme tabuli přímo z tohoto serveru.
+const EMBED_BOARD = !BOARD_URL || !BOARD_SECRET;
+const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+
+// Ensure data directory exists (may fail on read-only filesystems like Vercel without KV)
+try {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+} catch (err) {
+  console.warn('[DATA] Cannot create data directory:', err.message, '- use Vercel KV for persistence');
+}
+
+const REGISTRATIONS_FILE = path.join(DATA_DIR, 'registrations.json');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const CONTACTS_FILE = path.join(DATA_DIR, 'contacts.json');
+const IP_EVENTS_FILE = path.join(DATA_DIR, 'ip-events.json');
+const IP_BLOCKS_FILE = path.join(DATA_DIR, 'ip-blocks.json');
+const IP_ALLOWLIST_FILE = path.join(DATA_DIR, 'ip-allowlist.json');
+const ACCOUNT_BLOCKS_FILE = path.join(DATA_DIR, 'account-blocks.json');
+const ACCOUNT_IP_BLOCKS_FILE = path.join(DATA_DIR, 'account-ip-blocks.json');
+const BOARD_LEASES_FILE = path.join(DATA_DIR, 'board-leases.json');
+// Jednorázová licence: 3 tabule za 49 Kč, každá další 19 Kč (viz pricing.js).
+const PAID_ACCOUNT_TTL_DAYS = 3650;
+const PAYMENT_IBAN = (process.env.PAYMENT_IBAN || '').replace(/\s+/g, '');
+const PAYMENT_ACCOUNT_NAME = process.env.PAYMENT_ACCOUNT_NAME || 'Matyáš Kiss';
+const APP_VERSION = '1.4.0';
+const LEASE_TTL_MS = 90000;
+const ALLOWED_STATUS = {
+  registration: ['pending', 'approved', 'active', 'rejected'],
+  contact: ['unread', 'read']
+};
+const SECURITY_AUDIT_FILE = path.join(DATA_DIR, 'security-audit.json');
+const IP_RETENTION_DAYS = 90;
+const IP_EVENT_LIMIT = 5000;
+
+// Podpora Vercel/Redis Cloud (REDIS_URL, nativní protokol) i Upstash/Vercel KV (REST).
+const REDIS_URL = process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL || '';
+// Odvození REST endpointu z REDIS_URL ponecháváme pro případ, že někdo nastaví KV_REST_API_* ručně.
+function deriveKvFromRedisUrl(raw) {
+  if (!raw) return { url: '', token: '' };
+  try {
+    const u = new URL(raw);
+    const host = u.hostname;
+    const token = decodeURIComponent(u.password || u.username || '');
+    if (!host) return { url: '', token: '' };
+    return { url: `https://${host}`, token };
+  } catch {
+    return { url: '', token: '' };
+  }
+}
+const _derived = deriveKvFromRedisUrl(REDIS_URL);
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+// Preferujeme nativní Redis (REDIS_URL), protože Vercel Redis neposkytuje REST endpoint.
+const USE_NATIVE_REDIS = !!REDIS_URL;
+const USE_REST_KV = !USE_NATIVE_REDIS && !!(KV_URL && KV_TOKEN);
+const USE_KV = USE_NATIVE_REDIS || USE_REST_KV;
+console.log('[KV] USE_KV=', USE_KV, 'native=', USE_NATIVE_REDIS, 'rest=', USE_REST_KV, 'URL=', USE_NATIVE_REDIS ? REDIS_URL.replace(/:[^:@]+@/, ':***@') : (KV_URL || '(none)'));
+
+// TLS-based Redis klient (RESP protokol) bez externí závislosti, aby fungoval
+// na Vercelu (node_modules redis se do serverless výstupu nezahrne).
+function parseRedisUrl(raw) {
+  const u = new URL(raw);
+  return {
+    host: u.hostname,
+    port: Number(u.port) || (u.protocol === 'rediss:' ? 6380 : 6379),
+    username: decodeURIComponent(u.username || 'default'),
+    password: decodeURIComponent(u.password || ''),
+    tls: u.protocol === 'rediss:'
+  };
+}
+
+function encodeResp(args) {
+  let s = '*' + args.length + '\r\n';
+  for (const a of args) {
+    const str = String(a);
+    s += '$' + Buffer.byteLength(str, 'utf8') + '\r\n' + str + '\r\n';
+  }
+  return s;
+}
+
+function parseResp(buf, start) {
+  if (start >= buf.length) return null;
+  const type = buf[start];
+  if (type === '+') {
+    const end = buf.indexOf('\r\n', start);
+    return { value: buf.slice(start + 1, end), next: end + 2 };
+  }
+  if (type === '-') {
+    const end = buf.indexOf('\r\n', start);
+    return { error: buf.slice(start + 1, end), next: end + 2 };
+  }
+  if (type === ':') {
+    const end = buf.indexOf('\r\n', start);
+    return { value: parseInt(buf.slice(start + 1, end), 10), next: end + 2 };
+  }
+  if (type === '$') {
+    const end = buf.indexOf('\r\n', start);
+    const len = parseInt(buf.slice(start + 1, end), 10);
+    if (len === -1) return { value: null, next: end + 2 };
+    const s = end + 2;
+    const value = buf.slice(s, s + len);
+    return { value, next: s + len + 2 };
+  }
+  if (type === '*') {
+    const end = buf.indexOf('\r\n', start);
+    const count = parseInt(buf.slice(start + 1, end), 10);
+    if (count === -1) return { value: null, next: end + 2 };
+    let arr = [];
+    let pos = end + 2;
+    for (let k = 0; k < count; k++) {
+      const r = parseResp(buf, pos);
+      if (!r) return null;
+      arr.push(r.value);
+      pos = r.next;
+    }
+    return { value: arr, next: pos };
+  }
+  return null;
+}
+
+async function redisExec(args) {
+  const { host, port, username, password, tls: useTls } = parseRedisUrl(REDIS_URL);
+  return new Promise((resolve, reject) => {
+    const mod = useTls ? tls : net;
+    const opts = useTls ? { host, port, servername: host, rejectUnauthorized: false } : { host, port };
+    const socket = mod.connect(opts);
+    let buf = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; try { socket.destroy(); } catch {} reject(new Error('redis timeout')); }
+    }, 5000);
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { socket.destroy(); } catch {}
+      if (err) reject(err); else resolve(val);
+    };
+    socket.on(useTls ? 'secureConnect' : 'connect', () => {
+      let payload = '';
+      if (password) {
+        payload += encodeResp(username && username !== 'default' ? ['AUTH', username, password] : ['AUTH', password]);
+      }
+      payload += encodeResp(args);
+      payload += encodeResp(['QUIT']);
+      socket.write(payload);
+    });
+    socket.on('data', (chunk) => { buf += chunk.toString('utf8'); });
+    socket.on('end', () => finish(null, buf));
+    socket.on('close', () => { if (!settled) finish(null, buf); });
+    socket.on('error', (err) => finish(err));
+  });
+}
+
+async function kvGet(key) {
+  if (!USE_KV) return null;
+  if (USE_NATIVE_REDIS) {
+    try {
+      const raw = await redisExec(['GET', key]);
+      let pos = 0;
+      if (parseRedisUrl(REDIS_URL).password) {
+        const r0 = parseResp(raw, pos);
+        if (r0) pos = r0.next;
+      }
+      const r = parseResp(raw, pos);
+      if (r && r.error) throw new Error(r.error);
+      if (!r || r.value === null || r.value === undefined) return null;
+      return JSON.parse(r.value);
+    } catch (err) {
+      console.error('[KV] GET error:', err && err.message ? err.message : err);
+      return null;
+    }
+  }
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${KV_TOKEN}` },
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    const data = await res.json();
+    if (data.result) {
+      return JSON.parse(data.result);
+    }
+    return null;
+  } catch (err) {
+    console.error('[KV] GET error:', err.message);
+    return null;
+  }
+}
+
+async function kvSet(key, value) {
+  if (!USE_KV) return false;
+  if (USE_NATIVE_REDIS) {
+    try {
+      const raw = await redisExec(['SET', key, JSON.stringify(value)]);
+      let pos = 0;
+      if (parseRedisUrl(REDIS_URL).password) {
+        const r0 = parseResp(raw, pos);
+        if (r0) pos = r0.next;
+      }
+      const r = parseResp(raw, pos);
+      if (r && r.error) throw new Error(r.error);
+      return r && r.value === 'OK';
+    } catch (err) {
+      console.error('[KV] SET error:', err && err.message ? err.message : err);
+      return false;
+    }
+  }
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(value),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    const data = await res.json();
+    return data.result === 'OK';
+  } catch (err) {
+    console.error('[KV] SET error:', err.message);
+    return false;
+  }
+}
+
+async function readJson(file) {
+  const key = path.basename(file, '.json');
+  if (USE_KV) {
+    const data = await kvGet(key);
+    if (data !== null) return data;
+  }
+  let data = [];
+  try { data = JSON.parse(fs.readFileSync(file, 'utf-8')); } catch { data = []; }
+  if (!data) data = [];
+  // Neprázdné úložiště vrátíme rovnou (pole i objekt, např. sessions)
+  if (typeof data !== 'object' || Object.keys(data).length > 0) return data;
+  // Prázdné registrace → naplnit výchozím adminem ze seed souboru
+  if (key === 'registrations') {
+    try {
+      const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', 'registrations.json'), 'utf-8'));
+      if (Array.isArray(seed) && seed.length > 0) {
+        await writeJson(file, seed);
+        return seed;
+      }
+    } catch {}
+    return [];
+  }
+  return data;
+}
+
+async function writeJson(file, data) {
+  const key = path.basename(file, '.json');
+  if (USE_KV) {
+    const ok = await kvSet(key, data);
+    if (ok) return true;
+  }
+  try {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error('[DATA] Write failed for', file, ':', err.message);
+    return false;
+  }
+}
+
+// ---------- Security: IP logy, blokace, allowlist ----------
+function clientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
+  const real = req.headers['x-real-ip'];
+  if (typeof real === 'string' && real.trim()) return real.trim();
+  return (req.socket && req.socket.remoteAddress) || '';
+}
+
+function hashIp(ip) {
+  if (!ip) return '';
+  return 'v1:' + crypto.createHmac('sha256', IP_HASH_SECRET).update(String(ip)).digest('hex').slice(0, 32);
+}
+
+function normalizeIpHash(value) {
+  const v = String(value || '').trim();
+  if (/^v1:[a-f0-9]{32}$/.test(v)) return v;
+  return v ? hashIp(v) : '';
+}
+
+async function logIpEvent(req, data) {
+  try {
+    const ip = clientIp(req);
+    if (!ip) return;
+    const cookie = req.headers.cookie || '';
+    const match = /(?:^|;\s*)tabule_device=([^;]+)/.exec(cookie);
+    const events = await readJson(IP_EVENTS_FILE);
+    events.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      at: new Date().toISOString(),
+      ipHash: hashIp(ip),
+      country: String(req.headers['x-vercel-ip-country'] || '').slice(0, 8),
+      ua: String(req.headers['user-agent'] || '').slice(0, 180),
+      deviceId: match ? decodeURIComponent(match[1]) : '',
+      event: data.event,
+      email: String(data.email || '').slice(0, 160)
+    });
+    const cutoff = Date.now() - IP_RETENTION_DAYS * 86400000;
+    const pruned = events.filter(e => new Date(e.at).getTime() >= cutoff).slice(-IP_EVENT_LIMIT);
+    await writeJson(IP_EVENTS_FILE, pruned);
+  } catch (err) {
+    console.error('[SECURITY] IP event failed:', err.message);
+  }
+}
+
+async function activeBlockFor(ipHash) {
+  if (!ipHash) return null;
+  const blocks = await readJson(IP_BLOCKS_FILE);
+  const now = Date.now();
+  return blocks.find(b => b.ipHash === ipHash && new Date(b.until).getTime() > now) || null;
+}
+
+async function isAllowlisted(ipHash) {
+  if (!ipHash) return false;
+  return (await readJson(IP_ALLOWLIST_FILE)).some(a => a.ipHash === ipHash);
+}
+
+// Blokace konkrétní IP u konkrétního účtu (jiné zařízení účtu zůstává přístupné).
+async function activeAccountIpBlock(email, ipHash) {
+  if (!email || !ipHash) return null;
+  const e = String(email).trim().toLowerCase();
+  const now = Date.now();
+  return (await readJson(ACCOUNT_IP_BLOCKS_FILE)).find(b =>
+    String(b.email || '').trim().toLowerCase() === e && b.ipHash === ipHash && new Date(b.until).getTime() > now) || null;
+}
+
+async function activeAccountBlock(email) {
+  if (!email) return null;
+  const e = String(email).trim().toLowerCase();
+  const blocks = await readJson(ACCOUNT_BLOCKS_FILE);
+  const now = Date.now();
+  const b = blocks.find(x => String(x.email || '').trim().toLowerCase() === e && new Date(x.until).getTime() > now);
+  if (!b) return null;
+  return b;
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (origin) {
+    try { return new URL(origin).host === host; } catch { return false; }
+  }
+  const sf = req.headers['sec-fetch-site'];
+  if (sf) return sf === 'same-origin';
+  return true;
+}
+
+function sessionFromReq(req) {
+  const cookies = {};
+  const header = req.headers.cookie || '';
+  header.split(';').forEach(pair => {
+    const [key, ...val] = pair.trim().split('=');
+    if (key) cookies[key] = decodeURIComponent(val.join('='));
+  });
+  return verifySession(cookies.tabule_session);
+}
+
+async function pruneLeases() {
+  const leases = await readJson(BOARD_LEASES_FILE);
+  const now = Date.now();
+  const active = leases.filter(l => l && l.lastSeen && (now - new Date(l.lastSeen).getTime()) <= LEASE_TTL_MS);
+  if (active.length !== leases.length) await writeJson(BOARD_LEASES_FILE, active);
+  return active;
+}
+
+async function userLeases(email) {
+  const all = await pruneLeases();
+  return all.filter(l => l.userId === email);
+}
+
+// Kolik tabulí účet smí mít otevřených. Neschválený účet má 0.
+function boardLimitFor(reg) {
+  if (!reg || (reg.status !== 'approved' && reg.status !== 'active')) return 0;
+  const boards = Math.floor(Number(reg.boardLimit) || PRICING.baseBoards);
+  return Math.max(PRICING.baseBoards, Math.min(PRICING.maxSchoolBoards, boards));
+}
+
+// Jednorázová cena licence pro daný účet (za aktuální počet tabulí).
+function licensePriceFor(reg) {
+  if (!reg) return 0;
+  const boards = Math.floor(Number(reg.boardLimit) || PRICING.baseBoards);
+  return calcLicense(boards).total;
+}
+
+function licensePaidFor(reg) {
+  if (!reg) return false;
+  if (reg.licensePaidAt) return true;
+  // Staré měsíční účty považujeme za zaplacené do vypršení paidUntil.
+  return !!(reg.paidUntil && new Date(reg.paidUntil).getTime() > Date.now());
+}
+
+function licenseSummary(reg) {
+  const boards = boardLimitFor(reg) || Math.max(PRICING.baseBoards, Math.floor(Number(reg.boardLimit) || PRICING.baseBoards));
+  const price = calcLicense(boards);
+  return {
+    boards,
+    list: price.list,
+    total: price.total,
+    discount: price.discount,
+    rate: price.rate,
+    perBoard: price.perBoard,
+    paid: licensePaidFor(reg),
+    paidAt: reg.licensePaidAt || null,
+    paidPrice: Math.max(0, Number(reg.licensePrice) || 0)
+  };
+}
+
+function publicUser(reg) {
+  return {
+    firstName: reg.firstName,
+    lastName: reg.lastName,
+    email: reg.email,
+    role: reg.role,
+    plan: reg.plan || 'individual',
+    boardLimit: boardLimitFor(reg)
+  };
+}
+
+async function logSecurityAudit(action, ipHash, detail) {
+  try {
+    const list = await readJson(SECURITY_AUDIT_FILE);
+    list.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      at: new Date().toISOString(),
+      action,
+      ipHash,
+      detail: String(detail || '').slice(0, 300)
+    });
+    await writeJson(SECURITY_AUDIT_FILE, list.slice(-1000));
+  } catch (err) {
+    console.error('[SECURITY] audit failed:', err.message);
+  }
+}
+
+function blockResponse(res, block, kind) {
+  const untilDate = new Date(block.until);
+  const untilText = untilDate.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const prefix = block.message ? block.message + ' · ' : '';
+  const subject = kind === 'account' ? 'Přístup k tomuto účtu je dočasně pozastaven' : 'Přístup z této IP je dočasně pozastaven';
+  const seconds = Math.max(1, Math.ceil((untilDate.getTime() - Date.now()) / 1000));
+  res.setHeader('Retry-After', String(seconds));
+  res.setHeader('Cache-Control', 'no-store');
+  return jsonResponse(res, 429, {
+    error: prefix + subject + ' do ' + untilText + '.',
+    blocked: true,
+    message: block.message || '',
+    until: block.until
+  });
+}
+
+// ---------- Sessions (stateless, podepsaná cookie) ----------
+// Session se neukládá do souboru ani do KV; podepisuje se HMACem.
+// Přihlášení proto funguje i na Vercelu bez zapisovatelného úložiště.
+function signSession(email) {
+  const payload = Buffer.from(JSON.stringify({ email, exp: Date.now() + SESSION_MAX_AGE * 1000 }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return payload + '.' + sig;
+}
+
+function verifySession(token) {
+  if (typeof token !== 'string' || !token) return null;
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || typeof data.email !== 'string' || typeof data.exp !== 'number') return null;
+    if (data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function parseBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 1e6) reject(new Error('Too large')); });
+    req.on('end', () => {
+      try { resolve(JSON.parse(body)); }
+      catch { resolve({}); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function jsonResponse(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  res.end(JSON.stringify(data));
+}
+
+// Proxy for /tabule and board API -> BOARD_URL (samostatně nasazená tabule).
+function proxyToBoard(req, res, targetPath) {
+  if (!BOARD_URL) {
+    res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('BOARD_URL není nastavena.');
+    return;
+  }
+  let target;
+  try { target = new URL(targetPath, BOARD_URL); }
+  catch { res.writeHead(400); res.end('Neplatná cesta'); return; }
+  const mod = target.protocol === 'https:' ? https : http;
+  const headers = { ...req.headers };
+  delete headers.host;
+  delete headers.connection;
+  if (BOARD_SECRET) headers['x-board-secret'] = BOARD_SECRET;
+  const proxyReq = mod.request(target, { method: req.method, headers }, (proxyRes) => {
+    const statusCode = proxyRes.statusCode || 502;
+    const contentType = String(proxyRes.headers['content-type'] || '');
+    const isBoardDocument = target.pathname === '/' || target.pathname === '/index.html' || target.pathname.endsWith('/');
+    if (isBoardDocument && contentType.includes('text/html')) {
+      let body = '';
+      proxyRes.setEncoding('utf8');
+      proxyRes.on('data', chunk => { body += chunk; });
+      proxyRes.on('end', () => {
+        const injected = injectBoardFix(body);
+        const headers = { ...proxyRes.headers };
+        headers['content-length'] = Buffer.byteLength(injected);
+        res.writeHead(statusCode, headers);
+        res.end(injected);
+      });
+      return;
+    }
+    res.writeHead(statusCode, proxyRes.headers);
+    proxyRes.pipe(res);
+  });
+  proxyReq.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Proxy chyba: ' + err.message);
+    }
+  });
+  req.pipe(proxyReq);
+}
+
+// ---------- Vlastní tabule (když není BOARD_URL/BOARD_SECRET) ----------
+const BOARD_PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+async function fetchBoardText(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      'Accept': 'text/html,application/xhtml+xml',
+      'Accept-Language': 'cs-CZ,cs;q=0.9'
+    }
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.text();
+}
+
+const boardApi = createBoardApi({ stations: STATIONS, fetchText: fetchBoardText });
+
+const BOARD_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
+};
+
+function injectBoardFix(html) {
+  if (typeof html !== 'string' || !html.includes('</head>')) return html;
+  // Pouze CSS: oprava neviditelného textu v okně limitu a skrytí badge v rohu.
+  const style = '<style id="tabule-board-fix">#leaseModal,#leaseModal h2,#leaseModal p,#leaseModal span{color:#111}#leaseModal button{color:#fff}#leaseBadge{display:none!important}</style>';
+  return html.replace('</head>', style + '</head>');
+}
+
+function serveBoardFile(req, res, subPath) {
+  let relativePath;
+  try {
+    relativePath = decodeURIComponent(subPath).replace(/^\/+/, '');
+  } catch {
+    res.writeHead(400); res.end('Bad request'); return;
+  }
+  if (!relativePath) relativePath = 'index.html';
+  if (relativePath.includes('..') || relativePath.includes('\\') || relativePath.includes('\0')) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  const filePath = path.join(BOARD_PUBLIC_DIR, relativePath);
+  if (!filePath.startsWith(BOARD_PUBLIC_DIR + path.sep)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found'); return; }
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.html' && (relativePath === '' || relativePath === 'index.html')) {
+      const body = injectBoardFix(data.toString('utf8'));
+      res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
+      res.end(body);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': BOARD_TYPES[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
+// Veřejné soubory prezentace. Všechno ostatní (server.mjs, seed, data, .env, tests)
+// se nikdy nevydává – jinak by šel stáhnout zdroják i hash hesla admina.
+const PUBLIC_FILES = new Set(['index.html', 'admin.html', 'ucet.html', 'script.js', 'pricing.js', 'pricing-ui.js', 'favicon.ico', 'manifest.webmanifest', 'sitemap.xml', 'robots.txt', 'changelog.html', 'stats.html']);
+const PUBLIC_DIRS = ['css/', 'assets/', 'img/', 'images/', 'fonts/', 'avatars/'];
+
+function serveStatic(req, res) {
+  let urlPath = req.url.split('?')[0];
+  if (urlPath === '/' || urlPath.endsWith('/')) {
+    urlPath = urlPath + 'index.html';
+  }
+  // Hezká adresa účtu bez .html
+  if (urlPath === '/ucet') urlPath = '/ucet.html';
+  let relativePath;
+  try {
+    relativePath = decodeURIComponent(urlPath).replace(/^\/+/, '');
+  } catch {
+    res.writeHead(400); res.end('Bad request'); return;
+  }
+  if (relativePath.includes('..') || relativePath.includes('\\') || relativePath.includes('\0')) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  const isPublic = PUBLIC_FILES.has(relativePath) || PUBLIC_DIRS.some(dir => relativePath.startsWith(dir));
+  if (!isPublic) {
+    res.writeHead(404); res.end('Not found'); return;
+  }
+  const filePath = path.join(__dirname, relativePath);
+  const ext = path.extname(filePath).toLowerCase();
+  const mimeTypes = {
+    '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
+    '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg',
+    '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json'
+  };
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404); res.end('Not found'); return;
+    }
+    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+
+  // CORS preflight
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    });
+    res.end();
+    return;
+  }
+
+  // CSRF token endpoint
+  if (url.pathname === '/api/csrf-token' && req.method === 'GET') {
+    const token = generateCsrfToken();
+    setCookie(res, 'csrf_token', token, { httpOnly: false, sameSite: 'Strict', maxAge: 3600 });
+    return jsonResponse(res, 200, { csrfToken: token });
+  }
+
+  // API routes
+  if (url.pathname === '/api/register' && req.method === 'POST') {
+    const registerIpHash = hashIp(clientIp(req));
+    const registerAllowed = await isAllowlisted(registerIpHash);
+    const registerBlock = registerAllowed ? null : await activeBlockFor(registerIpHash);
+    if (registerBlock) return blockResponse(res, registerBlock);
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const { errors, data } = validateRegistration(body);
+
+    if (errors.length > 0) {
+      return jsonResponse(res, 400, { error: errors.join(', ') });
+    }
+
+    const { firstName, lastName, email, source, role, message, password, plan } = data;
+
+    const regAccountBlock = registerAllowed ? null : await activeAccountBlock(email);
+    if (regAccountBlock) return blockResponse(res, regAccountBlock, 'account');
+
+    const registrations = await readJson(REGISTRATIONS_FILE);
+    // Check if email already exists
+    if (registrations.some(r => r.email === email)) {
+      return jsonResponse(res, 400, { error: 'Email je již registrován' });
+    }
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      firstName, lastName, email, source, role, message,
+      passwordHash: password ? hashPassword(password) : null,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+      plan,
+      boardLimit: null,
+      licensePaidAt: null,
+      licensePrice: null,
+      payments: []
+    };
+    registrations.push(entry);
+    const saved = await writeJson(REGISTRATIONS_FILE, registrations);
+    if (!saved) {
+      return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
+    }
+    await logIpEvent(req, { event: 'register', email });
+
+    // Po registraci rovnou přihlásíme – uživatel nemusí znovu opisovat heslo.
+    if (!parseCookies(req).tabule_device) {
+      setCookie(res, 'tabule_device', crypto.randomBytes(16).toString('base64url'), {
+        httpOnly: true, secure: IS_PROD, sameSite: 'Lax', maxAge: 86400 * 365
+      });
+    }
+    setCookie(res, 'tabule_session', signSession(entry.email), {
+      httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE
+    });
+    return jsonResponse(res, 200, { success: true, message: 'Registrace uložena', id: entry.id, user: publicUser(entry), autoLogin: true });
+  }
+
+  if (url.pathname === '/api/access-status' && req.method === 'GET') {
+    const ipHash = hashIp(clientIp(req));
+    const allowed = await isAllowlisted(ipHash);
+    const block = allowed ? null : await activeBlockFor(ipHash);
+    res.setHeader('Cache-Control', 'no-store');
+    return jsonResponse(res, 200, {
+      blocked: !!block,
+      message: block ? (block.message || '') : '',
+      until: block ? block.until : null
+    });
+  }
+
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    const loginIpHash = hashIp(clientIp(req));
+    const loginAllowed = await isAllowlisted(loginIpHash);
+    const loginBlock = loginAllowed ? null : await activeBlockFor(loginIpHash);
+    if (loginBlock) return blockResponse(res, loginBlock);
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const email = sanitize(body.email || '');
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email || !password) {
+      return jsonResponse(res, 400, { error: 'Chybí email nebo heslo' });
+    }
+
+    const accountBlock = loginAllowed ? null : await activeAccountBlock(email);
+    if (accountBlock) {
+      await logIpEvent(req, { event: 'login_blocked_account', email });
+      return blockResponse(res, accountBlock, 'account');
+    }
+
+    await logIpEvent(req, { event: 'login_attempt', email });
+
+    const registrations = await readJson(REGISTRATIONS_FILE);
+    const user = registrations.find(r => r.email === email);
+    const loginIpBlock = await activeAccountIpBlock(email, hashIp(clientIp(req)));
+    if (loginIpBlock) {
+      await logIpEvent(req, { event: 'login_blocked_ip', email });
+      return blockResponse(res, loginIpBlock);
+    }
+    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      await logIpEvent(req, { event: 'login_fail', email });
+      return jsonResponse(res, 401, { error: 'Nesprávný email nebo heslo' });
+    }
+
+    await logIpEvent(req, { event: 'login_ok', email: user.email });
+    if (!parseCookies(req).tabule_device) {
+      setCookie(res, 'tabule_device', crypto.randomBytes(16).toString('base64url'), {
+        httpOnly: true, secure: IS_PROD, sameSite: 'Lax', maxAge: 86400 * 365
+      });
+    }
+    const token = signSession(user.email);
+    setCookie(res, 'tabule_session', token, { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: SESSION_MAX_AGE });
+    return jsonResponse(res, 200, {
+      success: true,
+      user: publicUser(user)
+    });
+  }
+
+  // Logout endpoint
+  if (url.pathname === '/api/logout' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 0 });
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Current user endpoint
+  if (url.pathname === '/api/me' && req.method === 'GET') {
+    const cookies = parseCookies(req);
+    const session = verifySession(cookies.tabule_session);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const registrations = await readJson(REGISTRATIONS_FILE);
+    const user = registrations.find(r => r.email === session.email);
+    if (!user) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    return jsonResponse(res, 200, { user: publicUser(user), openBoardOnVisit: !!user.openBoardOnVisit, status: user.status, boardLimit: boardLimitFor(user) });
+  }
+
+  // ---------- Veřejné statistiky (bez autentizace) ----------
+  if (url.pathname === '/api/stats' && req.method === 'GET') {
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const leases = await pruneLeases();
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return jsonResponse(res, 200, {
+      users: regs.length,
+      approved: regs.filter(r => r.status === 'approved' || r.status === 'active').length,
+      pending: regs.filter(r => r.status === 'pending').length,
+      openBoards: leases.length,
+      stations: 2689
+    });
+  }
+
+  // ---------- Účet uživatele: přehled, nastavení, uvolnění tabule ----------
+  if (url.pathname === '/api/account' && req.method === 'GET') {
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leases = await userLeases(reg.email);
+    const events = await readJson(IP_EVENTS_FILE);
+    const key = String(reg.email || '').trim().toLowerCase();
+    const byIp = new Map();
+    for (const e of events) {
+      if (!e.ipHash || String(e.email || '').trim().toLowerCase() !== key) continue;
+      let ip = byIp.get(e.ipHash);
+      if (!ip) { ip = { ipHash: e.ipHash, events: 0, lastAt: e.at }; byIp.set(e.ipHash, ip); }
+      ip.events++;
+      if (new Date(e.at).getTime() > new Date(ip.lastAt).getTime()) ip.lastAt = e.at;
+    }
+    const ips = [...byIp.values()]
+      .sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt))
+      .slice(0, 10);
+    res.setHeader('Cache-Control', 'no-store');
+    return jsonResponse(res, 200, {
+      user: publicUser(reg),
+      status: reg.status,
+      createdAt: reg.createdAt,
+      plan: reg.plan || 'individual',
+      boardLimit: boardLimitFor(reg),
+      license: licenseSummary(reg),
+      payments: (Array.isArray(reg.payments) ? reg.payments : []).slice(-24).reverse(),
+      leases: leases.map(l => ({ id: l.id, ua: l.ua || '', createdAt: l.createdAt, lastSeen: l.lastSeen })),
+      avatarUrl: reg.avatarUrl || null,
+      bio: reg.bio || '',
+      favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
+      boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
+      openBoardOnVisit: !!reg.openBoardOnVisit,
+      ips
+    });
+  }
+
+  if (url.pathname === '/api/account/profile' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const firstName = sanitize(body.firstName || '');
+    const lastName = sanitize(body.lastName || '');
+    const errors = [];
+    if (firstName.length < 2 || firstName.length > 50) errors.push('Jméno musí mít 2–50 znaků');
+    if (lastName.length < 2 || lastName.length > 50) errors.push('Příjmení musí mít 2–50 znaků');
+    if (errors.length) return jsonResponse(res, 400, { error: errors.join(', ') });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.firstName = firstName;
+    reg.lastName = lastName;
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-profile', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true, user: publicUser(reg) });
+  }
+
+  // Avatar: výběr z knihovny nebo nahrání vlastního (base64, max ~200 KB)
+  if (url.pathname === '/api/account/avatar' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : '';
+    const avatarData = typeof body.avatar === 'string' ? body.avatar.trim() : '';
+    if (avatarUrl) {
+      if (!/^avatars\/avatar[1-6]\.jpg$/.test(avatarUrl) && !/^https?:\/\//.test(avatarUrl)) {
+        return jsonResponse(res, 400, { error: 'Neplatná URL avataru.' });
+      }
+      reg.avatarUrl = avatarUrl;
+    } else if (avatarData) {
+      if (!/^data:image\/(png|jpe?g|webp|gif);base64,/.test(avatarData)) {
+        return jsonResponse(res, 400, { error: 'Avatar musí být obrázek (PNG/JPEG/WebP/GIF).' });
+      }
+      if (avatarData.length > 280000) {
+        return jsonResponse(res, 400, { error: 'Avatar je příliš velký (max ~200 KB).' });
+      }
+      reg.avatarUrl = avatarData;
+    } else {
+      reg.avatarUrl = null;
+    }
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-avatar', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true, avatarUrl: reg.avatarUrl });
+  }
+
+  // Bio
+  if (url.pathname === '/api/account/bio' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const bio = sanitize(body.bio || '');
+    if (bio.length > 500) return jsonResponse(res, 400, { error: 'Bio může mít nejvýše 500 znaků.' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.bio = bio;
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-bio', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Export osobních dat (GDPR)
+  if (url.pathname === '/api/account/export' && req.method === 'GET') {
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leases = await userLeases(reg.email);
+    const events = await readJson(IP_EVENTS_FILE);
+    const key = String(reg.email || '').trim().toLowerCase();
+    const myEvents = events.filter(e => String(e.email || '').trim().toLowerCase() === key);
+    const exportData = {
+      exportedAt: new Date().toISOString(),
+      user: {
+        firstName: reg.firstName, lastName: reg.lastName, email: reg.email,
+        role: reg.role, plan: reg.plan || 'individual', status: reg.status,
+        createdAt: reg.createdAt, bio: reg.bio || '', avatarUrl: reg.avatarUrl || null
+      },
+      boards: { limit: boardLimitFor(reg), leases: leases.map(l => ({ id: l.id, ua: l.ua, createdAt: l.createdAt, lastSeen: l.lastSeen })) },
+      payments: Array.isArray(reg.payments) ? reg.payments : [],
+      license: licenseSummary(reg),
+      favoriteStations: Array.isArray(reg.favoriteStations) ? reg.favoriteStations : [],
+      boardSettings: (reg.boardSettings && typeof reg.boardSettings === 'object') ? reg.boardSettings : {},
+      ipEvents: myEvents.map(e => ({ at: e.at, event: e.event, ipHash: e.ipHash }))
+    };
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename="tabule-ucet-export.json"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(JSON.stringify(exportData, null, 2));
+  }
+
+  // Smazání účtu (s potvrzením heslem)
+  if (url.pathname === '/api/account/delete' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const password = typeof body.password === 'string' ? body.password : '';
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const idx = regs.findIndex(r => r.email === session.email);
+    if (idx === -1) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const reg = regs[idx];
+    if (reg.passwordHash && !verifyPassword(password, reg.passwordHash)) {
+      return jsonResponse(res, 400, { error: 'Nesprávné heslo.' });
+    }
+    // Uvolnit všechny tabule uživatele
+    const allLeases = await pruneLeases();
+    await writeJson(BOARD_LEASES_FILE, allLeases.filter(l => l.userId !== session.email));
+    // Odstranit registraci
+    regs.splice(idx, 1);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-delete', hashIp(clientIp(req)), session.email);
+    setCookie(res, 'tabule_session', '', { httpOnly: true, secure: IS_PROD, sameSite: 'Strict', maxAge: 0 });
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Oblíbené stanice
+  if (url.pathname === '/api/account/favorites' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const action = body.action === 'remove' ? 'remove' : 'add';
+    const station = sanitize(body.station || '').slice(0, 120);
+    if (!station) return jsonResponse(res, 400, { error: 'Chybí název stanice.' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    if (!Array.isArray(reg.favoriteStations)) reg.favoriteStations = [];
+    if (action === 'add') {
+      if (!reg.favoriteStations.includes(station)) reg.favoriteStations.push(station);
+      if (reg.favoriteStations.length > 50) reg.favoriteStations = reg.favoriteStations.slice(-50);
+    } else {
+      reg.favoriteStations = reg.favoriteStations.filter(s => s !== station);
+    }
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    return jsonResponse(res, 200, { success: true, favoriteStations: reg.favoriteStations });
+  }
+
+  // Nastavení tabulí
+  if (url.pathname === '/api/account/board-settings' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const settings = (body.settings && typeof body.settings === 'object') ? body.settings : {};
+    const clean = {};
+    if (typeof settings.sound === 'boolean') clean.sound = settings.sound;
+    if (typeof settings.kiosk === 'boolean') clean.kiosk = settings.kiosk;
+    if (typeof settings.fontSize === 'string' && ['small','medium','large'].includes(settings.fontSize)) clean.fontSize = settings.fontSize;
+    if (typeof settings.theme === 'string' && ['dark','light','auto'].includes(settings.theme)) clean.theme = settings.theme;
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.boardSettings = Object.assign({}, reg.boardSettings || {}, clean);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    return jsonResponse(res, 200, { success: true, boardSettings: reg.boardSettings });
+  }
+
+  if (url.pathname === '/api/account/password' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    if (!reg.passwordHash) return jsonResponse(res, 400, { error: 'Účet nemá nastavené heslo – napište na matyas.kiss@outlook.cz.' });
+    if (!verifyPassword(currentPassword, reg.passwordHash)) {
+      await logIpEvent(req, { event: 'password_change_fail', email: reg.email });
+      return jsonResponse(res, 400, { error: 'Současné heslo není správné.' });
+    }
+    if (newPassword.length < 6) return jsonResponse(res, 400, { error: 'Nové heslo musí mít alespoň 6 znaků.' });
+    if (newPassword.length > 100) return jsonResponse(res, 400, { error: 'Nové heslo je příliš dlouhé.' });
+    if (newPassword === currentPassword) return jsonResponse(res, 400, { error: 'Nové heslo se musí lišit od současného.' });
+    reg.passwordHash = hashPassword(newPassword);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-password', hashIp(clientIp(req)), reg.email);
+    await logIpEvent(req, { event: 'password_change', email: reg.email });
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Přepínač automatického otevření tabule při návštěvě prezentace
+  if (url.pathname === '/api/account/board-redirect' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    reg.openBoardOnVisit = !!body.enabled;
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-board-redirect', hashIp(clientIp(req)), session.email);
+    return jsonResponse(res, 200, { success: true, openBoardOnVisit: reg.openBoardOnVisit });
+  }
+
+  if (url.pathname === '/api/account/release-board' && req.method === 'POST') {
+    if (!validateCsrf(req)) return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : '';
+    if (!leaseId) return jsonResponse(res, 400, { error: 'Chybí leaseId' });
+    const all = await pruneLeases();
+    const owned = all.some(l => l.id === leaseId && l.userId === session.email);
+    if (!owned) return jsonResponse(res, 404, { error: 'Tabule nebyla nalezena.' });
+    await writeJson(BOARD_LEASES_FILE, all.filter(l => !(l.id === leaseId && l.userId === session.email)));
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    const mine = await userLeases(session.email);
+    return jsonResponse(res, 200, { success: true, active: mine.length, limit: boardLimitFor(reg) });
+  }
+
+  if (url.pathname === '/api/contact' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const { errors, data } = validateContact(body);
+
+    if (errors.length > 0) {
+      return jsonResponse(res, 400, { error: errors.join(', ') });
+    }
+
+    const { name, email, message } = data;
+
+    const contacts = await readJson(CONTACTS_FILE);
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name, email, message,
+      createdAt: new Date().toISOString(),
+      status: 'unread'
+    };
+    contacts.push(entry);
+    const saved = await writeJson(CONTACTS_FILE, contacts);
+    if (!saved) {
+      return jsonResponse(res, 500, { error: 'Úložiště není dostupné. Na Vercelu nastavte Vercel KV (KV_REST_API_URL, KV_REST_API_TOKEN) v Environment Variables.' });
+    }
+
+    return jsonResponse(res, 200, { success: true, message: 'Zpráva odeslána' });
+  }
+
+  // Objednávka licence bez platební brány. Cena se vždy počítá na serveru.
+  if (url.pathname === '/api/order' && req.method === 'POST') {
+    if (!validateCsrf(req)) {
+      return jsonResponse(res, 403, { error: 'CSRF token neplatný nebo chybí' });
+    }
+    const body = await parseBody(req);
+    const name = sanitize(body.name);
+    const email = sanitize(body.email).toLowerCase();
+    const schoolName = sanitize(body.schoolName);
+    const ico = sanitize(body.ico).replace(/\s+/g, '');
+    const note = sanitize(body.note).slice(0, 600);
+    const plan = body.plan === 'school' ? 'school' : 'individual';
+    const boards = Math.floor(Number(body.boards) || 0);
+    if (name.length < 2) return jsonResponse(res, 400, { error: 'Vyplň jméno.' });
+    if (!isValidEmail(email)) return jsonResponse(res, 400, { error: 'Vyplň platný e-mail.' });
+    if (boards < PRICING.baseBoards || boards > 100) {
+      return jsonResponse(res, 400, { error: 'Počet tabulí musí být ' + PRICING.baseBoards + '–100.' });
+    }
+    if (plan === 'school' && schoolName.length < 2) {
+      return jsonResponse(res, 400, { error: 'U školní objednávky vyplň název školy.' });
+    }
+    if (ico && !/^\d{8}$/.test(ico)) return jsonResponse(res, 400, { error: 'IČO má 8 číslic.' });
+
+    const price = calcLicense(boards);
+    const orders = await readJson(ORDERS_FILE);
+    const sequence = String(orders.length + 1).padStart(3, '0');
+    const orderNumber = 'TAB-' + new Date().getFullYear() + '-' + sequence;
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      orderNumber, name, email, plan, boards, schoolName, ico, note,
+      price, status: 'new', createdAt: new Date().toISOString()
+    };
+    orders.push(entry);
+    const saved = await writeJson(ORDERS_FILE, orders);
+    if (!saved) return jsonResponse(res, 500, { error: 'Objednávku teď nejde uložit, napiš na matyas.kiss@outlook.cz.' });
+
+    // Objednávka se objeví i mezi zprávami v administraci, aby se neztratila.
+    const contacts = await readJson(CONTACTS_FILE);
+    contacts.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name,
+      email,
+      message: `Objednávka ${orderNumber}: ${boards} tabulí za ${price.total} Kč (${plan === 'school' ? 'škola' : 'jednotlivec'}).`
+        + (schoolName ? ` Škola: ${schoolName}${ico ? ', IČO ' + ico : ''}.` : '')
+        + (note ? ` Poznámka: ${note}` : ''),
+      createdAt: entry.createdAt,
+      status: 'unread'
+    });
+    await writeJson(CONTACTS_FILE, contacts);
+
+    const payment = PAYMENT_IBAN ? {
+      iban: PAYMENT_IBAN,
+      accountName: PAYMENT_ACCOUNT_NAME,
+      amount: price.total,
+      variableSymbol: orderNumber.replace(/\D/g, '').slice(-8),
+      spayd: `SPD*1.0*ACC:${PAYMENT_IBAN}*AM:${price.total}.00*CC:CZK*X-VS:${orderNumber.replace(/\D/g, '').slice(-8)}*MSG:Tabule licence ${boards} tabuli`
+    } : null;
+    return jsonResponse(res, 200, { success: true, orderNumber, boards, price, payment, email });
+  }
+
+  // Admin auth check
+  function checkAdmin(req) {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const given = Buffer.from(token);
+    const expected = Buffer.from(ADMIN_TOKEN);
+    if (given.length !== expected.length) return false;
+    return crypto.timingSafeEqual(given, expected);
+  }
+
+  // Password hashing
+  function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
+    return salt + ':' + hash;
+  }
+
+  function verifyPassword(password, stored) {
+    if (!stored) return false;
+    const [salt, hash] = stored.split(':');
+    const verifyHash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
+    return hash === verifyHash;
+  }
+
+  // Cookie helpers
+  function parseCookies(req) {
+    const cookies = {};
+    const header = req.headers.cookie || '';
+    header.split(';').forEach(pair => {
+      const [key, ...val] = pair.trim().split('=');
+      if (key) cookies[key] = decodeURIComponent(val.join('='));
+    });
+    return cookies;
+  }
+
+  function setCookie(res, name, value, options = {}) {
+    const parts = [`${name}=${encodeURIComponent(value)}`];
+    if (options.httpOnly) parts.push('HttpOnly');
+    if (options.secure) parts.push('Secure');
+    parts.push(`SameSite=${options.sameSite || 'Strict'}`);
+    parts.push(`Path=${options.path || '/'}`);
+    if (options.maxAge) parts.push(`Max-Age=${options.maxAge}`);
+    // Zachovat už nastavené cookies (device + session v jednom requestu)
+    const previous = res.getHeader('Set-Cookie');
+    const list = Array.isArray(previous) ? previous.slice() : (previous ? [previous] : []);
+    list.push(parts.join('; '));
+    res.setHeader('Set-Cookie', list);
+  }
+
+  function generateCsrfToken() {
+    return crypto.randomBytes(32).toString('hex');
+  }
+
+  function validateCsrf(req) {
+    const cookies = parseCookies(req);
+    const headerToken = req.headers['x-csrf-token'];
+    return cookies.csrf_token && headerToken && cookies.csrf_token === headerToken;
+  }
+
+  // Server-side validace a sanitizace
+  function sanitize(str) {
+    if (typeof str !== 'string') return '';
+    return str.trim().replace(/<[^>]*>/g, '').slice(0, 1000);
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  function validateRegistration(body) {
+    const errors = [];
+    const firstName = sanitize(body.firstName);
+    const lastName = sanitize(body.lastName);
+    const email = sanitize(body.email);
+    const source = sanitize(body.source || 'neuvedeno');
+    const role = sanitize(body.role || 'neuvedeno');
+    const message = sanitize(body.message || '');
+    const password = typeof body.password === 'string' ? body.password : '';
+    const plan = body.plan === 'school' ? 'school' : 'individual';
+
+    if (!firstName || firstName.length < 2) errors.push('Jméno musí mít alespoň 2 znaky');
+    if (firstName.length > 50) errors.push('Jméno je příliš dlouhé');
+    if (!lastName || lastName.length < 2) errors.push('Příjmení musí mít alespoň 2 znaky');
+    if (lastName.length > 50) errors.push('Příjmení je příliš dlouhé');
+    if (!email) errors.push('Email je povinný');
+    if (!isValidEmail(email)) errors.push('Neplatný formát emailu');
+    if (source.length > 50) errors.push('Zdroj je příliš dlouhý');
+    if (role.length > 50) errors.push('Role je příliš dlouhá');
+    if (message.length > 500) errors.push('Poznámka je příliš dlouhá (max 500 znaků)');
+    if (!password) errors.push('Heslo je povinné');
+    else if (password.length < 6) errors.push('Heslo musí mít alespoň 6 znaků');
+    else if (password.length > 100) errors.push('Heslo je příliš dlouhé');
+
+    return { errors, data: { firstName, lastName, email, source, role, message, password, plan } };
+  }
+
+  function validateContact(body) {
+    const errors = [];
+    const name = sanitize(body.name);
+    const email = sanitize(body.email);
+    const message = sanitize(body.message);
+
+    if (!name || name.length < 2) errors.push('Jméno musí mít alespoň 2 znaky');
+    if (name.length > 100) errors.push('Jméno je příliš dlouhé');
+    if (!email) errors.push('Email je povinný');
+    if (!isValidEmail(email)) errors.push('Neplatný formát emailu');
+    if (!message || message.length < 5) errors.push('Zpráva musí mít alespoň 5 znaků');
+    if (message.length > 2000) errors.push('Zpráva je příliš dlouhá (max 2000 znaků)');
+
+    return { errors, data: { name, email, message } };
+  }
+
+  if (url.pathname === '/api/admin/registrations' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const events = await readJson(IP_EVENTS_FILE);
+    const ipBlocks = await readJson(ACCOUNT_IP_BLOCKS_FILE);
+    const now = Date.now();
+    const safe = regs.map(({ passwordHash, ...rest }) => {
+      const key = String(rest.email || '').trim().toLowerCase();
+      const byIp = new Map();
+      for (const e of events) {
+        if (!e.ipHash || String(e.email || '').trim().toLowerCase() !== key) continue;
+        let ip = byIp.get(e.ipHash);
+        if (!ip) { ip = { ipHash: e.ipHash, events: 0, firstAt: e.at, lastAt: e.at }; byIp.set(e.ipHash, ip); }
+        ip.events++;
+        if (new Date(e.at).getTime() > new Date(ip.lastAt).getTime()) ip.lastAt = e.at;
+        if (new Date(e.at).getTime() < new Date(ip.firstAt).getTime()) ip.firstAt = e.at;
+      }
+      const ips = [...byIp.values()].map(ip => {
+        const block = ipBlocks.find(b => String(b.email || '').trim().toLowerCase() === key
+          && b.ipHash === ip.ipHash && new Date(b.until).getTime() > now);
+        return { ...ip, blockedUntil: block ? block.until : null };
+      }).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+      return { ...rest, ips };
+    });
+    return jsonResponse(res, 200, safe);
+  }
+
+  if (url.pathname === '/api/admin/contacts' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    return jsonResponse(res, 200, await readJson(CONTACTS_FILE));
+  }
+
+  if (url.pathname === '/api/admin/stats' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const conts = await readJson(CONTACTS_FILE);
+    const events = await readJson(IP_EVENTS_FILE);
+    const leases = await pruneLeases();
+    const audit = await readJson(SECURITY_AUDIT_FILE);
+    const now = Date.now();
+    const weekAgo = now - 7 * 86400000;
+    const orders = await readJson(ORDERS_FILE);
+    const activeAccounts = regs.filter(r => r.status === 'approved' || r.status === 'active');
+    const paidActive = activeAccounts.filter(licensePaidFor);
+    const licenseValue = activeAccounts.reduce((sum, r) => sum + licensePriceFor(r), 0);
+    const revenue = regs.reduce((sum, r) => sum + (Array.isArray(r.payments) ? r.payments : [])
+      .reduce((a, p) => a + (Number(p.amount) || 0), 0), 0);
+    const ordersRevenue = orders.filter(o => o.status === 'paid')
+      .reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+    const logins = events.filter(e => e.event === 'login_ok');
+    const dailyLogins = [];
+    for (let i = 6; i >= 0; i--) {
+      const key = new Date(now - i * 86400000).toISOString().slice(0, 10);
+      dailyLogins.push({ date: key, count: logins.filter(e => String(e.at).slice(0, 10) === key).length });
+    }
+    const recentLogins = logins
+      .filter(e => new Date(e.at).getTime() >= weekAgo)
+      .sort((a, b) => new Date(b.at) - new Date(a.at))
+      .slice(0, 12)
+      .map(e => ({ email: e.email || '', at: e.at, country: e.country || '' }));
+    return jsonResponse(res, 200, {
+      totalRegistrations: regs.length,
+      totalContacts: conts.length,
+      pendingRegistrations: regs.filter(r => r.status === 'pending').length,
+      activeAccounts: activeAccounts.length,
+      rejectedRegistrations: regs.filter(r => r.status === 'rejected').length,
+      unreadContacts: conts.filter(c => c.status === 'unread').length,
+      schoolAccounts: regs.filter(r => r.plan === 'school').length,
+      schoolBoards: regs.filter(r => r.plan === 'school').reduce((s, r) => s + (Number(r.boardLimit) || 0), 0),
+      licenseValue,
+      revenue,
+      ordersRevenue,
+      newOrders: orders.filter(o => o.status === 'new').length,
+      paidOrders: orders.filter(o => o.status === 'paid').length,
+      paidAccounts: paidActive.length,
+      unpaidActive: activeAccounts.length - paidActive.length,
+      activeBoards: leases.length,
+      logins7d: logins.filter(e => new Date(e.at).getTime() >= weekAgo).length,
+      dailyLogins,
+      recentLogins,
+      recentAudit: audit.slice(-12).reverse(),
+      health: {
+        uptimeSec: Math.round(process.uptime()),
+        node: process.version,
+        storage: USE_KV ? 'Vercel KV' : 'Lokální JSON',
+        boardMode: EMBED_BOARD ? 'zabudovaná' : 'proxy',
+        leases: leases.length,
+        serverTime: new Date().toISOString(),
+        version: APP_VERSION
+      },
+      roles: regs.reduce((acc, r) => { acc[r.role] = (acc[r.role] || 0) + 1; return acc; }, {}),
+      sources: regs.reduce((acc, r) => { acc[r.source] = (acc[r.source] || 0) + 1; return acc; }, {})
+    });
+  }
+
+  // Jednorázová licence: zaznamená platbu za aktuální počet tabulí.
+  // Pokud už účet zaplatil a počet tabulí se zvýšil, vystaví jen doplatek rozdílu.
+  if (url.pathname === '/api/admin/license-payment' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.id === body.id);
+    if (!reg) return jsonResponse(res, 404, { error: 'Účet nenalezen' });
+    const boards = Math.max(PRICING.baseBoards, Math.floor(Number(reg.boardLimit) || PRICING.baseBoards));
+    const price = calcLicense(boards).total;
+    const alreadyPaid = licensePaidFor(reg) ? Math.max(0, Number(reg.licensePrice) || 0) : 0;
+    const amount = Math.max(0, price - alreadyPaid);
+    if (amount === 0 && licensePaidFor(reg)) {
+      return jsonResponse(res, 200, { success: true, alreadyPaid: true, amount: 0, license: licenseSummary(reg) });
+    }
+    reg.licensePaidAt = new Date().toISOString();
+    reg.licensePrice = price;
+    delete reg.paidUntil;
+    reg.payments = Array.isArray(reg.payments) ? reg.payments : [];
+    reg.payments.push({ at: reg.licensePaidAt, amount, boards, price, type: 'license', method: 'manual' });
+    if (reg.payments.length > 60) reg.payments = reg.payments.slice(-60);
+    const saved = await writeJson(REGISTRATIONS_FILE, regs);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('license-payment', '', `${reg.email} ${boards} tabulí, ${amount} Kč`);
+    return jsonResponse(res, 200, { success: true, amount, license: licenseSummary(reg) });
+  }
+
+  if (url.pathname === '/api/admin/update-status' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const { type, id, status } = body;
+    if (!ALLOWED_STATUS[type]) return jsonResponse(res, 400, { error: 'Neplatný typ záznamu' });
+    if (!ALLOWED_STATUS[type].includes(status)) return jsonResponse(res, 400, { error: 'Neplatný stav' });
+    const file = type === 'registration' ? REGISTRATIONS_FILE : CONTACTS_FILE;
+    const data = await readJson(file);
+    const idx = data.findIndex(e => e.id === id);
+    if (idx === -1) return jsonResponse(res, 404, { error: 'Nenalezeno' });
+    data[idx].status = status;
+    await writeJson(file, data);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Licence účtu: počet tabulí (3–500) a typ zákazníka (jednotlivec/škola).
+  if (url.pathname === '/api/admin/plan' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const regs = await readJson(REGISTRATIONS_FILE);
+    const reg = regs.find(r => r.id === body.id);
+    if (!reg) return jsonResponse(res, 404, { error: 'Nenalezeno' });
+    const plan = body.plan === 'school' ? 'school' : 'individual';
+    const raw = body.boardLimit;
+    const boards = raw === undefined || raw === null || raw === '' ? PRICING.baseBoards : Math.floor(Number(raw));
+    if (!Number.isFinite(boards) || boards < PRICING.baseBoards || boards > PRICING.maxSchoolBoards) {
+      return jsonResponse(res, 400, { error: 'Počet tabulí musí být ' + PRICING.baseBoards + '–' + PRICING.maxSchoolBoards + '.' });
+    }
+    reg.plan = plan;
+    reg.boardLimit = boards;
+    await writeJson(REGISTRATIONS_FILE, regs);
+    return jsonResponse(res, 200, { success: true, plan, limit: boardLimitFor(reg), license: licenseSummary(reg) });
+  }
+
+  if (url.pathname === '/api/admin/delete' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const { type, id } = body;
+    const file = type === 'registration' ? REGISTRATIONS_FILE : CONTACTS_FILE;
+    const before = await readJson(file);
+    const removed = before.find(e => e.id === id);
+    const data = before.filter(e => e.id !== id);
+    await writeJson(file, data);
+    if (type === 'registration' && removed) {
+      const leases = (await pruneLeases()).filter(l => l.userId !== removed.email);
+      await writeJson(BOARD_LEASES_FILE, leases);
+    }
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/ip-events' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get('days'), 10) || 7));
+    const cutoff = Date.now() - days * 86400000;
+    const events = (await readJson(IP_EVENTS_FILE)).filter(e => new Date(e.at).getTime() >= cutoff);
+    const blocks = await readJson(IP_BLOCKS_FILE);
+    const allow = await readJson(IP_ALLOWLIST_FILE);
+    const now = Date.now();
+    const map = new Map();
+    for (const e of events) {
+      let g = map.get(e.ipHash);
+      if (!g) {
+        g = { ipHash: e.ipHash, country: e.country || '', ua: e.ua || '', events: 0, failures: 0, accounts: [], deviceIds: [], firstAt: e.at, lastAt: e.at };
+        map.set(e.ipHash, g);
+      }
+      g.events++;
+      if (e.event === 'login_fail') g.failures++;
+      if (e.email && !g.accounts.includes(e.email) && g.accounts.length < 10) g.accounts.push(e.email);
+      if (e.deviceId && !g.deviceIds.includes(e.deviceId)) g.deviceIds.push(e.deviceId);
+      if (new Date(e.at).getTime() > new Date(g.lastAt).getTime()) {
+        g.lastAt = e.at;
+        g.country = e.country || g.country;
+        g.ua = e.ua || g.ua;
+      }
+    }
+    const groups = Array.from(map.values()).map(g => {
+      const block = blocks.find(b => b.ipHash === g.ipHash && new Date(b.until).getTime() > now);
+      return {
+        ipHash: g.ipHash, country: g.country, ua: g.ua,
+        events: g.events, failures: g.failures,
+        accounts: g.accounts, devices: g.deviceIds.length,
+        firstAt: g.firstAt, lastAt: g.lastAt,
+        blocked: !!block, blockUntil: block ? block.until : null,
+        allowlisted: allow.some(a => a.ipHash === g.ipHash)
+      };
+    }).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 200);
+
+    // Účty a jejich IP adresy
+    const acctMap = new Map();
+    for (const e of events) {
+      if (!e.email) continue;
+      const key = String(e.email).trim().toLowerCase();
+      let a = acctMap.get(key);
+      if (!a) {
+        a = { email: e.email, ipHashes: [], events: 0, failures: 0, firstAt: e.at, lastAt: e.at };
+        acctMap.set(key, a);
+      }
+      a.events++;
+      if (e.event === 'login_fail') a.failures++;
+      if (e.ipHash && !a.ipHashes.includes(e.ipHash)) a.ipHashes.push(e.ipHash);
+      if (new Date(e.at).getTime() > new Date(a.lastAt).getTime()) a.lastAt = e.at;
+      if (new Date(e.at).getTime() < new Date(a.firstAt).getTime()) a.firstAt = e.at;
+    }
+    const accountBlocks = await readJson(ACCOUNT_BLOCKS_FILE);
+    const accounts = Array.from(acctMap.values()).map(a => ({
+      ...a,
+      blocked: accountBlocks.some(b => String(b.email||'').trim().toLowerCase() === String(a.email).trim().toLowerCase() && new Date(b.until).getTime() > Date.now())
+    })).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)).slice(0, 200);
+    return jsonResponse(res, 200, { days, total: events.length, groups, accounts });
+  }
+
+  if (url.pathname === '/api/admin/blocks' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const now = Date.now();
+    const blocks = (await readJson(IP_BLOCKS_FILE))
+      .map(b => ({ ...b, active: new Date(b.until).getTime() > now }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return jsonResponse(res, 200, { blocks, allowlist: await readJson(IP_ALLOWLIST_FILE) });
+  }
+
+  if (url.pathname === '/api/admin/blocks' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    const minutes = Math.min(10080, Math.max(1, Math.floor(Number(body.minutes) || 0)));
+    if (!ipHash || !minutes) return jsonResponse(res, 400, { error: 'Zadej IP nebo hash a dobu blokace.' });
+    if (await isAllowlisted(ipHash)) return jsonResponse(res, 409, { error: 'Tato IP je v allowlistu. Nejdřív ji z allowlistu odeber.' });
+    const message = sanitize(typeof body.message === 'string' ? body.message : '').slice(0, 300);
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash && new Date(b.until).getTime() > Date.now());
+    const block = { ipHash, until, message, createdAt: new Date().toISOString(), createdBy: 'admin', auto: false };
+    blocks.push(block);
+    const saved = await writeJson(IP_BLOCKS_FILE, blocks);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('block', ipHash, minutes + ' min: ' + message);
+    return jsonResponse(res, 200, { success: true, block });
+  }
+
+  if (url.pathname === '/api/admin/unblock' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!ipHash) return jsonResponse(res, 400, { error: 'Chybí IP nebo hash.' });
+    const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash);
+    await writeJson(IP_BLOCKS_FILE, blocks);
+    await logSecurityAudit('unblock', ipHash, 'ruční odblokování');
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/allowlist' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!ipHash) return jsonResponse(res, 400, { error: 'Chybí IP nebo hash.' });
+    let list = await readJson(IP_ALLOWLIST_FILE);
+    if (body.remove) {
+      list = list.filter(a => a.ipHash !== ipHash);
+      await writeJson(IP_ALLOWLIST_FILE, list);
+      await logSecurityAudit('allowlist-remove', ipHash, '');
+      return jsonResponse(res, 200, { success: true, removed: true });
+    }
+    const note = sanitize(typeof body.note === 'string' ? body.note : '').slice(0, 120);
+    if (!list.some(a => a.ipHash === ipHash)) {
+      list.push({ ipHash, note, createdAt: new Date().toISOString(), createdBy: 'admin' });
+      await writeJson(IP_ALLOWLIST_FILE, list);
+      const blocks = (await readJson(IP_BLOCKS_FILE)).filter(b => b.ipHash !== ipHash);
+      await writeJson(IP_BLOCKS_FILE, blocks);
+    }
+    await logSecurityAudit('allowlist-add', ipHash, note);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  if (url.pathname === '/api/admin/account-blocks' && req.method === 'GET') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const now = Date.now();
+    const blocks = (await readJson(ACCOUNT_BLOCKS_FILE))
+      .map(b => ({ ...b, active: new Date(b.until).getTime() > now }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return jsonResponse(res, 200, { blocks });
+  }
+
+  if (url.pathname === '/api/admin/account-blocks' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    if (!email || !email.includes('@')) return jsonResponse(res, 400, { error: 'Zadej platný email účtu.' });
+    const minutes = Math.min(43200, Math.max(1, Math.floor(Number(body.minutes) || 0)));
+    if (!minutes) return jsonResponse(res, 400, { error: 'Zadej dobu blokace.' });
+    const message = sanitize(typeof body.message === 'string' ? body.message : '').slice(0, 300);
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    let blocks = (await readJson(ACCOUNT_BLOCKS_FILE)).filter(b => String(b.email||'').trim().toLowerCase() !== email || new Date(b.until).getTime() <= Date.now());
+    const block = { email, until, message, createdAt: new Date().toISOString(), createdBy: 'admin', auto: false };
+    blocks.push(block);
+    const saved = await writeJson(ACCOUNT_BLOCKS_FILE, blocks);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-block', email, minutes + ' min: ' + message);
+    return jsonResponse(res, 200, { success: true, block });
+  }
+
+  if (url.pathname === '/api/admin/account-unblock' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    if (!email) return jsonResponse(res, 400, { error: 'Chybí email.' });
+    const blocks = (await readJson(ACCOUNT_BLOCKS_FILE)).filter(b => String(b.email||'').trim().toLowerCase() !== email);
+    await writeJson(ACCOUNT_BLOCKS_FILE, blocks);
+    await logSecurityAudit('account-unblock', email, 'ruční odblokování');
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // Blokace IP u jednoho účtu: z ostatních zařízení se účet přihlásí dál.
+  if (url.pathname === '/api/admin/account-ip-block' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!email || !email.includes('@')) return jsonResponse(res, 400, { error: 'Zadej platný email účtu.' });
+    if (!ipHash) return jsonResponse(res, 400, { error: 'Chybí IP adresa.' });
+    const minutes = Math.min(43200, Math.max(1, Math.floor(Number(body.minutes) || 0) || 1440));
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    const next = (await readJson(ACCOUNT_IP_BLOCKS_FILE))
+      .filter(b => new Date(b.until).getTime() > Date.now())
+      .filter(b => !(String(b.email || '').trim().toLowerCase() === email && b.ipHash === ipHash));
+    next.push({ email, ipHash, until, createdAt: new Date().toISOString(), createdBy: 'admin' });
+    const saved = await writeJson(ACCOUNT_IP_BLOCKS_FILE, next);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    await logSecurityAudit('account-ip-block', email, minutes + ' min: ' + ipHash);
+    return jsonResponse(res, 200, { success: true, email, ipHash, until });
+  }
+
+  if (url.pathname === '/api/admin/account-ip-unblock' && req.method === 'POST') {
+    if (!checkAdmin(req)) return jsonResponse(res, 401, { error: 'Neautorizováno' });
+    const body = await parseBody(req);
+    const email = sanitize(typeof body.email === 'string' ? body.email : '').toLowerCase();
+    const ipHash = normalizeIpHash(body.ipHash);
+    if (!email || !ipHash) return jsonResponse(res, 400, { error: 'Chybí email nebo IP.' });
+    const next = (await readJson(ACCOUNT_IP_BLOCKS_FILE))
+      .filter(b => !(String(b.email || '').trim().toLowerCase() === email && b.ipHash === ipHash));
+    await writeJson(ACCOUNT_IP_BLOCKS_FILE, next);
+    await logSecurityAudit('account-ip-unblock', email, ipHash);
+    return jsonResponse(res, 200, { success: true });
+  }
+
+  // ---------- Leases: jednotlivec 3 tabule, škola podle schváleného počtu ----------
+  if (url.pathname === '/api/board/status' && req.method === 'GET') {
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leases = await userLeases(session.email);
+    const limit = boardLimitFor(reg);
+    return jsonResponse(res, 200, { active: leases.length, limit, plan: reg.plan || 'individual', plansPending: limit === 0 });
+  }
+
+  if (url.pathname === '/api/board/lease' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    if (!reg) return jsonResponse(res, 401, { error: 'Uživatel nenalezen' });
+    const leaseIpBlock = await activeAccountIpBlock(reg.email, hashIp(clientIp(req)));
+    if (leaseIpBlock) return blockResponse(res, leaseIpBlock);
+    const limit = boardLimitFor(reg);
+    const all = await pruneLeases();
+    const mine = all.filter(l => l.userId === session.email);
+    if (limit === 0) {
+      return jsonResponse(res, 403, {
+        error: 'Plány zatím nejsou dostupné – připravujeme je. Ozveme se, až bude přístup aktivní.',
+        plansPending: true,
+        active: mine.length,
+        limit: 0
+      });
+    }
+    if (mine.length >= limit) {
+      return jsonResponse(res, 409, {
+        error: 'Dosažen limit otevřených tabulí',
+        active: mine.length,
+        limit,
+        leases: mine.map(l => ({ id: l.id, ua: l.ua, lastSeen: l.lastSeen, createdAt: l.createdAt }))
+      });
+    }
+    const lease = {
+      id: crypto.randomUUID(),
+      userId: session.email,
+      ua: String(req.headers['user-agent'] || '').slice(0, 120),
+      createdAt: new Date().toISOString(),
+      lastSeen: new Date().toISOString()
+    };
+    all.push(lease);
+    const saved = await writeJson(BOARD_LEASES_FILE, all);
+    if (!saved) return jsonResponse(res, 500, { error: 'Úložiště není dostupné.' });
+    return jsonResponse(res, 200, { leaseId: lease.id, active: mine.length + 1, limit });
+  }
+
+  if (url.pathname === '/api/board/heartbeat' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : '';
+    if (!leaseId) return jsonResponse(res, 400, { error: 'Chybí leaseId' });
+    const all = await pruneLeases();
+    const idx = all.findIndex(l => l.id === leaseId && l.userId === session.email);
+    if (idx === -1) return jsonResponse(res, 410, { error: 'Lease vypršel nebo neexistuje' });
+    all[idx].lastSeen = new Date().toISOString();
+    await writeJson(BOARD_LEASES_FILE, all);
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    const mine = all.filter(l => l.userId === session.email);
+    return jsonResponse(res, 200, { active: mine.length, limit: boardLimitFor(reg) });
+  }
+
+  if (url.pathname === '/api/board/lease/release' && req.method === 'POST') {
+    if (!sameOrigin(req)) return jsonResponse(res, 403, { error: 'Neplatný původ požadavku' });
+    const session = sessionFromReq(req);
+    if (!session) return jsonResponse(res, 401, { error: 'Nepřihlášen' });
+    const body = await parseBody(req);
+    const leaseId = typeof body.leaseId === 'string' ? body.leaseId : '';
+    if (leaseId) {
+      const all = await pruneLeases();
+      const next = all.filter(l => !(l.id === leaseId && l.userId === session.email));
+      await writeJson(BOARD_LEASES_FILE, next);
+    }
+    const reg = (await readJson(REGISTRATIONS_FILE)).find(r => r.email === session.email);
+    const mine = await userLeases(session.email);
+    return jsonResponse(res, 200, { active: mine.length, limit: boardLimitFor(reg) });
+  }
+
+  // Tabule: dokument vyžaduje přihlášení (demo=1 je veřejná ukázka),
+  // ale její assety (CSS, JS, ikony) musí jít načíst i bez session.
+  if (url.pathname === '/tabule' || url.pathname.startsWith('/tabule/')) {
+    const isBoardDocument = url.pathname === '/tabule' || url.pathname === '/tabule/' || url.pathname === '/tabule/index.html';
+    const isDemo = url.searchParams.get('demo') === '1';
+    if (isBoardDocument && !isDemo) {
+      const cookies = parseCookies(req);
+      const session = verifySession(cookies.tabule_session);
+      const allowed = session && (await readJson(REGISTRATIONS_FILE)).some(r => r.email === session.email);
+      if (!allowed) {
+        res.writeHead(302, { Location: '/' });
+        res.end();
+        return;
+      }
+    }
+    if (EMBED_BOARD) {
+      if (url.pathname === '/tabule') {
+        res.writeHead(302, { Location: '/tabule/' + (url.search || '') });
+        res.end();
+        return;
+      }
+      const sub = url.pathname.slice('/tabule'.length) || '/';
+      return serveBoardFile(req, res, sub);
+    }
+    const targetPath = url.pathname === '/tabule' ? '/' : url.pathname.slice('/tabule'.length) || '/';
+    const full = targetPath + (url.search || '');
+    return proxyToBoard(req, res, full);
+  }
+  if (url.pathname === '/api/board' || url.pathname === '/api/stations' || url.pathname === '/api/health') {
+    if (!EMBED_BOARD) {
+      return proxyToBoard(req, res, url.pathname + (url.search || ''));
+    }
+    if (url.pathname === '/api/stations') return jsonResponse(res, 200, STATIONS);
+    if (url.pathname === '/api/health') {
+      const health = await boardApi.healthCheck();
+      return jsonResponse(res, health.ok ? 200 : 503, health);
+    }
+    const key = url.searchParams.get('key') || '';
+    const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
+    if (!/^\d+$/.test(key)) return jsonResponse(res, 400, { error: 'Neplatný klíč stanice' });
+    try {
+      boardApi.noteKiosk(url.searchParams, req.headers['user-agent']);
+      boardApi.pruneCache();
+      return jsonResponse(res, 200, await boardApi.boardFor(key, mode));
+    } catch (err) {
+      return jsonResponse(res, 502, { error: 'Data ze Správy železnic se nepodařilo načíst: ' + String(err.message || err) });
+    }
+  }
+
+  // Static files (with directory index support)
+  serveStatic(req, res);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server běží na http://0.0.0.0:${PORT}`);
+  console.log(`Admin token: ${ADMIN_TOKEN === 'admin123' ? 'DEFAULT (change in production)' : 'set'}`);
+  console.log(`KV Storage: ${USE_KV ? 'configured (Vercel KV / Upstash)' : 'NOT configured (using local JSON files)'}`);
+console.log(`Board: ${EMBED_BOARD ? 'served locally (embed)' : BOARD_URL}`);
+});

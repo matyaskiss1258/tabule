@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tabule – odjezdy a příjezdy vlaků | Projekt Matyáše Kisse</title>
+  <meta name="description" content="Webová aplikace simulující informační tabule Správy železnic v reálném čase. Projekt středoškoláka Matyáše Kisse.">
+  <meta name="author" content="Matyáš Kiss">
+  <meta property="og:title" content="Tabule – odjezdy a příjezdy vlaků">
+  <meta property="og:description" content="Webová aplikace simulující informační tabule Správy železnic v reálném čase.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tabule-two.vercel.app/">
+  <meta property="og:image" content="https://tabule-two.vercel.app/avatars/avatar1.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tabule – odjezdy a příjezdy vlaků">
+  <meta name="twitter:description" content="Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou stanici v ČR.">
+  <link rel="canonical" href="https://tabule-two.vercel.app/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
+</head>
+<body>
+  <!-- Vlastní linkové ikony (SVG sprite) -->
+  <svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 9h14M9 3v6M15 3v6"/><path d="m7 16-2 4M17 16l2 4M9 20h6"/><circle cx="9.5" cy="12.5" r=".7"/><circle cx="14.5" cy="12.5" r=".7"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V17h5v-1.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.5-1L20 12M4 12l2.4 5a7 7 0 0 0 11.5-1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10 21h4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+    <symbol id="i-teacher" viewBox="0 0 24 24"><path d="m2 8 10-4 10 4-10 4L2 8Z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5M22 8v6"/></symbol>
+    <symbol id="i-community" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 20a5 5 0 0 1 5-4"/></symbol>
+    <symbol id="i-rails" viewBox="0 0 24 24"><path d="M6 3 4 21M18 3l2 18M4 8h16M3 14h18M2 20h20"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  </svg>
+
+    <a href="#o-projektu" class="skip-link">Přeskočit na obsah</a>
+
+    <!-- Scroll Progress Bar -->
+    <div id="scrollProgress" class="scroll-progress"></div>
+
+  <!-- Header -->
+  <header class="header" id="header">
+    <div class="nav-scrim" id="navScrim" onclick="closeNav()"></div>
+    <nav class="nav">
+      <a href="#hero" class="nav-logo">
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-train"></use></svg></span>
+        <span>Tabule</span>
+      </a>
+      <button type="button" class="nav-toggle" onclick="toggleNav()" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+      <ul class="nav-links" id="navLinks">
+        <li class="nav-drawer-head">
+          <span>Menu</span>
+          <button type="button" class="nav-drawer-close" onclick="closeNav()" aria-label="Zavřít menu">✕</button>
+        </li>
+        <li><a href="#o-projektu">O projektu</a></li>
+        <li><a href="#jak-funguje">Jak to funguje</a></li>
+        <li><a href="#cenik">Ceník</a></li>
+        <li><a href="#historie">Historie</a></li>
+        <li><a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#kontakt">Kontakt</a></li>
+        <li><a href="#" id="navBoardLink" class="nav-pill nav-board" onclick="openBoard();return false;">Tabule</a></li>
+        <li><a href="#" id="navAuthLink" class="nav-pill nav-auth" onclick="openAuthModal('login');return false;">Přihlásit se</a></li>
+      </ul>
+      <button type="button" class="nav-cta" id="navRegisterCta" onclick="openAuthModal('register')">Registrace</button>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="hero-grid">
+      <div class="hero-copy">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        Projekt 2026 · Matyáš Kiss
+      </div>
+      <h1>Odjezdy a příjezdy.<br><span class="gradient-text">Jako na nádraží.</span></h1>
+      <p class="subtitle">Živá tabule pro 2 689 stanic v ČR. Otevřete ji v prohlížeči a sledujte vlaky v reálném čase – bez instalace a bez nutnosti registrace pro ukázku.</p>
+      <div class="cta-group">
+        <button type="button" onclick="openBoard()" class="btn btn-secondary">Otevřít tabuli</button>
+        <button type="button" onclick="openAuthModal('register')" class="btn btn-primary">Vytvořit účet</button>
+        <a href="#jak-funguje" class="btn btn-secondary">Jak to funguje ↓</a>
+      </div>
+      </div>
+
+      <div class="hero-media">
+      <div class="board-wrapper" id="boardWrapper">
+        <div class="board-viewport" id="boardViewport">
+          <iframe id="boardFrame" src="/tabule/?key=3444&mode=dep&kiosk=1&demo=1" title="Živá odjezdová tabule – Praha hlavní nádraží (ukázka)" loading="lazy"></iframe>
+        </div>
+      </div>
+      <p class="board-caption" id="boardCaption">● Živě · Praha hlavní nádraží · aktualizace každou vteřinu</p>
+      </div>
+    </div>
+
+  <div class="stats-row">
+        <div class="stat"><div class="number" data-target="2689">0</div><div class="label">stanic a zastávek</div></div>
+        <div class="stat"><div class="number" data-target="1">0</div><div class="label">sekunda obnova</div></div>
+        <div class="stat"><div class="number" data-target="14">0</div><div class="label">spojů na obrazovce</div></div>
+        <div class="stat"><div class="number" data-target="0">0</div><div class="label">závislostí</div></div>
+  </div>
+  </section>
+
+  <!-- O projektu -->
+  <section id="o-projektu">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">O projektu</span>
+        <h2>Co je Tabule a čemu pomáhá</h2>
+        <p class="muted">Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou stanici v ČR.</p>
+      </div>
+
+      <div class="card-grid bento stagger">
+        <div class="card card--photo reveal-scale">
+          <div class="card-body">
+            <h3>Věrně jako na nádraží</h3>
+            <p>Modro-zelené tabule Správy železnic – barvy, řádky i chování jako na skutečném nádraží.</p>
+          </div>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"></use></svg></div>
+          <h3>Pro koho</h3>
+          <p>Pro každého, kdo chce mít na monitoru, tabletu nebo zdi přehled o vlacích – bez instalace a bez nutnosti registrace pro ukázku. Stačí otevřít adresu a vybrat stanici.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bulb"></use></svg></div>
+          <h3>Čemu pomáhá</h3>
+          <p>Nahrazuje fyzickou tabuli na nádraží tam, kde není – doma, ve škole, v klubovně. Umožňuje sledovat vlaky v reálném čase a zároveň se naučit, jak taková aplikace funguje.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-audio"></use></svg></div>
+          <h3>Živý zvuk</h3>
+          <p>Ke stanici lze připojit živý stream (např. YouTube kamera z nádraží) a tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští automaticky.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"></use></svg></div>
+          <h3>Dva monitory</h3>
+          <p>Menu na monitoru počítače a tabule na druhé obrazovce. Panel se ovládá z menu bez reloadu, nová stanice se v něm plynule rozsvítí.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+          <h3>Odolnost</h3>
+          <p>Tabule přežije krátké výpadky sítě i dat. Service worker drží poslední data v cache a tabule to v patičce přizná – nikdy nepředstírá, že jde o čerstvá data.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Jak to funguje -->
+  <section id="jak-funguje">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Jak to funguje</span>
+        <h2>Zjednodušené vysvětlení</h2>
+        <p class="muted">Pro každého – bez zkratek a programování.</p>
+      </div>
+
+      <div class="highlight-box reveal">
+        <h3>Tři postavy, které spolu mluví</h3>
+        <p>Představte si tabuli jako výlohu, do které někdo pořád dopisuje nové spoje. Jsou na to potřeba tři: <strong>prohlížeč</strong> (co vidíte na obrazovce), <strong>náš server</strong> (prostředník, který smí stahovat cizí weby) a <strong>Správa železnic</strong> (oficiální zdroj dat). Prohlížeč nikdy neosloví SŽ přímo – požádá náš server a ten mu pošle už hotový seznam spojů.</p>
+      </div>
+
+      <div class="card-grid stagger">
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"></use></svg></div>
+          <h3>Stáhne soubory</h3>
+          <p>Prohlížeč si stáhne kostru stránky (HTML), barvy (CSS) a chování (JavaScript). Je to jako stáhnout si z internetu obrázek – jen se z něj rovnou něco vykreslí.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg></div>
+          <h3>Vyberete stanici</h3>
+          <p>Z 2 689 stanic a zastávek vyberete tu svou. Našeptávač ignoruje diakritiku a velikost písmen.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></div>
+          <h3>Každou vteřinu se ptá</h3>
+          <p>Tabule se každou vteřinu tiše zeptá serveru na nová data. Server se SŽ ptá nejvýš jednou za vteřinu – i když je otevřených tabulí víc.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"></use></svg></div>
+          <h3>Překreslí tabuli</h3>
+          <p>Server z HTML stránky SŽ vytáhne řádky (časy, vlak, cíl, kolej, výluky) a pošle je prohlížeči jako jednoduchá data. Prohlížeč překreslí tabuli bez bliknutí.</p>
+        </div>
+      </div>
+
+      <div class="tech-grid stagger mt-3">
+        <div class="tech-item reveal"><div class="label">Frontend</div><div class="value">HTML, CSS, JS (bez frameworku)</div></div>
+        <div class="tech-item reveal"><div class="label">Backend</div><div class="value">Node.js nebo Cloudflare Worker</div></div>
+        <div class="tech-item reveal"><div class="label">Data</div><div class="value">Správa železnic (SŽ)</div></div>
+        <div class="tech-item reveal"><div class="label">Cache</div><div class="value">Offline režim tabule</div></div>
+        <div class="tech-item reveal"><div class="label">Testy</div><div class="value">Automatické – parser, API i web</div></div>
+        <div class="tech-item reveal"><div class="label">Závislosti</div><div class="value">Žádné</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ceník -->
+  <section id="cenik">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Ceník</span>
+        <h2>Jedna licence. Tři tabule. 49 Kč.</h2>
+        <p class="muted">Jednorázově, bez předplatného. Potřebuješ víc tabulí? Posuň jezdec a cena se spočítá sama.</p>
+      </div>
+
+      <div class="pricing-grid pricing-grid--calc stagger">
+        <article class="plan-card plan-card--base reveal-scale">
+          <div class="plan-head">
+            <div class="plan-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"></use></svg></div>
+            <span class="plan-kicker">Základní licence</span>
+          </div>
+          <h3>3 tabule</h3>
+          <div class="plan-price">
+            <span class="plan-amount">49 Kč</span>
+            <span class="plan-period">jednou, navždy</span>
+          </div>
+          <p class="plan-desc">Pro domov, klubovnu nebo vlastní projekt. Všechny funkce, žádné měsíční platby.</p>
+          <ul class="plan-features">
+            <li>3 aktivní tabule</li>
+            <li>Odjezdy i příjezdy v reálném čase</li>
+            <li>Kiosk režim a offline cache</li>
+            <li>Jednorázová licence bez obnovování</li>
+          </ul>
+          <button type="button" class="btn btn-primary plan-cta" data-buy="3" hidden>Koupit 3 tabule za 49 Kč</button>
+          <p class="pricing-paused">Nákup licencí je dočasně pozastaven. Ceny a kalkulačka zůstávají informativní; o zájem napište přes kontaktní formulář.</p>
+        </article>
+
+        <article class="plan-card plan-card--calc reveal-scale" id="calcCard">
+          <div class="plan-head">
+            <div class="plan-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-teacher"></use></svg></div>
+            <span class="plan-kicker">Chytrý nákup</span>
+            <span class="calc-save" id="calcSave" hidden>−10 %</span>
+          </div>
+          <h3>Kolik tabulí potřebuješ?</h3>
+          <p class="calc-lead">Každá další tabule stojí 19 Kč. Od 10 tabulí dostaneš slevu a cena za tabuli klesá.</p>
+
+          <div class="calc-presets" role="group" aria-label="Rychlá volba počtu tabulí">
+            <button type="button" data-boards="3">3</button>
+            <button type="button" data-boards="10">10</button>
+            <button type="button" data-boards="25">25</button>
+            <button type="button" data-boards="50">50</button>
+          </div>
+
+          <label class="calc-slider-label" for="calcBoards">Počet tabulí <span class="calc-boards-out" id="calcBoardsOut">3</span></label>
+          <input class="calc-slider" id="calcBoards" type="range" min="3" max="100" step="1" value="3" aria-describedby="calcMeta">
+          <div class="calc-scale"><span>3</span><span>100</span></div>
+
+          <div class="calc-total">
+            <span class="calc-total-label">Celkem jednorázově</span>
+            <strong id="calcTotal">49 Kč</strong>
+            <span class="calc-per" id="calcPer">16,3 Kč za tabuli</span>
+          </div>
+          <p class="calc-meta" id="calcMeta">Bez slevy · 3 tabule</p>
+          <p class="calc-compare" id="calcCompare"></p>
+
+          <button type="button" class="btn btn-primary plan-cta" id="calcBuy" data-buy="3" hidden>Objednat 3 tabule</button>
+          <button type="button" class="calc-share" id="calcShare">Kopírovat odkaz na tuto konfiguraci</button>
+        </article>
+      </div>
+
+      <p class="pricing-note">Ceny jsou konečné, včetně DPH. Školy dostanou fakturu na IČO; od 25 tabulí připravíme nabídku na míru. Platba převodem, bez platební brány.</p>
+
+      <div class="school-form-wrap" id="schoolFormWrap" hidden>
+        <div class="school-form-head">
+          <span class="badge">Poptávka pro školy</span>
+          <h3>Řekněte nám, co potřebujete</h3>
+          <p class="muted">Vyplňte základní údaje o škole a počet tabulí. Ozveme se s fakturou na IČO a pomůžeme s nasazením ve výuce.</p>
+        </div>
+
+        <form class="contact-form" id="schoolForm" onsubmit="handleSchoolInquiry(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolName">Název školy</label>
+              <input type="text" id="schoolName" name="schoolName" required maxlength="120" placeholder="např. Střední škola České Velenice">
+            </div>
+            <div class="form-group">
+              <label for="schoolIco">IČO (nepovinné)</label>
+              <input type="text" id="schoolIco" name="schoolIco" maxlength="20" placeholder="12345678">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolContact">Kontaktní osoba</label>
+              <input type="text" id="schoolContact" name="schoolContact" required maxlength="100" placeholder="Jméno a příjmení">
+            </div>
+            <div class="form-group">
+              <label for="schoolPhone">Telefon (nepovinné)</label>
+              <input type="tel" id="schoolPhone" name="schoolPhone" maxlength="30" placeholder="+420 123 456 789">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="schoolEmail">E-mail</label>
+              <input type="email" id="schoolEmail" name="schoolEmail" required maxlength="120" placeholder="skola@skola.cz">
+            </div>
+            <div class="form-group">
+              <label for="schoolBoards">Počet tabulí</label>
+              <input type="number" id="schoolBoards" name="schoolBoards" required min="3" max="500" value="3">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="schoolMessage">Poznámka (nepovinné)</label>
+            <textarea id="schoolMessage" name="schoolMessage" maxlength="600" placeholder="Kolik tříd nebo obrazovek chcete obsluhovat? Máte konkrétní požadavek na nasazení?"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" hidden>Odeslat poptávku</button>
+          <p class="pricing-paused">Poptávky pro školy jsou dočasně pozastaveny. Pro domluvu použijte kontaktní formulář.</p>
+          <p id="schoolStatus" aria-live="polite" class="mt-4 text-center hidden"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Historie -->
+  <section id="historie">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Historie</span>
+        <h2>Od první myšlenky po současnost</h2>
+        <p class="muted">Chronologický příběh projektu.</p>
+      </div>
+
+      <div class="timeline">
+        <div class="timeline-item reveal-left">
+          <span class="date">2026 – Začátek</span>
+          <h3>První myšlenka</h3>
+          <p>Projekt vznikl z osobního zájmu o vlaky a nádraží. Cílem bylo vytvořit webovou aplikaci, která by věrně simulovala informační tabule na nádražích – bez instalace a bez nutnosti registrace pro ukázku.</p>
+        </div>
+        <div class="timeline-item reveal-left">
+          <span class="date">2026 – Vývoj</span>
+          <h3>První funkční verze</h3>
+          <p>Základní tabule s odjezdy a příjezdy, vyhledávač stanic, autentický modro-zelený vizuál. Data se stahují ze Správy železnic a parsují se na serveru.</p>
+        </div>
+        <div class="timeline-item reveal-left">
+          <span class="date">2026 – Rozšíření</span>
+          <h3>Kiosk režim, audio, dva monitory</h3>
+          <p>Přidání kiosk režimu (probuzená obrazovka, skrytý kurzor, tep pro monitoring), živého audio streamu ze stanic a režimu dvou monitorů (menu na PC, panel na druhé obrazovce).</p>
+        </div>
+        <div class="timeline-item reveal-left">
+          <span class="date">2026 – Současnost</span>
+          <h3>Stabilní verze 1.3.6</h3>
+          <p>Automatické testy parseru, API i webu, CI na GitHub Actions, kontrola verzí a týdenní kontrola odkazů na streamy. Projekt se průběžně vylepšuje na základě zpětné vazby.</p>
+        </div>
+      </div>
+
+      <div class="highlight-box reveal mt-2">
+        <h3>Největší výzvy</h3>
+        <p>Nápady a myšlenky, jak celý projekt zhotovit, čas, náročnost a zdroje. Parsing HTML stránky Správy železnic (která je určena lidem, ne programům), synchronizace dvou oken přes BroadcastChannel, a zajištění, že tabule přežije výpadky sítě bez paniky.</p>
+      </div>
+      <div class="photo-band reveal">
+        <img src="assets/train-main.jpg" alt="Vlak Českých drah u nástupiště pod skleněnou střechou" loading="lazy">
+        <div class="photo-band-caption">
+          <span class="eyebrow">Z lásky k vlakům</span>
+          <p>Projekt vznikl z osobního zájmu o vlaky a nádraží – a z touhy mít skutečnou tabuli tam, kde chybí.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Budoucnost -->
+  <section id="budoucnost">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Budoucnost</span>
+        <h2>Plány a vize</h2>
+        <p class="muted">Co plánuji dál.</p>
+      </div>
+
+      <div class="card-grid stagger">
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"></use></svg></div>
+          <h3>Mobilní aplikace</h3>
+          <p>Možnost instalace jako PWA na telefon s notifikacemi o zpožděních.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"></use></svg></div>
+          <h3>Mapa spojů</h3>
+          <p>Vizualizace trasy vlaku na mapě s aktuální polohou.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"></use></svg></div>
+          <h3>Upozornění</h3>
+          <p>Notifikace o zpoždění nebo zrušení spoje pro vybranou stanici.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"></use></svg></div>
+          <h3>Více stanic se zvukem</h3>
+          <p>Rozšíření živého audio streamu na více nádraží.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">FAQ</span>
+        <h2>Často kladené otázky</h2>
+        <p class="muted">Odpovědi na nejčastější dotazy o projektu.</p>
+      </div>
+
+      <div class="faq-list" id="faqList">
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Co je Tabule? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Webová aplikace, která v reálném čase zobrazuje odjezdy a příjezdy vlaků pro libovolnou železniční stanici v České republice. Vizuál věrně kopíruje modro-zelené tabule Správy železnic.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Je Tabule zdarma? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ukázkovou tabuli si můžete vyzkoušet zdarma. Pro vlastní tabule je jednorázová licence 49 Kč za 3 tabule; pro školy nabízíme více tabulí po domluvě. Nákup plánů je dočasně pozastaven. Zdrojový kód je open source na GitHubu.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Potřebuji se přihlásit? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ukázkovou tabuli si prohlédnete bez přihlášení. Pro vlastní tabule a uložená nastavení je potřeba účet – zaregistrujete se přímo v přihlašovacím okně (tlačítko „Přihlásit se“ nahoře, záložka Registrace). Účty schvalujeme ručně.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kde se berou data? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Data se stahují z webu Správy železnic (provoz.spravazeleznic.cz), kde jsou veřejně dostupná. Server je parsuje a posílá prohlížeči jako hotový JSON.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak často se data aktualizují? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Každou vteřinu. Tabule se tiše ptá serveru na pozadí – bez bliknutí nebo přenačítání stránky.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Funguje Tabule offline? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Živá data potřebují připojení. Tabule umí pracovat s posledními známými daty a v patičce přizná, že nejde o čerstvý stav.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Co je kiosk režim? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Kiosk režim je režim pro nepřetržitý provoz – probuzená obrazovka, skrytý kurzor, automatické obnovování. Hodí se pro tabule na zdi nebo tabletu.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak přidám svou stanici? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Stačí napsat začátek názvu stanice do vyhledávacího pole. Našeptávač obsahuje 2 689 stanic a zastávek.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Můžu Tabuli nainstalovat na tablet? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ano, Tabule je PWA (Progressive Web App). Můžete ji přidat na plochu tabletu nebo telefonu a bude se chovat jako aplikace.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak funguje živý zvuk? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ke stanici lze připojit odkaz na YouTube stream. Tabule ho přehraje jen jako zvuk – video zůstává mimo obraz. Zvuk se spouští automaticky při otevření tabule stanice.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kolik stanic má živý zvuk? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Zatím 2 stanice: Praha hlavní nádraží a Ústí nad Orlicí. Další lze přidat do souboru audio.json.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jaké technologie projekt používá? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Frontend: HTML, CSS, JavaScript (vanilla). Backend: Node.js (server.mjs) nebo Cloudflare Worker. Žádné frameworky, žádné závislosti.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak můžu projekt spustit lokálně? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Potřebujete Node.js 18+. Stáhněte projekt, otevřete terminál ve složce projektu a spusťte <code>npm start</code>. Tabule poběží na http://localhost:3000.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Můžu projekt použít pro výuku? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Ano, projekt je open source. Učitelé mohou použít kód pro výuku programování, webových technologií nebo projektového řízení. Nákup plánů je dočasně pozastaven.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Kdo je autor? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Matyáš Kiss, student střední školy v Českých Velenicích, obor železničář. Projekt vznikl z osobního zájmu o vlaky a programování.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button type="button" class="faq-question" onclick="toggleFaq(this)">Jak můžu kontaktovat autora? <span class="arrow">▼</span></button>
+          <div class="faq-answer"><p>Přes kontaktní formulář níže. Případně přes GitHub (matyaskiss1258).</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Poděkování -->
+  <section id="podekovani">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Poděkování</span>
+        <h2>Děkuji</h2>
+        <p class="muted">Tento projekt by nevznikl bez podpory a inspirace.</p>
+      </div>
+
+      <div class="card-grid stagger">
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-teacher"></use></svg></div>
+          <h3>Učitelé</h3>
+          <p>Děkuji svým učitelům za podporu, rady a motivaci. Zvláštní poděkování patří učiteli, který projevil zájem o tento projekt.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-community"></use></svg></div>
+          <h3>Komunita</h3>
+          <p>Děkuji open source komunitě a všem, kdo sdílejí své znalosti a nástroje zdarma.</p>
+        </div>
+        <div class="card reveal-scale">
+          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rails"></use></svg></div>
+          <h3>Správa železnic</h3>
+          <p>Děkuji Správě železnic za veřejně dostupná data o vlacích, která tento projekt pohánějí.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Kontakt -->
+  <section id="kontakt">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="badge">Kontakt</span>
+        <h2>Napište mi</h2>
+        <p class="muted">Máte dotaz nebo nápad? Rád si poslechnu.</p>
+      </div>
+
+      <form class="contact-form reveal" id="contactForm" onsubmit="handleSubmit(event)">
+        <input type="hidden" name="_subject" value="Zpráva z webu Tabule">
+        <input type="hidden" name="_replyto" value="matyas.kiss@outlook.cz">
+        <div class="form-group">
+          <label for="name">Jméno</label>
+          <input type="text" id="name" name="name" required placeholder="Vaše jméno">
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required placeholder="vas@email.cz">
+        </div>
+        <div class="form-group">
+          <label for="message">Zpráva</label>
+          <textarea id="message" name="message" required placeholder="Vaše zpráva..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Odeslat zprávu</button>
+        <p id="formStatus" class="mt-4 text-center hidden"></p>
+      </form>
+
+      <div class="reveal text-center mt-2">
+        <p class="text-muted">GitHub: <a href="https://github.com/matyaskiss1258" target="_blank" rel="noopener">@matyaskiss1258</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-brand">
+        <span class="footer-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rails"></use></svg></span>
+        <div>
+          <span class="footer-name">Tabule</span>
+          <p>Živá tabule odjezdů a příjezdů. Open source, bez reklam.</p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <div class="footer-col">
+          <h4>Tabule</h4>
+          <a href="https://tabule-two.vercel.app/tabule/" target="_blank" rel="noopener" class="tabule-link">Živá tabule</a>
+          <a href="#o-projektu">O projektu</a>
+          <a href="#jak-funguje">Jak to funguje</a>
+          <a href="#cenik">Ceník</a>
+        </div>
+        <div class="footer-col">
+          <h4>Projekt</h4>
+          <a href="#schoolFormWrap" onclick="revealSchoolForm()">Pro školy</a>
+          <a href="#kontakt">Kontakt</a>
+          <a href="/changelog.html">Changelog</a>
+          <a href="/stats.html">Statistiky</a>
+        </div>
+        <div class="footer-col">
+          <h4>Odkazy</h4>
+          <a href="https://github.com/matyaskiss1258/tabule" target="_blank" rel="noopener">GitHub</a>
+          <button type="button" onclick="openAuthModal('register')">Registrace</button>
+          <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Fotografie (Pexels)</a>
+        </div>
+      </div>
+      <p class="copyright">© 2026 Matyáš Kiss · Tabule – odjezdy a příjezdy vlaků · Open source pod MIT licencí</p>
+      <p class="mt-8"><a href="/admin.html" class="footer-lock" aria-label="Administrace" title="Administrace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></a></p>
+    </div>
+  </footer>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-label="Přihlášení a registrace" onclick="if(event.target===this)closeAuthModal()">
+    <div class="auth-modal">
+      <aside class="auth-aside" aria-hidden="true">
+        <div class="auth-brand">
+          <span class="auth-brand-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M7 7h10M7 10.5h4M7 10.5h10M8 16l-2 4M16 16l2 4M7 20h10"/></svg>
+          </span>
+          <span>Tabule</span>
+        </div>
+        <h2>Nádražní tabule<br>u tebe doma.</h2>
+        <p>Živé odjezdy a příjezdy z celé ČR. Bez instalace, bez reklam, bez předplatného.</p>
+        <ul class="auth-perks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Licence 49 Kč za 3 tabule (nákup pozastaven)</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Data přímo ze Správy železnic</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Kiosk režim a offline cache</li>
+        </ul>
+        <div class="auth-aside-price">
+          <span>Licence</span>
+          <strong>49 Kč</strong>
+          <small>jednou, navždy</small>
+        </div>
+      </aside>
+
+      <div class="auth-main">
+        <button type="button" class="auth-close" onclick="closeAuthModal()" aria-label="Zavřít">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+
+        <div class="auth-tabs" role="tablist" aria-label="Přihlášení nebo registrace">
+          <button type="button" class="auth-tab active" role="tab" aria-selected="true" data-tab="login" onclick="switchAuthTab('login')">Přihlášení</button>
+          <button type="button" class="auth-tab" role="tab" aria-selected="false" data-tab="register" onclick="switchAuthTab('register')">Registrace</button>
+        </div>
+
+        <div class="auth-body">
+          <div id="authStatus" class="auth-status hidden" role="status" aria-live="polite"></div>
+
+          <form id="loginForm" class="auth-form active" novalidate onsubmit="handleLogin(event)">
+            <div class="auth-heading">
+              <h2>Vítej zpět</h2>
+              <p>Přihlas se a pokračuj ke svým tabulím.</p>
+            </div>
+
+            <div class="auth-field">
+              <label for="loginEmail">E-mail</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+                <input type="email" id="loginEmail" autocomplete="email" required placeholder="ty@example.com">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="loginPassword">Heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Tvoje heslo">
+                <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('loginPassword',this)">
+                  <svg class="pw-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                  <svg class="pw-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.4M6.2 6.7C3.5 8.5 2 12 2 12s3.5 6 10 6a9.8 9.8 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-options">
+              <label class="auth-checkbox"><input type="checkbox" id="rememberMe"> Zapamatovat si mě</label>
+              <a href="#" class="auth-link" onclick="showForgotPassword();return false;">Zapomenuté heslo?</a>
+            </div>
+
+            <button type="submit" class="auth-submit" id="loginBtn">
+              <span class="btn-text">Přihlásit se</span>
+              <span class="btn-loader hidden" aria-hidden="true"><span class="auth-spinner"></span></span>
+            </button>
+
+            <p class="auth-footer-text">Nemáš účet? <a href="#" onclick="switchAuthTab('register');return false;">Vytvoř si ho za minutu</a></p>
+          </form>
+
+          <form id="registerForm" class="auth-form" novalidate onsubmit="handleAuthRegister(event)">
+            <div class="auth-heading">
+              <h2>Vytvoř si účet</h2>
+              <p>Po registraci budeš hned přihlášený. Tabule odemkneme po kontrole účtu.</p>
+            </div>
+
+            <div class="auth-row">
+              <div class="auth-field">
+                <label for="regFirstName">Jméno</label>
+                <div class="auth-input">
+                  <input type="text" id="regFirstName" autocomplete="given-name" required maxlength="50" placeholder="Jan">
+                </div>
+              </div>
+              <div class="auth-field">
+                <label for="regLastName">Příjmení</label>
+                <div class="auth-input">
+                  <input type="text" id="regLastName" autocomplete="family-name" required maxlength="50" placeholder="Novák">
+                </div>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regEmail">E-mail</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+                <input type="email" id="regEmail" autocomplete="email" required placeholder="ty@example.com">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regPassword">Heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="regPassword" autocomplete="new-password" required minlength="6" placeholder="Alespoň 6 znaků" oninput="checkPasswordStrength(this.value);checkPasswordMatch();">
+                <button type="button" class="auth-toggle-pw" aria-label="Zobrazit heslo" aria-pressed="false" title="Zobrazit heslo" onclick="togglePw('regPassword',this)">
+                  <svg class="pw-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                  <svg class="pw-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.4M6.2 6.7C3.5 8.5 2 12 2 12s3.5 6 10 6a9.8 9.8 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="password-strength hidden" id="pwStrength">
+              <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+              <span class="strength-text" id="strengthText"></span>
+            </div>
+
+            <div class="auth-field">
+              <label for="regPasswordConfirm">Potvrdit heslo</label>
+              <div class="auth-input">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input type="password" id="regPasswordConfirm" autocomplete="new-password" required minlength="6" placeholder="Zopakuj heslo" oninput="checkPasswordMatch()">
+              </div>
+            </div>
+
+            <div class="auth-row">
+              <div class="auth-field">
+                <label for="regRole">Kdo jsi?</label>
+                <select id="regRole" required>
+                  <option value="" disabled selected>Vyber roli</option>
+                  <option value="student">Student</option>
+                  <option value="ucitel">Učitel</option>
+                  <option value="zajemce">Zájemce o železnici</option>
+                  <option value="vedeni">Vedení školy</option>
+                  <option value="vyvojar">Vývojář</option>
+                  <option value="jine">Jiné</option>
+                </select>
+              </div>
+              <div class="auth-field">
+                <label for="regSource">Odkud o nás víš?</label>
+                <select id="regSource" required>
+                  <option value="" disabled selected>Vyber zdroj</option>
+                  <option value="skola">Škola</option>
+                  <option value="socialni-site">Sociální sítě</option>
+                  <option value="internet">Internet</option>
+                  <option value="kamarad">Kamarád</option>
+                  <option value="jine">Jiné</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="regMessage">Poznámka <span class="auth-optional">nepovinné</span></label>
+              <div class="auth-input auth-input--area">
+                <textarea id="regMessage" placeholder="Kolik tabulí budeš potřebovat?" rows="2" maxlength="500"></textarea>
+              </div>
+            </div>
+
+            <label class="auth-checkbox auth-checkbox--terms">
+              <input type="checkbox" id="regTerms" required>
+              <span>Souhlasím se zpracováním osobních údajů</span>
+            </label>
+
+            <button type="submit" class="auth-submit" id="registerBtn">
+              <span class="btn-text">Vytvořit účet</span>
+              <span class="btn-loader hidden" aria-hidden="true"><span class="auth-spinner"></span></span>
+            </button>
+
+            <p class="auth-footer-text">Už máš účet? <a href="#" onclick="switchAuthTab('login');return false;">Přihlas se</a></p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back to Top Button -->
+  <button type="button" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="back-to-top" aria-label="Zpět nahoru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+
+  <!-- Cookie lišta -->
+  <section class="cookie-bar" id="cookieBar" aria-label="Souhlas s cookies" hidden>
+    <p>Používáme jen technické cookies nutné pro přihlášení. Žádná reklama ani analytika. <a href="#kontakt">Více v kontaktu</a>.</p>
+    <button type="button" class="btn btn-primary" id="cookieAccept">Rozumím</button>
+  </section>
+
+  <dialog class="order-dialog" id="orderDialog" aria-labelledby="orderTitle">
+    <button type="button" class="order-close" id="orderClose" aria-label="Zavřít">×</button>
+    <div id="orderFormWrap">
+      <span class="badge">Objednávka licence</span>
+      <h2 id="orderTitle">Objednat tabule</h2>
+      <p class="muted" id="orderLead">3 tabule za 49 Kč jednorázově.</p>
+      <form id="orderForm" class="contact-form">
+        <input type="hidden" id="orderBoards" value="3">
+        <div class="form-row">
+          <div class="form-group"><label for="orderName">Jméno a příjmení</label><input id="orderName" type="text" required maxlength="100" autocomplete="name"></div>
+          <div class="form-group"><label for="orderEmail">E-mail</label><input id="orderEmail" type="email" required maxlength="120" autocomplete="email"></div>
+        </div>
+        <div class="form-group"><label for="orderPlan">Kdo objednává</label>
+          <select id="orderPlan"><option value="individual">Jednotlivec</option><option value="school">Škola / organizace</option></select>
+        </div>
+        <div class="form-row" id="orderSchoolFields" hidden>
+          <div class="form-group"><label for="orderSchool">Název školy</label><input id="orderSchool" type="text" maxlength="120"></div>
+          <div class="form-group"><label for="orderIco">IČO</label><input id="orderIco" type="text" inputmode="numeric" maxlength="8" placeholder="12345678"></div>
+        </div>
+        <div class="form-group"><label for="orderNote">Poznámka (nepovinné)</label><textarea id="orderNote" rows="2" maxlength="600" placeholder="Např. fakturační údaje nebo kam tabule nasadíš."></textarea></div>
+        <p class="order-summary" id="orderSummary">3 tabule · 49 Kč jednorázově</p>
+        <button type="submit" class="btn btn-primary btn-block" id="orderSubmit">Odeslat objednávku</button>
+        <p class="form-msg" id="orderStatus" hidden aria-live="polite"></p>
+        <p class="order-note">Platební údaje najdete v administraci. Žádná karta, žádné předplatné.</p>
+      </form>
+    </div>
+    <div id="orderDone" hidden>
+      <span class="badge">Hotovo</span>
+      <h2>Objednávka přijata</h2>
+      <p id="orderDoneText"></p>
+      <div class="order-payment" id="orderPayment" hidden></div>
+      <button type="button" class="btn btn-primary btn-block" id="orderDoneClose">Zavřít</button>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+  <script type="module" src="pricing-ui.js"></script>
+</body>
+</html>

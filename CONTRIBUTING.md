@@ -1,40 +1,36 @@
 # Contributing
 
-Thank you for your interest in improving **tabule-1**! Contributions of all
+Thank you for your interest in improving **tabule**! Contributions of all
 kinds are welcome: bug reports, documentation fixes, new features and tests.
 
 ## Getting started
 
 1. Fork the repository and clone your fork.
-2. Install the tooling (only needed for deployment/tests):
-
-   ```bash
-   npm install
-   ```
-
+2. There is nothing to install – the project has no dependencies (`node_modules`
+   is not needed for running, checks or tests).
 3. Run the board locally:
 
    ```bash
    npm start          # node server.mjs → http://localhost:3000
    ```
 
-   No runtime dependencies are required to run the board itself.
-
 4. Run the checks before opening a pull request:
 
    ```bash
-   npm run check      # syntax + version consistency
+   npm run check      # syntax, version consistency, audio.json
    npm test           # parser tests (12 cases)
    ```
 
 ## Project layout
 
 * `public/` – static frontend (`index.html`, `app.js`, `styles.css`, `sw.js`).
-* `server.mjs` – local development server (serves `public/` + `/api/board`).
-* `worker.js` – Cloudflare Worker (production, serves assets + API proxy).
+* `server.mjs` – server (serves `public/` + `/api/*`), used locally and as the API on Vercel.
+* `worker.js` + `deploy.json` – the same API on Cloudflare Workers, deployed as the Freebuff Sites preview (`wrangler.toml` runs it locally).
 * `board-parser.js` – shared parser for Správa železnic data (tested).
 * `stations.json` / `stations-data.js` – station list (2 689 entries).
-* `scripts/` – helper scripts (e.g. `check-version.mjs`).
+* `public/audio.json` – live stream URL per station key. It is data, not code, so changing it needs no `?v=` bump.
+* `kiosk/` – ready-made kiosk launchers (Windows `.bat`, Linux `.service`).
+* `scripts/` – helper scripts (`check-version.mjs`, `check-audio.mjs`).
 * `.github/workflows/` – CI (runs on push/PR to `main`).
 
 ## Versioning convention
@@ -43,6 +39,13 @@ The frontend version is carried by the `?v=` query string in `index.html` and
 by `VERSION`/`SHELL` in `public/sw.js`. They **must match** – `npm run check`
 verifies this. When you change `public/app.js` or `public/styles.css`, bump
 both in the same commit.
+
+## Releases
+
+Releases are published on GitHub from `main` with a semver tag (`v1.1.0`, …).
+Before tagging, run `npm run check && npm test` and make sure the README and
+`docs/` screenshots match the shipped behaviour. The tag must point at the
+commit that Vercel deployed, so the release and the live site never differ.
 
 ## Pull requests
 

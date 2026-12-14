@@ -4,110 +4,27 @@
    - /api/board     živá data z tabule Správy železnic
    - /api/health    kontrola, že data opravdu tečou (+ tep kiosku)
    - ostatní cesty  statické soubory (env.ASSETS)
+   Logika API je společná s Node serverem (api-core.js).
    ============================================================ */
 import { STATIONS } from './stations-data.js';
-import { parseBoard } from './board-parser.js';
+import { createBoardApi } from './api-core.js';
+import { boardGateDecision, GATE_DENIED, GATE_DENIED_HTML, isLocalHost } from './gate.js';
 
-const SZ_BASE = 'https://provoz.spravazeleznic.cz/tabule/Pages/StationTable.aspx?Key=';
-const CACHE_MS = 950;
-const cache = new Map();
-
-/* ---------------- monitoring ---------------- */
-/* health kontroluje jednu stálou stanici, aby výsledek nezávisel na tom,
-   kdo se zrovna dívá; stačí jednou za 30 s, ať se SŽ nezatěžuje */
-const HEALTH_KEY = '3444';
-const HEALTH_CACHE_MS = 30000;
-let healthCache = null;
-/* poslední oznámení z kiosku – drží se v paměti instance Workeru */
-let kioskPing = null;
-
-function noteKiosk(request, url) {
-  if (!/^(1|true|yes)$/i.test(url.searchParams.get('kiosk') || '')) return;
-  kioskPing = {
-    at: Date.now(),
-    key: url.searchParams.get('key') || '',
-    mode: url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep',
-    agent: (request.headers.get('user-agent') || '').slice(0, 90)
-  };
-}
-
-function kioskState() {
-  if (!kioskPing) return null;
-  return { ...kioskPing, ageSec: Math.round((Date.now() - kioskPing.at) / 1000) };
-}
-
-async function healthCheck() {
-  if (healthCache && Date.now() - healthCache.at < HEALTH_CACHE_MS) {
-    return { ...healthCache.data, kiosk: kioskState() };
-  }
-  const started = Date.now();
-  let source;
-  try {
-    const data = await boardFor(HEALTH_KEY, 'dep');
-    source = {
-      ok: !data.stale,
-      ms: Date.now() - started,
-      station: data.station || '',
-      rows: (data.rows || []).length
-    };
-    if (data.error) source.error = data.error;
-  } catch (err) {
-    source = { ok: false, ms: Date.now() - started, error: String(err.message || err) };
-  }
-  const payload = { ok: source.ok, stations: Object.keys(STATIONS).length, source };
-  healthCache = { at: Date.now(), data: payload };
-  if (!source.ok) console.error('[health] data ze Správy železnic se nenačítají:', source.error);
-  return { ...payload, kiosk: kioskState() };
-}
-
-/* ---------------- stahování ze SŽ ---------------- */
-async function fetchBoard(key, mode) {
-  const url = SZ_BASE + encodeURIComponent(key) + (mode === 'arr' ? '&Arr=1' : '');
-  const res = await fetch(url, {
+function fetchText(url) {
+  return fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
       'Accept': 'text/html,application/xhtml+xml',
       'Accept-Language': 'cs-CZ,cs;q=0.9'
     },
     cf: { cacheTtl: 0 }
+  }).then((res) => {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.text();
   });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const parsed = parseBoard(await res.text(), mode);
-  return {
-    key,
-    station: parsed.station || STATIONS[key] || '',
-    rows: parsed.rows,
-    fetchedAt: Date.now(),
-    stale: false
-  };
 }
 
-async function boardFor(key, mode) {
-  const cacheKey = key + ':' + mode;
-  const hit = cache.get(cacheKey);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
-  try {
-    const data = await fetchBoard(key, mode);
-    cache.set(cacheKey, { at: Date.now(), data });
-    return data;
-  } catch (err) {
-    if (hit) {
-      const data = { ...hit.data, stale: true, error: String(err.message || err) };
-      cache.set(cacheKey, { at: Date.now(), data });
-      return data;
-    }
-    throw err;
-  }
-}
-
-/* omezíme velikost cache, aby isolate nepamatoval tisíce stanic */
-function pruneCache() {
-  if (cache.size < 400) return;
-  const now = Date.now();
-  for (const [k, v] of cache) {
-    if (now - v.at > 60000) cache.delete(k);
-  }
-}
+const api = createBoardApi({ stations: STATIONS, fetchText });
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -124,6 +41,24 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Brána: tabule je dostupná jen přes přihlášenou prezentaci (ta přidává X-Board-Secret).
+    // Rozhodnutí je společné se server.mjs (gate.js).
+    const decision = boardGateDecision({
+      pathname: url.pathname,
+      providedSecret: request.headers.get('x-board-secret') || '',
+      configuredSecret: env.BOARD_SECRET || '',
+      webUrl: env.WEB_URL || '',
+      isLocal: isLocalHost(url.hostname)
+    });
+    if (!decision.allow) {
+      if (decision.location) return Response.redirect(decision.location, 302);
+      if (decision.json) return json({ error: GATE_DENIED }, 403);
+      return new Response(GATE_DENIED_HTML, {
+        status: 403,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+      });
+    }
+
     if (url.pathname === '/api/stations') {
       return json(STATIONS);
     }
@@ -132,17 +67,17 @@ export default {
       const key = url.searchParams.get('key') || '';
       const mode = url.searchParams.get('mode') === 'arr' ? 'arr' : 'dep';
       if (!/^\d+$/.test(key)) return json({ error: 'Neplatný klíč stanice' }, 400);
-      noteKiosk(request, url);
+      api.noteKiosk(url.searchParams, request.headers.get('user-agent'));
       try {
-        pruneCache();
-        return json(await boardFor(key, mode));
+        api.pruneCache();
+        return json(await api.boardFor(key, mode));
       } catch (err) {
         return json({ error: 'Data ze Správy železnic se nepodařilo načíst: ' + String(err.message || err) }, 502);
       }
     }
 
     if (url.pathname === '/api/health') {
-      const health = await healthCheck();
+      const health = await api.healthCheck();
       return json(health, health.ok ? 200 : 503);
     }
 

@@ -1,0 +1,22 @@
+name: Živé vysílání
+
+# Odkazy na streamy časem umírají (video skončí, změní se ID). Proto se
+# jednou týdně ověří u YouTube; ručně jde kontrola spustit tlačítkem.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  audio:
+    name: Odkazy na YouTube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Ověřit odkazy u YouTube
+        run: npm run check:audio:online
