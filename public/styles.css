@@ -861,3 +861,214 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .k-foot{min-height:clamp(22px,2.6vh,30px)}
 .k-foot #kStatus{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72vw}
 .k-head{min-height:clamp(64px,9vh,104px)}
+
+/* ============================================================
+   Styl 22. století – sklo, cyan a fialový svit
+   ============================================================ */
+.picker{
+  background:
+    radial-gradient(70% 50% at 50% -8%, rgba(78,240,255,.16), transparent 65%),
+    radial-gradient(60% 60% at 88% 102%, rgba(155,107,255,.18), transparent 70%),
+    linear-gradient(180deg, rgba(4,9,16,.9), rgba(3,7,12,.95));
+}
+.picker::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(78,240,255,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(78,240,255,.07) 1px, transparent 1px);
+  background-size:48px 48px;
+  -webkit-mask-image:radial-gradient(72% 62% at 50% 42%, #000 28%, transparent 100%);
+  mask-image:radial-gradient(72% 62% at 50% 42%, #000 28%, transparent 100%);
+}
+.picker-card{
+  background:linear-gradient(165deg, rgba(10,26,42,.96), rgba(6,13,22,.985));
+  border:1px solid rgba(78,240,255,.26);border-radius:22px;
+  box-shadow:
+    0 0 0 1px rgba(155,107,255,.12) inset,
+    0 30px 90px rgba(0,0,0,.72),
+    0 0 70px rgba(78,240,255,.13);
+}
+.picker-card::before{
+  height:2px;opacity:1;background-size:200% 100%;
+  background-image:linear-gradient(90deg, transparent, #4ef0ff, #9b6bff, #59ffd0, transparent);
+  animation:holoTop 9s linear infinite;
+}
+@keyframes holoTop{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+@media (prefers-reduced-motion: reduce){.picker-card::before{animation:none}}
+.picker-body{
+  background-image:linear-gradient(rgba(120,220,255,.035) 1px, transparent 1px);
+  background-size:100% 34px;
+}
+
+/* hlavička */
+.picker-head{
+  background:linear-gradient(180deg, rgba(78,240,255,.08), transparent);
+  border-bottom:1px solid rgba(78,240,255,.16);
+}
+.picker-eyebrow{color:#4ef0ff;text-shadow:0 0 12px rgba(78,240,255,.55)}
+.picker-head h2{
+  background:linear-gradient(90deg,#eafcff,#b7e6ff 55%,#b79bff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.picker-logo{
+  color:#dff8ff;border-color:rgba(78,240,255,.45);
+  background:linear-gradient(160deg, rgba(78,240,255,.24), rgba(155,107,255,.2));
+  box-shadow:0 0 24px rgba(78,240,255,.3), 0 1px 0 rgba(255,255,255,.28) inset;
+}
+.picker-web-link{color:#9fd8ea;border-color:rgba(78,240,255,.3);background:rgba(78,240,255,.07)}
+.picker-web-link:hover{color:#04121c;background:#4ef0ff;border-color:#4ef0ff;box-shadow:0 0 18px rgba(78,240,255,.45)}
+.picker-count{color:#c3aaff;background:rgba(155,107,255,.14);border-color:rgba(155,107,255,.4)}
+
+/* volba režimu */
+.mode-dep{--mode-accent:#4ef0ff}
+.mode-arr{--mode-accent:#9b6bff}
+.mode-btn{
+  border-radius:16px;border-color:rgba(78,240,255,.18);
+  background:linear-gradient(150deg, rgba(78,240,255,.08), rgba(8,18,30,.62));
+}
+.mode-btn:hover,.mode-btn:focus-visible{
+  border-color:var(--mode-accent);
+  box-shadow:0 12px 30px rgba(0,0,0,.45), 0 0 24px rgba(78,240,255,.2);
+}
+.mode-btn.is-selected{
+  border-color:rgba(78,240,255,.6);
+  background:linear-gradient(150deg, rgba(78,240,255,.18), rgba(155,107,255,.12));
+  box-shadow:0 0 28px rgba(78,240,255,.24), 0 0 0 1px rgba(78,240,255,.25) inset;
+}
+.mode-ico{
+  color:#dff8ff;border-color:rgba(78,240,255,.32);
+  background:rgba(78,240,255,.12);box-shadow:0 0 16px rgba(78,240,255,.22);
+}
+.mode-arrow{color:var(--mode-accent)}
+.mode-btn::after{background:var(--mode-accent);box-shadow:0 0 12px var(--mode-accent)}
+
+/* dlaždice stanic */
+.tiles-head b{color:#8fd9ea}
+.tiles-empty{
+  color:#8bb0c6;border-color:rgba(78,240,255,.25);background:rgba(78,240,255,.03);
+}
+.tile{
+  border-radius:12px;border-color:rgba(78,240,255,.16);
+  background:linear-gradient(150deg, rgba(78,240,255,.07), rgba(8,18,30,.58));
+}
+.tile:hover,.tile:focus-visible{
+  border-color:rgba(78,240,255,.62);background:rgba(78,240,255,.1);
+  box-shadow:0 0 20px rgba(78,240,255,.22);
+}
+.tile.is-current{
+  border-color:rgba(89,255,208,.55);background:rgba(89,255,208,.1);
+  box-shadow:0 0 20px rgba(89,255,208,.18);
+}
+.tile-kind{color:#7fd8e8}
+.tiles-hint{color:#8bb0c6}
+
+/* hledání a nabídka */
+.picker-sub{color:#9fc0d4}
+.picker-search{
+  border-radius:14px;border-color:rgba(78,240,255,.22);background:rgba(4,12,20,.8);
+}
+.picker-search:focus-within{
+  border-color:#4ef0ff;background:rgba(4,14,24,.95);
+  box-shadow:0 0 0 3px rgba(78,240,255,.14), 0 0 28px rgba(78,240,255,.25);
+}
+.picker-search .search-ico{color:#6fa9c0}
+.picker-search:focus-within .search-ico{color:#4ef0ff}
+.search-enter{color:#8fd9ea;border-color:rgba(78,240,255,.28);background:rgba(78,240,255,.08)}
+.picker-list{
+  border-radius:14px;border-color:rgba(78,240,255,.12);background:rgba(4,10,18,.55);
+}
+.picker-list button{border-radius:10px}
+.picker-list button:hover{background:rgba(78,240,255,.08)}
+.picker-list button.active{background:linear-gradient(90deg, rgba(78,240,255,.18), rgba(155,107,255,.1))}
+.picker-list button::before{background:#4ef0ff;box-shadow:0 0 18px rgba(78,240,255,.85)}
+.picker-list .pill{background:#4ef0ff;color:#04121c;box-shadow:0 0 14px rgba(78,240,255,.45)}
+.picker-list .pill-fav{background:#59ffd0;color:#04121c;box-shadow:0 0 14px rgba(89,255,208,.45)}
+.picker-list .pill-recent{background:rgba(155,107,255,.88);color:#f6f0ff;box-shadow:0 0 14px rgba(155,107,255,.4)}
+.picker-list button.fav.is-on{color:#59ffd0;filter:drop-shadow(0 0 6px rgba(89,255,208,.65))}
+
+/* záložky */
+.picker-tabs{border-radius:12px;border-color:rgba(78,240,255,.18);background:rgba(4,12,20,.72)}
+.picker-tab{color:#9fc0d4}
+.picker-tab:hover{color:#eafcff;background:rgba(78,240,255,.1)}
+.picker-tab.is-active{
+  color:#04121c;background:linear-gradient(180deg,#8df8ff,#2fd8ff);
+  box-shadow:0 0 22px rgba(78,240,255,.45);
+}
+
+/* tlačítka */
+.btn{border-radius:12px;border-color:rgba(78,240,255,.25);background:rgba(78,240,255,.08);color:#dff8ff}
+.btn:hover{border-color:rgba(78,240,255,.6);background:rgba(78,240,255,.15);box-shadow:0 0 20px rgba(78,240,255,.22)}
+.btn.primary{
+  background:linear-gradient(180deg,#8df8ff,#39dcff 60%,#2fb6ff);
+  border-color:rgba(78,240,255,.9);color:#04121c;
+  box-shadow:0 10px 28px rgba(78,240,255,.32), 0 1px 0 rgba(255,255,255,.65) inset;
+}
+.btn.primary:hover{background:linear-gradient(180deg,#a9fbff,#4ee4ff 60%,#45c2ff);box-shadow:0 14px 34px rgba(78,240,255,.45)}
+.btn.ghost{color:#9fc0d4;background:rgba(255,255,255,.04)}
+
+/* nastavení */
+.set-card{
+  border-radius:14px;border-color:rgba(78,240,255,.14);
+  background:linear-gradient(160deg, rgba(78,240,255,.05), rgba(6,14,24,.62));
+}
+.set-card-head b{color:#8fd9ea}
+.set-chip{color:#9fc0d4;background:rgba(78,240,255,.08);border-color:rgba(78,240,255,.2)}
+.set-chip.is-on,.set-chip.is-live{color:#8effdd;background:rgba(89,255,208,.1);border-color:rgba(89,255,208,.4)}
+.set-chip.is-live::before{background:#59ffd0;box-shadow:0 0 0 2px rgba(89,255,208,.2), 0 0 10px rgba(89,255,208,.85)}
+.set-chip.is-warn{color:#ffc98a;background:rgba(255,179,92,.12);border-color:rgba(255,179,92,.4)}
+.set-chip.is-off{color:#8bb0c6}
+.picker-opt label{border-radius:12px;border-color:rgba(78,240,255,.14);background:rgba(78,240,255,.04)}
+.picker-opt label:hover{border-color:rgba(78,240,255,.5);background:rgba(78,240,255,.08)}
+.picker-opt .opt-switch{background:rgba(78,240,255,.18);border-color:rgba(78,240,255,.3)}
+.picker-opt input:checked + .opt-switch{
+  background:linear-gradient(90deg,#4ef0ff,#9b6bff);border-color:rgba(78,240,255,.8);
+  box-shadow:0 0 16px rgba(78,240,255,.45);
+}
+.picker-more summary{color:#8fd9ea}
+.picker-more summary:hover{color:#eafcff;background:rgba(78,240,255,.08)}
+.picker-source a{color:#4ef0ff}
+.set-hint,.set-state{color:#8bb0c6}
+.picker-meta-note kbd,.set-hint kbd{background:rgba(78,240,255,.1);border-color:rgba(78,240,255,.28);color:#dff8ff}
+
+/* pata a scrollbar */
+.picker-author{background:rgba(4,10,18,.62);border-top-color:rgba(78,240,255,.14);color:#8bb0c6}
+.picker-author b{color:#dff8ff}
+.picker-author .author-ig{color:#4ef0ff;background:rgba(78,240,255,.1);border-color:rgba(78,240,255,.4)}
+.picker-author .author-ig:hover,.picker-author .author-ig:focus-visible{background:#4ef0ff;border-color:#4ef0ff;color:#04121c;box-shadow:0 0 18px rgba(78,240,255,.45)}
+.picker-author .author-gh:hover,.picker-author .author-gh:focus-visible{background:#9b6bff;border-color:#9b6bff;color:#fff}
+.picker-body::-webkit-scrollbar-thumb{background:rgba(78,240,255,.28);background-clip:padding-box}
+.picker-body::-webkit-scrollbar-thumb:hover{background:rgba(78,240,255,.45);background-clip:padding-box}
+.picker-list::-webkit-scrollbar-thumb{background:rgba(78,240,255,.28);background-clip:padding-box}
+.picker-body{scrollbar-color:rgba(78,240,255,.28) transparent}
+.picker-list{scrollbar-color:rgba(78,240,255,.28) transparent}
+
+/* jemné dotyky na tabuli */
+.k-head{box-shadow:0 1px 0 rgba(78,240,255,.16)}
+.k-clock{color:#eafcff;text-shadow:0 0 26px rgba(78,240,255,.3)}
+
+/* zvýraznění řádku a hvězdička v duchu 22. století */
+.picker-list li{transition:background .14s ease,box-shadow .14s ease}
+.picker-list li:hover{background:rgba(78,240,255,.08)}
+.picker-list li.active{
+  background:linear-gradient(90deg, rgba(78,240,255,.18), rgba(155,107,255,.1));
+  box-shadow:0 0 0 1px rgba(78,240,255,.24) inset, 0 0 18px rgba(78,240,255,.14);
+}
+.picker-list li>button[data-key]{color:#dbeaf6}
+.picker-list li.active>button[data-key]{color:#eafcff}
+.picker-list .pill-fav{background:#59ffd0;color:#04121c;box-shadow:0 0 14px rgba(89,255,208,.45)}
+.picker-list .pill-recent{background:rgba(155,107,255,.88);color:#f6f0ff;box-shadow:0 0 14px rgba(155,107,255,.4)}
+.picker-list .fav{background:rgba(78,240,255,.07);border-color:rgba(78,240,255,.18);color:#7fb6cb}
+.picker-list .fav:hover{
+  color:#4ef0ff;background:rgba(78,240,255,.16);border-color:rgba(78,240,255,.45);
+  box-shadow:0 0 14px rgba(78,240,255,.3);
+}
+.picker-list .fav.is-on{
+  color:#59ffd0;background:rgba(89,255,208,.16);border-color:rgba(89,255,208,.45);
+  box-shadow:0 0 14px rgba(89,255,208,.28);
+}
+.picker-list .fav:focus-visible{outline-color:#4ef0ff}
+.picker-set select,.set-times input[type=time]{
+  background:rgba(4,12,20,.7);border-color:rgba(78,240,255,.22);color:#dff8ff;
+}
+.picker-set select:focus-visible,.set-times input[type=time]:focus-visible{outline-color:#4ef0ff}
+.picker-diag .st-warn{color:#ffc98a}
