@@ -790,83 +790,56 @@ body.is-dim .kiosk{filter:brightness(.62)}
 .picker-diag .st-line b{color:#7f97ab;font-weight:600}
 .picker-diag .st-warn{color:#ffb35c}
 
-/* ---------- menu v3: tři viditelné kroky ---------- */
-.picker-card{width:min(760px,100%)}
-.picker-body{display:flex;flex-direction:column;gap:12px}
+/* ---------- menu v4: levý sloupec kroků a pravý obsah ---------- */
+.picker-card{width:min(960px,100%)}
+.picker-head{padding:20px 24px 14px;align-items:flex-start}
+.picker-head-text{flex:1 1 auto;min-width:0}
+.picker-head .picker-sub{margin-top:3px;font-size:12px}
+.picker-body{
+  display:grid;grid-template-columns:232px minmax(0,1fr);gap:24px;align-items:start;
+  padding:18px 24px 18px;
+}
 
-/* lišta kroků */
-.picker-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* levý sloupec kroků */
+.picker-steps{display:flex;flex-direction:column;gap:6px;position:sticky;top:0;min-width:0}
 .picker-step{
-  display:flex;align-items:center;gap:9px;min-width:0;text-align:left;cursor:pointer;
-  padding:9px 11px;border-radius:11px;font:inherit;color:#94adc2;
-  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);
+  display:flex;align-items:center;gap:10px;min-width:0;text-align:left;cursor:pointer;
+  padding:11px 12px;border-radius:12px;font:inherit;color:#94adc2;
+  text-transform:none;letter-spacing:normal;
+  background:transparent;border:1px solid transparent;
   transition:background .15s ease,border-color .15s ease,color .15s ease;
 }
-.picker-step:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#e6f0f8}
+.picker-step:hover{background:rgba(255,255,255,.05);color:#e6f0f8}
 .picker-step:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:1px}
 .picker-step .step-num{
-  width:24px;height:24px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
-  font-size:12px;font-weight:700;color:#cfe0ee;
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  width:28px;height:28px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  font-size:13px;font-weight:700;color:#cfe0ee;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);
   transition:background .15s ease,color .15s ease,border-color .15s ease;
 }
-.picker-step .step-text{display:flex;flex-direction:column;min-width:0}
-.picker-step .step-text b{font-size:12.5px;font-weight:600;color:#e6f0f8}
-.picker-step .step-text span{
-  font-size:10.5px;color:#7f97ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.picker-step.is-done .step-num{
-  color:#9fe7b7;background:rgba(90,208,122,.16);border-color:rgba(90,208,122,.45);
-}
-.picker-step.is-active{border-color:rgba(255,210,30,.55);background:rgba(255,210,30,.09)}
+.picker-step .step-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.picker-step .step-text b{font-size:13.5px;font-weight:600;color:#dbe7f2;line-height:1.25}
+.picker-step .step-text span{font-size:11px;color:#7f97ab;line-height:1.3}
+.picker-step .step-go{margin-left:auto;font-size:14px;color:#5d7085;transition:transform .15s ease,color .15s ease}
+.picker-step.is-done .step-num{color:#9fe7b7;background:rgba(90,208,122,.14);border-color:rgba(90,208,122,.45)}
+.picker-step.is-active{background:rgba(255,210,30,.08);border-color:rgba(255,210,30,.5)}
 .picker-step.is-active .step-text b{color:#fff}
 .picker-step.is-active .step-num{color:#0a1c2e;background:#ffd21e;border-color:#ffd21e}
+.picker-step.is-active .step-go{color:#ffd21e;transform:translateX(2px)}
 
-/* obsah jen jednoho kroku */
-.picker-stage{display:flex;flex-direction:column;gap:12px;min-width:0}
-.step-panel{display:flex;flex-direction:column;gap:12px;min-width:0;animation:stepIn .24s ease}
+/* pravý obsah: vždy jen jeden krok */
+.picker-stage{display:flex;flex-direction:column;gap:14px;min-width:0}
+.step-panel{display:flex;flex-direction:column;gap:12px;min-width:0;animation:stepIn .22s ease}
 .step-panel[hidden]{display:none}
 @keyframes stepIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.step-panel{animation:none}}
-
-/* dlaždice ve druhém kroku vyplní šířku */
-.step-panel .picker-tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
-.tile{position:relative}
-.tile-key{
-  position:absolute;top:6px;right:7px;
-  font-size:9.5px;font-weight:700;color:#0a1c2e;
-  background:rgba(255,210,30,.85);border-radius:4px;padding:0 4px;line-height:14px;
-}
-
-/* na úzkém okně zůstanou tři kroky v řadě, jen bez popisku */
-@media (max-width:640px){
-  .picker-steps{grid-template-columns:repeat(3,1fr);gap:6px}
-  .picker-step{padding:7px 8px;gap:7px}
-  .picker-step .step-text span{display:none}
-  .picker-step .step-num{width:21px;height:21px;font-size:11px}
-  .step-panel .picker-tiles{grid-template-columns:1fr 1fr}
-}
-@media (max-width:420px){
-  .picker-step .step-text b{font-size:11px}
-}
-
-/* ---------- menu v2: tmavé dvousloupcové menu ---------- */
-.picker-card{width:min(1060px,100%)}
-.picker-body{
-  display:grid;grid-template-columns:minmax(300px,.92fr) minmax(320px,1.08fr);
-  gap:18px;align-items:start;
-}
-.picker-left,.picker-right{display:flex;flex-direction:column;gap:12px;min-width:0}
-.picker-left .picker-modes{grid-template-columns:1fr;gap:8px}
-.picker-left .mode-btn{padding:12px 13px 13px}
-.picker-left .mode-text span{font-size:11px}
 
 /* dlaždice oblíbených a nedávných stanic */
 .tiles-block{display:flex;flex-direction:column;gap:7px}
 .tiles-block[hidden]{display:none}
 .tiles-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tiles-head b{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8fa8bd}
-.picker-tiles{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.picker-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:7px}
 .picker-tiles:empty{display:none}
 .tiles-empty{
   grid-column:1/-1;font-size:11.5px;color:#7f97ab;line-height:1.45;
@@ -874,8 +847,8 @@ body.is-dim .kiosk{filter:brightness(.62)}
   background:rgba(255,255,255,.02);
 }
 .tile{
-  display:flex;flex-direction:column;gap:2px;text-align:left;cursor:pointer;
-  padding:9px 10px;border-radius:9px;color:#dbe7f2;
+  position:relative;display:flex;flex-direction:column;gap:2px;text-align:left;cursor:pointer;
+  padding:10px 11px;border-radius:9px;color:#dbe7f2;
   background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);
   transition:background .15s ease,border-color .15s ease,transform .15s ease;
 }
@@ -884,36 +857,59 @@ body.is-dim .kiosk{filter:brightness(.62)}
   color:#fff;transform:translateY(-1px);outline:none;
 }
 .tile.is-current{border-color:rgba(90,208,122,.5);background:rgba(90,208,122,.1)}
+.tile-key{
+  position:absolute;top:6px;right:7px;
+  font-size:9.5px;font-weight:700;color:#0a1c2e;
+  background:rgba(255,210,30,.85);border-radius:4px;padding:0 4px;line-height:14px;
+}
 .tile-name{
-  font-size:12.5px;font-weight:600;line-height:1.25;overflow:hidden;
+  font-size:12.5px;font-weight:600;line-height:1.25;overflow:hidden;padding-right:14px;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
 }
 .tile-kind{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#7f97ab}
 .tiles-hint{margin:0;font-size:11px;color:#7f97ab}
 .tiles-hint[hidden]{display:none}
 
-/* záložky nastavení */
-.picker-tabs{
-  display:flex;gap:3px;padding:3px;margin-top:8px;border-radius:10px;
-  background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);
+/* krok 3: co právě běží */
+#currentStep{
+  display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:14px;
+  background:linear-gradient(160deg,rgba(255,210,30,.1),rgba(255,255,255,.03));
+  border:1px solid rgba(255,210,30,.28);
 }
-.picker-tab{
-  flex:1;min-width:0;padding:7px 6px;border:0;border-radius:7px;cursor:pointer;
-  font:inherit;font-size:11.5px;font-weight:600;color:#94adc2;background:none;
-  transition:background .15s ease,color .15s ease;
+#currentStep[hidden]{display:none}
+#currentStep .picker-current{padding:0;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+.picker-current-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+#currentStep .picker-current b{font-size:19px;line-height:1.2}
+.picker-current-mode{
+  flex:0 0 auto;padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
+  color:#9fe7b7;background:rgba(90,208,122,.12);border:1px solid rgba(90,208,122,.35);
 }
-.picker-tab:hover{color:#fff;background:rgba(255,255,255,.07)}
-.picker-tab.is-active{color:#0a1c2e;background:#ffd21e}
-.picker-tab:focus-visible{outline:2px solid rgba(255,210,30,.8);outline-offset:1px}
-.tab-panel{display:flex;flex-direction:column;gap:7px}
-.tab-panel[hidden]{display:none}
+#currentStep .picker-actions{padding:0}
 
-@media (max-width:900px){
-  .picker-body{grid-template-columns:1fr}
-  .picker-left .picker-modes{grid-template-columns:1fr 1fr}
+/* krok 3: nastavení v kartách, bez záložek */
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.settings .set-card.is-wide{grid-column:1/-1}
+.settings .set-card{padding:13px 13px 14px;gap:10px}
+.settings .picker-set{padding:0;background:none;border:0;border-radius:0}
+
+/* na užší obrazovce jsou kroky vodorovně nad obsahem */
+@media (max-width:760px){
+  .picker-body{display:flex;flex-direction:column;gap:14px;padding:14px 16px 16px}
+  .picker-steps{flex-direction:row;position:static;gap:6px;width:100%}
+  .picker-step{flex:1 1 0;padding:8px 9px;gap:7px}
+  .picker-step .step-num{width:23px;height:23px;font-size:11.5px}
+  .picker-step .step-text b{font-size:12px}
+  .picker-step .step-text span{display:none}
+  .picker-step .step-go{display:none}
+  .settings{grid-template-columns:1fr}
+  .picker-tiles{grid-template-columns:1fr 1fr}
+  .picker-head{padding:16px 16px 12px}
 }
-@media (max-width:520px){
-  .picker-left .picker-modes{grid-template-columns:1fr}
+@media (max-width:420px){
+  .picker-step .step-text b{font-size:11px}
+  .picker-head .picker-sub{font-size:11px}
+  .picker-head h2{font-size:19px}
+  #currentStep .picker-current{flex-direction:column;align-items:flex-start}
 }
 
 /* ---------- tabule: klidná pata a hlavička ---------- */

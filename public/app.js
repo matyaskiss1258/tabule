@@ -19,9 +19,9 @@
      dokud si uživatel nevybere sám, řídí se systémovým nastavením „omezit pohyb“ */
   const ANIM_KEY = 'cdTabule.anim.v1';
   /* číslo vydání na GitHubu – musí sedět s tagem release */
-     const APP_RELEASE = '1.4.3';
+     const APP_RELEASE = '1.4.4';
   /* build frontendu – musí sedět s VERSION v sw.js a s ?v= v index.html */
-     const APP_BUILD = 'v73';
+     const APP_BUILD = 'v74';
   /* soubor s verzí na serveru – podle něj tabule pozná, že běží starý build */
   const VERSION_URL = 'version.json';
   const VERSION_CHECK_MS = 5 * 60 * 1000;
@@ -1540,7 +1540,7 @@
       ? '<kbd>←</kbd><kbd>→</kbd> výběr režimu'
       : step === 'station'
         ? '<kbd>↑</kbd><kbd>↓</kbd> výběr stanice'
-        : 'stav tabule';
+        : 'Tab – nastavení a stav';
     const digits = step === 'station' || step === 'board'
       ? '<span><kbd>1</kbd>–<kbd>9</kbd> dlaždice</span>'
       : '';
@@ -1829,7 +1829,7 @@
   /* verze, stáří posledních dat a online/offline – schované v „Stav a nastavení“ */
   function renderAppStatus() {
     const el = $('appStatus');
-    if (!el || !$('pickerMore').open || !$('stationPicker').classList.contains('open')) return;
+    if (!el || !pickerOpen() || currentMenuStep() !== 'board') return;
     /* stav vysílání (běží / ticho / chyba) a panelu se v otevřeném menu obnovuje každou vteřinu */
     renderAudio();
     renderPanelSetup();
@@ -2458,18 +2458,6 @@
     /* stav v menu se hned přepne, když síť vypadne nebo se vrátí */
     window.addEventListener('online', renderAppStatus);
     window.addEventListener('offline', renderAppStatus);
-    /* po rozbalení se stav ukáže hned, ne až za vteřinu */
-    $('pickerMore').addEventListener('toggle', () => {
-      renderAppStatus();
-      /* nastavení se po rozbalení posune na začátek – je hned vidět a jde se od něj
-         kolečkem vrátit nahoru na volbu režimu i stanice */
-      if (!$('pickerMore').open) return;
-      const body = $('stationPicker').querySelector('.picker-body');
-      if (!body) return;
-      const shift = $('pickerMore').getBoundingClientRect().top - body.getBoundingClientRect().top;
-      body.scrollTop = Math.max(0, body.scrollTop + shift - 8);
-    });
-
     /* kolečko myši nad hlavičkou, patou nebo okolím karty posouvá menu taky –
        jinak to vypadá, že se v nastavení nedá dostat nahoru */
     $('stationPicker').addEventListener('wheel', (e) => {
@@ -2509,7 +2497,7 @@
       }
       /* v otevřeném nastavení šipky posouvají obsah, ne výběr režimu */
       const inSettings = !!(document.activeElement && document.activeElement.closest &&
-        document.activeElement.closest('#pickerMore'));
+        document.activeElement.closest('.set-card'));
       /* při psaní do hledání šipky patří nabídce, ne volbě režimu */
       const inSearch = document.activeElement === $('stationSearch');
       /* šipky nahoru/dolů vybírají režim, Enter potvrdí */
